@@ -5,7 +5,7 @@
 // comes from; and short answers to the first questions, with the button again.
 // Styled by public/configure/page.css, like every page.
 
-import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
+import { escapeHtml, pageHead, pageHeader, siteFooter, siteName } from './page-shell.js'
 
 // The rows whose films take turns behind the top of the page, this server's own: the newest,
 // which a visit starts with and sees most of, and the best known
@@ -28,8 +28,8 @@ const ANSWERS = [
 // assets: { css, js } with versions; baseUrl: this server's address, for the link preview;
 // indexable: search engines may list it
 export function renderHomePage({ attribution, statusPage = null, baseUrl, indexable = false, assets = { css: '/configure/page.css', js: '/home/home.js' } }) {
-  return `${pageHead({ title: 'Seetiyo - films and series on your home screen, in Nuvio and Stremio', styles: [assets.css], script: assets.js, share: { baseUrl, path: '/' }, indexable, pictures: true })}
-<body class="has-hero">
+  return `${pageHead({ title: 'Seetiyo: Tamil films, series and dubs in Nuvio and Stremio', styles: [assets.css], script: assets.js, share: { baseUrl, path: '/' }, indexable, pictures: true })}
+<body class="has-hero">${indexable ? `\n${siteName(baseUrl)}` : ''}
 ${pageHeader('home')}
 
 <main id="main">

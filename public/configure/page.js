@@ -2810,8 +2810,8 @@
   const NAV = { make: '/configure', collections: '/collections', install: '/link', nolink: '/link' }
   // the tab's title for each, the same as the server gives the page opened there (configure-page.js)
   const TITLES = {
-    make: () => (hasLink() ? 'Your settings' : 'Set up your home screen for Nuvio and Stremio'),
-    collections: () => (hasLink() ? 'Your collections' : 'Collections for Nuvio'),
+    make: () => (hasLink() ? 'Your settings' : 'Set up Tamil rows for Nuvio and Stremio'),
+    collections: () => (hasLink() ? 'Your collections' : 'Tamil collections for Nuvio'),
     install: () => 'Your link', change: () => 'Change your settings', saved: () => 'Saved', nolink: () => 'Your link',
   }
 

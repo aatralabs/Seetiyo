@@ -2,6 +2,7 @@
 // and the help page on a server that allows it; never a page opened from an install link,
 // /status or /owner
 import { describe, it, expect, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
 import app, { clearManifestCache } from '../src/api/index.js'
 
 const robots = (html) => html.match(/<meta name="robots" content="([^"]+)">/)?.[1]
@@ -38,13 +39,21 @@ describe('search engines', () => {
     process.env.PUBLIC_URL = 'https://seetiyo.example.org/'
     process.env.OWNER_CODE = 'a-long-owner-code-for-tests'
     const titles = new Set()
+    const script = readFileSync(new URL('../public/configure/page.js', import.meta.url), 'utf8')
     for (const path of ['/', '/configure', '/collections', '/help']) {
       const html = await text(path)
       expect(robots(html), path).toBe('index, follow')
       expect(html, path).toContain(`<link rel="canonical" href="https://seetiyo.example.org${path}">`)
       titles.add(html.match(/<title>([^<]+)<\/title>/)[1])
       titles.add(html.match(/<meta name="description" content="([^"]+)">/)[1])
+      // the setup page's script sets the title again, and search engines read the page after it
+      if (['/configure', '/collections'].includes(path)) expect(script, path).toContain(`'${html.match(/<title>([^<]+) - Seetiyo<\/title>/)[1]}'`)
+      // the site's name, for search engines: on the home page alone
+      const named = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)
+      if (path === '/') expect(JSON.parse(named[1])).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Seetiyo', url: 'https://seetiyo.example.org/' })
+      else expect(named, path).toBeNull()
     }
+    for (const said of titles) expect(said).toContain('Tamil') // people search by language
     expect(titles.size).toBe(8) // a title and a description of its own each
     for (const path of ['/status', '/owner']) expect(robots(await text(path)), path).toBe('noindex, nofollow')
     // the status page tests a row and the search of the plain manifest; what to try is in Help,

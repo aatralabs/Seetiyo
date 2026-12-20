@@ -243,7 +243,7 @@ ${list(
     },
   ]
 
-  return `${pageHead({ title: 'Help with installing in Nuvio and Stremio, settings and fixes - Seetiyo', indexable, styles: [assets.css, assets.pagesCss], script: assets.js, description: 'How to install Seetiyo in Nuvio and Stremio, change your settings, set up collections, and fix things that are not right.', share: { baseUrl, path: '/help', title: 'Seetiyo help' } })}
+  return `${pageHead({ title: 'Help: Tamil addon for Nuvio and Stremio - Seetiyo', indexable, styles: [assets.css, assets.pagesCss], script: assets.js, description: 'How to install Seetiyo, the Tamil catalog addon, in Nuvio and Stremio, change your settings, set up collections, and fix things that are not right.', share: { baseUrl, path: '/help', title: 'Seetiyo help' } })}
 <body data-page="help">
 ${pageHeader('help')}
 <main id="main" class="wrap help-page">

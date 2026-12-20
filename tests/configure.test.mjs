@@ -225,7 +225,7 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<link rel="canonical" href="http://localhost/">')
     expect(html).toContain('<meta property="og:image" content="http://localhost/brand/share.jpg">')
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
-    expect(html).toContain('<meta name="description" content="New releases, dubs')
+    expect(html).toContain('<meta name="description" content="Tamil movies, series and dubs')
     expect(html).toContain(`<span>Version ${VERSION}</span>`)
     for (const [path, type] of [['/brand/share.jpg', 'image/jpeg'], ['/fonts/baloo2-800-latin.woff2', 'font/woff2'], ['/home/home.js', 'text/javascript; charset=utf-8']]) {
       const file = await app.request(path)
@@ -338,7 +338,7 @@ describe('Configure API and configured install links', () => {
     const res = await app.request('/collections')
     expect(res.status).toBe(200)
     const html = await res.text()
-    expect(html).toContain('<title>Collections for Nuvio - Seetiyo</title>')
+    expect(html).toContain('<title>Tamil collections for Nuvio - Seetiyo</title>')
     expect(html).toContain('<a href="/collections" aria-current="page">Collections</a>')
     // no element is named as a screen's address (#setup, #collections, #link…), or the browser
     // scrolls down to it when the page opens

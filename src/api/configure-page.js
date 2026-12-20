@@ -19,7 +19,7 @@ const TICK = '<span class="ready-tick" aria-hidden="true"><svg width="24" height
 
 // What search engines and link previews say of the setup page (the home page says what
 // Seetiyo is: SHARE_DESCRIPTION in page-shell.js)
-const SETUP_DESCRIPTION = 'Set up Seetiyo in about two minutes: pick a starting point, shape your home screen of films and series, and install your link in Nuvio or Stremio. No account.'
+const SETUP_DESCRIPTION = 'Set up Seetiyo in about two minutes: pick a starting point, shape your home screen of Tamil films and series, and install your link in Nuvio or Stremio. No account.'
 
 // Search words to try in "Add a row": a star, a director, a music director, a festival, a genre
 // Add a row's kinds to look through, in this order; people are found by name
@@ -78,7 +78,7 @@ const COLLECTIONS_NOTES = `<ul class="hint list">
 // Collections for Nuvio: a screen of its own (/collections, or /s1.<id>/collections for a saved
 // link), all off until turned on. With a saved link they are kept with its settings; without
 // one, this device remembers them.
-const COLLECTIONS_DESCRIPTION = 'Collections for Nuvio: rows of tiles on your home screen for streaming services, stars, directors, genres, decades and festivals, each opening its list in Seetiyo.'
+const COLLECTIONS_DESCRIPTION = 'Tamil collections for Nuvio: rows of tiles on your home screen for streaming services, stars, directors, genres, decades and festivals, each opening its list.'
 function collectionsScreen() {
   return `<section class="screen" id="screen-collections" aria-labelledby="colls-title" hidden>
 <div class="make-head colls-head">
@@ -526,8 +526,8 @@ export function renderConfigurePage({ rows, filterChoices = [], presets, initial
   const onLink = start === 'link'
   const data = scriptJson({ rows, filterChoices, presets, initial, requireKey, notice, collections, ageLimits, discoverLists, saved, keptInLink, ownCode, start: onCollections || onLink ? start : 'make' })
   const title = onLink ? 'Your link - Seetiyo' : onCollections
-    ? (fromLink ? 'Your collections - Seetiyo' : 'Collections for Nuvio - Seetiyo')
-    : (fromLink ? 'Your settings - Seetiyo' : 'Set up your home screen for Nuvio and Stremio - Seetiyo')
+    ? (fromLink ? 'Your collections - Seetiyo' : 'Tamil collections for Nuvio - Seetiyo')
+    : (fromLink ? 'Your settings - Seetiyo' : 'Set up Tamil rows for Nuvio and Stremio - Seetiyo')
   return `${pageHead({ title, description: onCollections ? COLLECTIONS_DESCRIPTION : SETUP_DESCRIPTION, styles: [assets.css], script: [assets.words, assets.codes, assets.js], share: fromLink || onLink || !baseUrl ? null : { baseUrl, path: onCollections ? '/collections' : '/configure' }, indexable: indexable && !fromLink && !onLink })}
 <body class="setup-page">
 ${pageHeader(onLink ? 'link' : onCollections ? 'collections' : 'configure')}

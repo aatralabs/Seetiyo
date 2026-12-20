@@ -63,9 +63,11 @@ export function siteFooter({ attribution, statusPage = null }) {
 export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
 
 // What a shared link to a page shows (WhatsApp, Telegram, Reddit and the like): the words and
-// the picture public/brand/share.jpg (1200 by 630), at this server's own address
+// the picture public/brand/share.jpg (1200 by 630), at this server's own address.
+// The titles and descriptions of the pages say Tamil, unlike the pages themselves: people search
+// for it by language. Name each new language in them when its rows arrive
 export const SHARE_TITLE = 'Seetiyo: cinema, right on your home screen'
-export const SHARE_DESCRIPTION = 'New releases, dubs, festival hits and your favourite stars, as rows in Nuvio and Stremio. No account, no sign-up.'
+export const SHARE_DESCRIPTION = 'Tamil movies, series and dubs, new releases and your favourite stars, as rows on your home screen in Nuvio and Stremio. No account, no sign-up.'
 
 function shareTags({ baseUrl, path, title, description }) {
   const url = escapeHtml(`${baseUrl}${path}`)
@@ -116,6 +118,10 @@ ${share ? shareTags({ ...share, title: share.title || SHARE_TITLE, description }
 ${pictures ? '<link rel="preconnect" href="https://image.tmdb.org">\n' : ''}${styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n')}
 ${[headerScript(), script].flat().filter(Boolean).map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</head>`
 }
+
+// The site's name for search engines, which otherwise may show its address instead: data in the
+// home page, not a script that runs
+export const siteName = (baseUrl) => `<script type="application/ld+json">${scriptJson({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Seetiyo', url: `${baseUrl}/` })}</script>`
 
 const PAGES = [
   { key: 'home', href: '/', label: 'Home' },
