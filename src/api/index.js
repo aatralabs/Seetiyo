@@ -495,9 +495,11 @@ app.get('*', async (c, next) => (publicFile(c.req.path)?.body ? servePublicFile(
 
 // ============ Root Endpoint ============
 app.get('/', (c) => {
-  // A person opening the server in a browser gets the home page; anything else, this JSON
+  // The home page, also for a search engine or a link preview, which may ask for anything
+  // (Accept: */*, or none); this JSON only for who asks for JSON
   c.header('Vary', 'Accept')
-  if ((c.req.header('accept') || '').includes('text/html')) return homePage(c)
+  const accept = c.req.header('accept') || ''
+  if (accept.includes('text/html') || !accept.includes('application/json')) return homePage(c)
   return c.json({
     name: 'Seetiyo',
     version: VERSION,

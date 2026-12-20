@@ -102,6 +102,6 @@ describe('the header every page shares', () => {
       expect(html, path).toContain('This product uses TMDB and the TMDB APIs')
     }
     expect((await page('/status')).html).toContain('<a href="/owner">Open the owner page</a>')
-    expect((await (await app.request('/')).json()).help).toBe('/help')
+    expect((await (await app.request('/', { headers: { accept: 'application/json' } })).json()).help).toBe('/help')
   })
 })

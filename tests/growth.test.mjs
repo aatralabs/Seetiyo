@@ -88,7 +88,7 @@ describe('security headers', () => {
   it('the version comes from package.json', async () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+/)
     expect((await (await app.request('/manifest.json')).json()).version).toBe(VERSION)
-    expect((await (await app.request('/')).json()).version).toBe(VERSION)
+    expect((await (await app.request('/', { headers: { accept: 'application/json' } })).json()).version).toBe(VERSION)
   })
 })
 

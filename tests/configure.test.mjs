@@ -596,7 +596,13 @@ describe('Small API fixes from the audit', () => {
     const browser = await app.request('/', { headers: { accept: 'text/html,application/xhtml+xml' } })
     expect(browser.status).toBe(200)
     expect(await browser.text()).toContain('href="/configure"')
-    const client = await app.request('/')
+    // a search engine or a link preview may ask for anything: the page too
+    for (const headers of [{}, { accept: '*/*' }]) {
+      const crawler = await app.request('/', { headers })
+      expect(crawler.headers.get('content-type')).toMatch(/^text\/html/)
+      expect(await crawler.text()).toContain('<meta property="og:image"')
+    }
+    const client = await app.request('/', { headers: { accept: 'application/json' } })
     expect(client.headers.get('vary')).toMatch(/\bAccept\b/)
     expect((await client.json()).configure).toBe('/configure')
   })

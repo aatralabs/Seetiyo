@@ -288,7 +288,7 @@ describe('TMDB attribution', () => {
       expect(manifest.description).toContain(notice)
       expect(manifest.description).toContain(credit)
     }
-    expect((await (await app.request('/')).json()).attribution).toBe(`${notice} ${credit}`)
+    expect((await (await app.request('/', { headers: { accept: 'application/json' } })).json()).attribution).toBe(`${notice} ${credit}`)
   })
 })
 

@@ -147,7 +147,7 @@ describe('on a Node server', () => {
     expect(row.headers.get('cache-control')).toBe('public, max-age=120')
     expect(row.headers.has(EDGE)).toBe(false)
     expect(row.headers.has('cache-tag')).toBe(false)
-    expect((await app.request('/')).headers.has('cache-control')).toBe(false)
+    expect((await app.request('/', { headers: { accept: 'application/json' } })).headers.has('cache-control')).toBe(false)
   })
 
   it('keeps a link\'s settings in memory for a minute, as before', async () => {
