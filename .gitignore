@@ -1,0 +1,52 @@
+# Environment variables (keys): .env and any variant of it, but not the example
+.env
+.env.*
+!.env.example
+# Cloudflare: local secrets for wrangler dev, its working files, and what the build generates
+.dev.vars*
+.wrangler/
+src/generated/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs and the test coverage report
+coverage/
+dist/
+build/
+*.zip
+
+# TypeScript
+*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Drizzle migrations (drizzle/) are versioned: do not ignore them
+
+
+# Local database backups (contain synced third-party data)
+backups/
+
+# The dub models' training signals: TMDB data, which may be kept six months at most and is not
+# ours to publish. npm run dubs:fetch makes them again from the labels.
+scripts/dub-eval/signals*.json

@@ -1,0 +1,68 @@
+{
+  "name": "seetiyo",
+  "version": "1.0.0-beta.1",
+  "description": "Tamil-first catalog addon for Nuvio and Stremio: home rows, Discover lists, collections and search",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "worker": "node --env-file-if-exists=.env src/worker/sync.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:check": "drizzle-kit check",
+    "db:status": "node scripts/db-status.mjs",
+    "db:backup": "node scripts/backup.mjs",
+    "db:restore": "node scripts/backup.mjs restore",
+    "dubs:fetch": "node --env-file-if-exists=.env scripts/dub-eval/fetch.mjs",
+    "dubs:train": "node scripts/dub-eval/train.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src/ scripts/ tests/ public/"
+  },
+  "keywords": [
+    "nuvio",
+    "stremio",
+    "addon",
+    "tamil",
+    "movies",
+    "series",
+    "catalog"
+  ],
+  "author": "Seetiyo",
+  "license": "MIT",
+  "homepage": "https://github.com/aatralabs/seetiyo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aatralabs/seetiyo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aatralabs/seetiyo/issues"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.0",
+    "pg": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
+  },
+  "allowScripts": {
+    "esbuild": true
+  }
+}

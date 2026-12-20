@@ -1,0 +1,28 @@
+{
+  "version": "logreg-2026-12-05-n76",
+  "trained_on": 76,
+  "weights": {
+    "bias": -2.686,
+    "indian": 0.087,
+    "indian_votes": 0.361,
+    "foreign_votes": -0.208,
+    "foreign_revenue": 0.704,
+    "indian_revenue": 0.552,
+    "translations": 0.271,
+    "release_countries": 0.544,
+    "india_theatrical": 0.153,
+    "india_other_language_release": 0.242,
+    "tamil_title": 0.427,
+    "tamil_overview": 0.079,
+    "tamil_alt_title": 0.287,
+    "tamil_release": 0.034,
+    "commercial_genre": 1.162,
+    "niche_genre": -0.867,
+    "hindi": 0.044
+  },
+  "thresholds": {
+    "strict": 0.8,
+    "balanced": 0.65,
+    "more": 0.5
+  }
+}

@@ -1,0 +1,50 @@
+# The project name fixes the names Docker gives things (the data volume is
+# seetiyo_pgdata), whatever the folder is called
+name: seetiyo
+
+services:
+  seetiyo-postgres:
+    image: postgres:18
+    container_name: seetiyo-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: seetiyo
+    ports:
+      # Bound to localhost: the default credentials must not be reachable from the network
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 keeps its data in a folder per major version under this one
+      # (18/docker), so a later upgrade can sit next to it in the same volume
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d seetiyo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # The addon server. Started only with the "app" profile, so developers running
+  # `npm run dev` can keep using `docker compose up -d` for the database alone:
+  #   docker compose --profile app up -d --build
+  seetiyo-addon:
+    profiles: ["app"]
+    build: .
+    container_name: seetiyo-addon
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside Docker the database is reached by its service name, not localhost
+      DATABASE_URL: postgresql://postgres:postgres@seetiyo-postgres:5432/seetiyo
+      PORT: "3000"
+    ports:
+      # Reachable from your network so phones and TVs can install the addon
+      - "3000:3000"
+    depends_on:
+      seetiyo-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

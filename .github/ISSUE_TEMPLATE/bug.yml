@@ -1,0 +1,34 @@
+name: Something is wrong
+description: A row, a details page, a dub, the setup page or the server does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste your install link** (anything with `/u1.` or `/s1.` in it) or your edit code, here or in a screenshot. It works like a password.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. For a title, its name and year.
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [Nuvio, Stremio, Both, Not an app (the setup page or the server)]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: Android TV, iPhone, Windows, …
+  - type: input
+    id: server
+    attributes:
+      label: Server and version
+      description: The public server, or your own; /status shows its version.
+      placeholder: public server, 1.0.0
+    validations:
+      required: true

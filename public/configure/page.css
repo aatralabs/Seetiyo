@@ -1,0 +1,1123 @@
+/* Seetiyo's pages: the home page and the setup page, and under public/pages/pages.css the help,
+   status and owner pages. Dark by default, light when the device is set to light. Phone first;
+   from 960px wide a summary or the install card sits on the right. Bands run the full width of
+   the window; the words and controls keep to --page. Colours and type: docs/brand.md */
+
+/* The palette is Kanchi silk: aubergine dark, jasmine ivory, silk ruby and zari gold. */
+
+/* Baloo 2 ExtraBold, the logo's typeface, for the big headings: Latin letters only, from Google
+   Fonts, under the SIL Open Font License (public/fonts/OFL.txt) */
+@font-face {
+  font-family: "Baloo 2"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url(/fonts/baloo2-800-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --display: "Baloo 2", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* the type scale: every size on the pages is one of these */
+  --fs-xs: .82rem; --fs-sm: .9rem; --fs-md: 1rem; --fs-lg: 1.1rem; --fs-xl: 1.45rem;
+  --fs-2xl: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem); --fs-hero: clamp(2.3rem, 1.5rem + 2.4vw, 4rem);
+  /* the width of the words and controls, and the space beside them */
+  --page: 2400px; --gutter: 16px;
+  /* a fine film grain over the dark bands (an SVG noise, no file) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-opacity: .05;
+  /* the zari: a gold border woven at the edge of a Kanchipuram silk, a diamond between two dots
+     (own drawing), along the edges of the silk bands */
+  --zari: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12'%3E%3Cpath d='M14 1.5L18.5 6L14 10.5L9.5 6Z' fill='none' stroke='%23E3B04B' stroke-width='1.2'/%3E%3Ccircle cx='2' cy='6' r='1.3' fill='%23E3B04B'/%3E%3Ccircle cx='26' cy='6' r='1.3' fill='%23E3B04B'/%3E%3Cpath d='M0 .6H28M0 11.4H28' stroke='%23E3B04B' stroke-width='.8' opacity='.55'/%3E%3C/svg%3E");
+}
+@media (min-width: 960px) { :root { --gutter: clamp(32px, 4vw, 56px); } }
+/* big screens: everything a little larger, so the page reads as it does on a laptop */
+@media (min-width: 1800px) { html { font-size: 106.25%; } }
+@media (min-width: 2300px) { html { font-size: 112.5%; } :root { --gutter: 72px; } }
+@media (min-width: 3000px) { html { font-size: 125%; } :root { --gutter: 88px; } }
+:root {
+  color-scheme: dark;
+  --bg: #160c14; --card: #231420; --line: #3a2535; --inset: #1b0e18;
+  --control: #2e1b2a; --control-line: #4d3346; --text: #fbf3e4; --muted: #c4b1a8;
+  --accent: #e3b04b; --on-accent: #1e1018; --link: #ebc06a; --ok: #8fd9a0; --bad: #ff9aaa;
+  --warn-text: #ebc06a; --gold-line: color-mix(in srgb, #e3b04b 45%, transparent);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 18px 40px -24px rgba(0, 0, 0, .75);
+  --band: #1d1019; --glow: rgba(158, 27, 63, .32);
+  --chart: #c8952f; /* bars and meters: the gold, deep enough for a mark (validated on --card) */
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #fbf3e4; --card: #fffdf8; --line: #e8d8bf; --inset: #f7eddc;
+    --control: #f3e6d0; --control-line: #d6bf9e; --text: #1e1018; --muted: #5b4852;
+    --accent: #e3b04b; --on-accent: #1e1018; --link: #8e1838; --ok: #1d6f36; --bad: #b3261e; --warn-text: #7a4e00;
+    --gold-line: color-mix(in srgb, #b8862b 55%, transparent);
+    --chart: #b8862b;
+    --shadow: 0 1px 2px rgba(70, 30, 30, .06), 0 16px 36px -24px rgba(70, 30, 30, .32);
+    --band: #f5e9d3; --glow: rgba(158, 27, 63, .14); --grain-opacity: .045;
+  }
+}
+
+* { box-sizing: border-box; }
+/* what is pressed on a touch screen dims, in place of the browser's own flash of blue */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+@media (hover: none) { :is(a, button, summary, label):active:not(:disabled, [aria-disabled=true]) { opacity: .7; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--link); }
+h1, h2, h3, h4, p { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+/* words of which a phone has a shorter form */
+.phone-words { display: none; }
+@media (max-width: 599px) { .phone-words { display: inline; } .wide-words { display: none; } }
+.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; border: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+/* For keyboard users: the first stop on every page, out of sight until focused */
+.skip { position: absolute; left: 8px; top: -60px; z-index: 30; padding: 10px 14px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; }
+.skip:focus { top: 8px; }
+
+.wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); }
+/* The header stays at the top of the window while the page scrolls; what else sticks to the top
+   sits under it (--head-h, its height), and a link to a part of the page stops below it */
+:root { --head-h: 57px; }
+html { scroll-padding-top: calc(var(--head-h) + 12px); }
+/* and what the Tab key reaches stops above the bars at the foot of the setup's window */
+html { --foot-room: 0px; scroll-padding-bottom: var(--foot-room); }
+@media (min-width: 960px) { html:has(.ways.open) { --foot-room: 92px; } }
+/* and, on a phone, above the bar at the foot of the window (--bar-h, its height: page.js) and the
+   words of the row just added */
+@media (max-width: 959px) {
+  html:has(.peek-bar) { --foot-room: calc(var(--bar-h, 64px) + 12px); }
+  html:has(.floats) { --foot-room: calc(var(--bar-h, 64px) + 76px); }
+}
+/* a page fills the window, however little it has: the footer starts below it */
+main { min-height: calc(100vh - var(--head-h)); min-height: calc(100dvh - var(--head-h)); }
+/* the page scrolls with no bar beside it, so the film and the bands reach the window's edge (a
+   box that scrolls inside the page, the setup's home screen, keeps its thin one) */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+.top { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.top .wrap { padding-top: 8px; padding-bottom: 8px; }
+.logo { display: block; height: 28px; width: auto; }
+/* The header every page shares (src/api/page-shell.js): the logo, and the links between pages */
+.top-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo-link { display: flex; align-items: center; min-height: 40px; flex: none; }
+.top-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; min-width: 0; }
+.top-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 10px; color: var(--muted); text-decoration: underline 2px transparent; text-underline-offset: 6px; transition: color .15s, text-decoration-color .15s; font-size: var(--fs-sm); white-space: nowrap; }
+/* the page on show has a line under its name, and so has the one the pointer is on */
+.top-nav a:is(:hover, [aria-current=page]) { color: var(--text); text-decoration-color: var(--accent); }
+/* a phone: one line, the logo, Set up and a Menu that opens the links under the header */
+.top-phone { display: none; }
+.top-quick, .top-menu summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.top-quick[aria-current=page] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.top-menu { position: relative; }
+.top-menu summary { list-style: none; gap: 8px; border: 1px solid var(--control-line); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.top-menu summary::-webkit-details-marker { display: none; }
+.top-menu summary::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s ease; }
+.top-menu[open] summary::after { margin-top: 3px; transform: rotate(-135deg); }
+.top-menu-list { position: absolute; right: 0; top: calc(100% + 10px); min-width: 210px; display: flex; flex-direction: column; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.top-menu-list a { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.top-menu-list a:hover { background: var(--control); }
+.top-menu-list a[aria-current=page] { font-weight: 650; box-shadow: inset 3px 0 0 var(--accent); }
+@media (max-width: 599px) {
+  :root { --head-h: 61px; }
+  .top-nav { display: none; }
+  .top-phone { display: flex; align-items: center; gap: 4px; margin-right: -4px; }
+  .logo { height: 28px; }
+  /* it slides away while the page scrolls down and comes back when it scrolls up (pages/header.js) */
+  .top { transition: transform .25s ease, background-color .25s ease, border-color .25s ease; }
+  .head-hidden .top { transform: translateY(-100%); }
+}
+@media (max-width: 340px) { .logo { height: 24px; } .top-quick { padding: 0 8px; } }
+
+h1 { font-family: var(--display); font-weight: 800; letter-spacing: -.01em; }
+.intro { padding-top: 24px; }
+.intro h1 { font-size: var(--fs-xl); line-height: 1.15; }
+.lead { color: var(--muted); margin-top: 6px; }
+@media (min-width: 960px) { .intro { padding-top: 40px; } .intro h1 { font-size: var(--fs-2xl); } .lead { font-size: var(--fs-lg); } }
+/* The top of the home page: a film from this server across the whole window, as tall as the
+   screen on every device; the words and the buttons over its darker side. The header lies over
+   the picture (.has-hero) */
+/* over the film the header starts clear, and takes its colour once the page scrolls (home.js) */
+.has-hero .top { position: fixed; top: 0; left: 0; right: 0; border-bottom-color: transparent; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; transition: transform .25s ease, background-color .25s ease, border-color .25s ease; }
+.has-hero.scrolled .top { background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom-color: var(--line); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.has-hero .top-nav a, .has-hero .top-quick, .has-hero .top-menu summary { color: var(--text); text-shadow: 0 1px 8px rgba(0, 0, 0, .45); }
+.has-hero.scrolled .top-nav a, .has-hero.scrolled .top-quick, .has-hero.scrolled .top-menu summary { text-shadow: none; }
+.hero { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+  background: radial-gradient(ellipse 55% 60% at 78% 18%, var(--glow), transparent 70%), var(--bg); }
+.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background-image: var(--grain); opacity: var(--grain-opacity); pointer-events: none; }
+/* a film is dark round its edges, so the words over it are light in both modes: in light mode
+   the top of the page, and the header until the page scrolls, take the dark colours */
+.hero { color: var(--text); }
+@media (prefers-color-scheme: light) {
+  .hero, .has-hero:not(.scrolled) .top {
+    color-scheme: dark;
+    --bg: #160c14; --card: #231420; --line: #3a2535; --control: #2e1b2a; --control-line: #4d3346;
+    --text: #fbf3e4; --muted: #c4b1a8; --link: #ebc06a; --glow: rgba(158, 27, 63, .32); --grain-opacity: .05;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 18px 40px -24px rgba(0, 0, 0, .75);
+  }
+  .has-hero:not(.scrolled) .logo { content: url(/brand/lockup-dark.svg); }
+}
+.hero-art { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 25%; opacity: 0; transition: opacity 1.6s ease; }
+.hero-art img.on { opacity: 1; animation: drift 18s ease-out both; }
+@keyframes drift { from { transform: scale(1.03); } to { transform: scale(1); } }
+/* a poster, on a screen held upright: its top third, where the faces are, and no slow zoom */
+.hero-art img.poster { object-position: center 18%; }
+.hero-art img.poster.on { animation: none; }
+/* the shade: the film falls off into shadow, as a picture does, near black and with no colour of
+   its own, so the film keeps its colours; every edge eases out over a long way, so none shows.
+   Under the header, and on a phone down from above the words, wherever they start */
+.hero-art::after { content: ""; position: absolute; inset: 0; background:
+  linear-gradient(180deg, rgba(8, 5, 8, 0.66) 0, rgba(8, 5, 8, 0.62) 82px, rgba(8, 5, 8, 0.48) 120px, rgba(8, 5, 8, 0.3) 162px, rgba(8, 5, 8, 0.14) 208px, rgba(8, 5, 8, 0.04) 250px, rgba(8, 5, 8, 0) 290px); }
+.hero-copy { position: relative; }
+.hero-copy::before { content: ""; position: absolute; z-index: -1; inset: -190px -100vw -300px; pointer-events: none; background:
+  linear-gradient(180deg, rgba(8, 5, 8, 0) 0, rgba(8, 5, 8, 0.1) 50px, rgba(8, 5, 8, 0.3) 100px, rgba(8, 5, 8, 0.54) 150px, rgba(8, 5, 8, 0.7) 195px, rgba(8, 5, 8, 0.8) 100%); }
+.hero-inner { position: relative; width: 100%; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 20px; padding-top: 120px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+.hero-copy { display: flex; flex-direction: column; gap: 22px; max-width: 40rem; }
+.hero h1 { font-size: var(--fs-hero); line-height: .98; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px 24px rgba(0, 0, 0, .35); }
+.hero .lead { margin: 0; font-size: var(--fs-lg); max-width: 32em; text-wrap: pretty; color: color-mix(in srgb, var(--text) 82%, var(--bg)); }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.cta .btn.big { width: auto; padding: 0 30px; min-height: 56px; font-weight: 800; }
+.text-link { font-weight: 650; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; min-height: 44px; display: inline-flex; align-items: center; }
+.text-link:hover { color: var(--link); }
+@media (max-width: 959px) { .hero .cta { order: 1; } }
+.hero-note, .hero-film { color: color-mix(in srgb, var(--text) 80%, var(--bg)); font-size: var(--fs-sm); }
+.hero .btn:not(.primary) { background: rgba(8, 5, 8, .38); border-color: rgba(251, 243, 228, .3); }
+.hero .btn:not(.primary):hover { border-color: rgba(251, 243, 228, .65); }
+/* the film behind the words, named: small, under the logo, on a phone or a tablet held upright;
+   across from the words' last line on a wide screen */
+.hero-film { position: absolute; top: 60px; left: var(--gutter); right: var(--gutter); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: .75rem; line-height: 1.4; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.hero-film b { color: var(--text); font-weight: 650; }
+/* a phone on its side, or any short window: the words keep their room and the top grows */
+@media (max-height: 560px) { .hero-inner { padding-top: 92px; } }
+@media (min-width: 960px) {
+  /* the picture across the whole window, from near its top, where the heads are; its
+     shadow comes from the corner the words are in, and along the foot */
+  .hero-art img { object-position: center 10%; }
+  .hero-art::after { background:
+    radial-gradient(ellipse max(80rem, 72vw) max(46rem, 105vh) at 0% 100%, rgba(8, 5, 8, 0.86) 0, rgba(8, 5, 8, 0.83) 22%, rgba(8, 5, 8, 0.77) 42%, rgba(8, 5, 8, 0.68) 58%, rgba(8, 5, 8, 0.5) 71%, rgba(8, 5, 8, 0.28) 82%, rgba(8, 5, 8, 0.1) 92%, rgba(8, 5, 8, 0) 100%),
+    linear-gradient(0deg, rgba(8, 5, 8, 0.8) 0, rgba(8, 5, 8, 0.77) 8%, rgba(8, 5, 8, 0.62) 14%, rgba(8, 5, 8, 0.4) 22%, rgba(8, 5, 8, 0.17) 31%, rgba(8, 5, 8, 0) 42%),
+    linear-gradient(180deg, rgba(8, 5, 8, 0.64) 0, rgba(8, 5, 8, 0.6) 48px, rgba(8, 5, 8, 0.47) 84px, rgba(8, 5, 8, 0.3) 124px, rgba(8, 5, 8, 0.15) 168px, rgba(8, 5, 8, 0.05) 212px, rgba(8, 5, 8, 0) 260px); }
+  .hero-copy::before { content: none; }
+  .hero .lead, .hero-note, .hero-film { text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
+  /* the words low on the picture, the film's name at the other side, on their last line */
+  .hero-inner { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 48px; padding-top: 100px; padding-bottom: clamp(32px, 6.5vh, 88px); }
+  .hero-copy { flex: 0 1 40rem; }
+  .hero-film { position: static; flex: 0 1 auto; text-align: right; white-space: normal; text-wrap: balance; color: color-mix(in srgb, var(--text) 80%, var(--bg)); font-size: var(--fs-sm); }
+}
+
+/* The home page's bands across the window: the apps, where the name comes from, and the first
+   questions */
+.band { padding-top: 56px; padding-bottom: 56px; }
+.band h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; text-wrap: balance; }
+.band h2 { margin-bottom: 16px; }
+@media (min-width: 960px) { .band { padding-top: 88px; padding-bottom: 88px; } }
+@media (max-width: 600px) { .cta .btn.big { flex: 1 1 100%; } }
+/* on a phone, upright or on its side, the film has the screen: fewer words, low, and the two
+   ways in side by side at the foot, under the thumb */
+@media (max-width: 600px), (max-width: 959px) and (max-height: 560px) {
+  .hero .roomy { display: none; }
+  .hero-copy { gap: 12px; }
+  .hero .lead { font-size: var(--fs-md); line-height: 1.45; }
+  .hero-note { font-size: var(--fs-xs); }
+  .hero .cta { flex-wrap: nowrap; gap: 10px; margin-top: 4px; max-width: 28rem; }
+  .hero .cta .btn.big { flex: 1 1 0; min-height: 52px; padding: 0 10px; white-space: nowrap; }
+}
+
+.notice { margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--inset); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+/* A saved link's edit code */
+.edit-code { background: var(--inset); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.field.code, .code-line code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; letter-spacing: .06em; }
+.field.code::placeholder { letter-spacing: normal; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.code-line code.own { white-space: normal; overflow-wrap: anywhere; letter-spacing: normal; }
+.own-code { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.own-code label { font-weight: 600; font-size: var(--fs-sm); }
+.code-line { display: flex; align-items: center; gap: 10px; }
+.code-line p { display: flex; flex-direction: column; min-width: 0; }
+.code-line span { color: var(--muted); font-size: var(--fs-xs); }
+.code-line code { font-size: var(--fs-lg); font-weight: 650; color: var(--text); letter-spacing: normal; }
+.code-line .btn { margin-left: auto; flex: none; }
+/* with Save beside Copy (a phone), the two share a line under the code */
+.code-line:has(#save-code:not([hidden])) { flex-wrap: wrap; }
+.code-line:has(#save-code:not([hidden])) p { flex: 1 1 100%; }
+.code-line:has(#save-code:not([hidden])) .btn { flex: 1; margin-left: 0; }
+/* Unsaved changes of a link: a card that floats where there is room already, so that nothing moves
+   or gets smaller when it comes (page.js puts it there, data-at): on a computer beside Back and
+   Next in Set up, and over "Saved with your setup" in Collections; narrower, in the bar at the
+   foot of the window, beside See it, which is then only its picture */
+.save-bar { position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 8; max-width: 34rem; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border: 1px solid var(--accent); border-radius: 16px; background: var(--card); box-shadow: 0 12px 28px -10px rgb(10 4 8 / .55); }
+.save-bar[data-at=peek] { position: static; flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0 0 0 4px; border: 0; background: none; box-shadow: none; }
+.save-bar .status { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.35; }
+.save-bar .status:empty { display: block; }
+.save-bar .btn { flex: none; width: auto; padding: 0 16px; }
+.save-bar .btn.quiet { padding: 0 12px; }
+.save-bar:not(:has(.btn:not([hidden]))) { padding: 12px 16px; }
+/* a longer message has a line of its own on a phone */
+@media (max-width: 520px) { .save-bar:has(.status.bad) { flex-wrap: wrap; justify-content: flex-end; padding: 10px; } .save-bar:has(.status.bad) .status { flex-basis: 100%; padding: 0 6px; } }
+@media (max-width: 599px) { .save-bar { gap: 4px; } .save-bar .btn.quiet { padding: 0 10px; } }
+body:has(> .save-bar:not([hidden])) { padding-bottom: 76px; }
+.save-bar[data-at=nav] { position: absolute; left: auto; right: 190px; bottom: 5px; margin: 0; max-width: calc(100% - 310px); }
+.ways:has(#quick-more:not([hidden])) .save-bar[data-at=nav] { right: 0; max-width: none; }
+.colls-saved { position: relative; }
+.save-bar[data-at=colls] { position: absolute; inset: 0 0 auto; min-height: 100%; max-width: none; padding: 3px 3px 3px 16px; border-radius: 14px; }
+
+.hint { color: var(--muted); font-size: var(--fs-sm); max-width: 40rem; text-wrap: pretty; }
+.tip { color: var(--muted); font-size: var(--fs-sm); background: var(--inset); border-radius: 12px; padding: 10px 12px; }
+.status { font-size: var(--fs-sm); min-height: 0; }
+.status:empty { display: none; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--bad); }
+
+.btn { font: inherit; font-size: var(--fs-sm); min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--control-line); background: var(--control); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center; line-height: 1.2; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 650; }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.primary.big { background: linear-gradient(180deg, #f0c873, #d9a23a); border-color: #d9a23a; box-shadow: 0 10px 28px -12px rgba(227, 176, 75, .6), inset 0 1px 0 rgba(255, 255, 255, .4); }
+.btn.big { width: 100%; min-height: 52px; font-size: var(--fs-md); }
+.btn:is(:disabled, [aria-disabled=true]) { opacity: .5; cursor: not-allowed; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pair .btn { padding: 0 8px; }
+.line { display: flex; gap: 8px; }
+.line .field { flex: 1; min-width: 0; }
+
+.field { font: inherit; font-size: var(--fs-md); width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--control-line); background: var(--inset); color: var(--text); }
+.field::placeholder { color: var(--muted); opacity: .8; }
+.field.narrow { max-width: 12rem; }
+textarea.field { padding: 10px 12px; font: 1rem/1.4 ui-monospace, Consolas, monospace; }
+label, legend { font-size: var(--fs-sm); color: var(--muted); }
+.field-block { display: flex; flex-direction: column; gap: 8px; }
+
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.steps li { counter-increment: step; position: relative; padding-left: 32px; min-height: 24px; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; background: var(--control-line); font-size: var(--fs-xs); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: var(--fs-sm); }
+
+
+.chips { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.chips legend { padding: 0; margin-bottom: 8px; }
+.chip-set { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-line); font-size: var(--fs-sm); color: var(--text); }
+.chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.chip input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 2px; }
+.chip input:disabled + span { opacity: .5; }
+
+/* A switch: the whole 52 by 44 pixels take a tap; the track and its knob are drawn inside */
+.sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 44px; margin: 0; border-radius: 13px; background: transparent; cursor: pointer; }
+.sw::before { content: ""; position: absolute; top: 9px; left: 4px; width: 44px; height: 26px; border-radius: 13px; background: var(--control-line); transition: background .15s; }
+.sw::after { content: ""; position: absolute; top: 12px; left: 7px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.sw:checked::before { background: var(--accent); }
+.sw:checked::after { left: 25px; background: var(--on-accent); }
+.sw:focus-visible { outline: none; }
+.sw:focus-visible::before { outline: 2px solid var(--link); outline-offset: 2px; }
+.sw:disabled { opacity: .5; cursor: not-allowed; }
+.switch-line { display: flex; align-items: flex-start; gap: 6px; color: var(--text); font-size: var(--fs-sm); cursor: pointer; }
+.switch-line > span { padding-top: 10px; }
+.switch-line small, .switches small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.switches { margin: 0; padding: 0; list-style: none; }
+.switches li { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
+.switches li:first-child { border-top: 0; }
+.switches li > label { flex: 1; color: var(--text); font-size: var(--fs-sm); padding-top: 10px; cursor: pointer; }
+.switches .pin { flex: none; margin-top: 6px; }
+.switches .pin span { min-height: 34px; font-size: var(--fs-xs); }
+.switches li.off > label { color: var(--muted); }
+
+.add { display: flex; flex-direction: column; gap: 8px; }
+.results { background: var(--inset); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.results h3, .results h5 { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); padding: 10px 12px 4px; }
+.results ul { margin: 0; padding: 0; list-style: none; }
+.result { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-top: 1px solid var(--line); }
+.results :is(h3, h5) + ul .result:first-child { border-top: 0; }
+/* a person with no photo: a plain figure */
+.result .face { background: radial-gradient(circle at 50% 38%, var(--muted) 0 19%, transparent 21%), radial-gradient(ellipse 34% 32% at 50% 92%, var(--muted) 96%, transparent 100%), var(--control-line) !important; }
+.result img, .result .face { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: var(--control-line); }
+.result .about { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.result .about small { color: var(--muted); font-size: var(--fs-xs); }
+.results .more { padding: 8px 12px; border-top: 1px solid var(--line); }
+
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; align-items: center; gap: 2px; min-height: 56px; border-top: 1px solid var(--line); background: var(--card); position: relative; }
+.rows li.dragging { z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); border-radius: 10px; border-top-color: transparent; }
+.handle { flex: none; width: 36px; height: 44px; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.rows li.dragging .handle { cursor: grabbing; }
+.rows .name { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 6px 4px; }
+.rows .name span { font-size: var(--fs-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.rows .name small { color: var(--muted); font-size: var(--fs-xs); }
+.rows li.off .name span { color: var(--muted); }
+.rows .name .field { min-height: 40px; }
+.icon-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn:hover { color: var(--text); }
+.posters { display: none; gap: 4px; flex: none; }
+.posters img, .posters i { width: 30px; height: 45px; border-radius: 4px; background: var(--control); object-fit: cover; display: block; }
+.rows li.off .posters { opacity: .45; }
+@media (min-width: 600px) { .posters { display: flex; } }
+
+/* Collections: a line each, like the rows; the one being edited opens under its line */
+.colls > li { flex-wrap: wrap; }
+.colls .pin { flex: none; }
+.colls .pin span { min-height: 34px; padding: 0 12px; font-size: var(--fs-xs); }
+.colls .needs { color: var(--bad); }
+.link-btn { font: inherit; font-size: var(--fs-xs); border: 0; padding: 2px 0; background: transparent; color: var(--link); text-decoration: underline; cursor: pointer; align-self: flex-start; }
+.colls > li.editing { border-top-color: transparent; background: var(--inset); border-radius: 12px; margin: 4px 0; }
+.colls > li.editing + li { border-top-color: transparent; }
+.colls-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.colls-top .btn { width: auto; padding: 0 16px; }
+.colls > li > .name { cursor: pointer; }
+.colls > li > .name:hover .title { text-decoration: underline; }
+.named { display: flex; flex-direction: column; gap: 6px; }
+.coll-editor { flex: 1 0 100%; display: flex; flex-direction: column; gap: 10px; padding: 2px 12px 14px; }
+.tiles-title { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; margin-top: 4px; }
+.tiles > li { background: var(--inset); min-height: 52px; }
+.tiles > li.dragging { background: var(--card); }
+.tiles .missing { color: var(--bad); }
+.thumb { flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--control); object-fit: cover; font-size: var(--fs-lg); line-height: 1; }
+.thumb.poster { width: 30px; height: 45px; }
+.thumb.square { width: 40px; height: 40px; }
+.tiles .thumb, .result .thumb { border-radius: 6px; margin-right: 4px; }
+.editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.editor-actions .primary { margin-left: auto; min-width: 96px; }
+@media (max-width: 599px) { .editor-actions .btn { flex: 1 1 100%; } }
+.confirm { border: 1px solid var(--bad); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--card); }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); font-weight: 650; }
+
+
+.foot { color: var(--muted); font-size: var(--fs-xs); display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.tmdb-logo { display: block; margin-bottom: 4px; }
+
+/* The foot of every page (siteFooter in src/api/page-shell.js) */
+.site-foot { border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: var(--fs-sm); margin-top: 32px; }
+.foot-grid { display: flex; flex-wrap: wrap; gap: 32px 48px; padding-top: 40px; padding-bottom: 28px; }
+.foot-brand { flex: 2 1 240px; display: flex; flex-direction: column; gap: 12px; }
+.foot-brand img { display: block; height: 28px; width: auto; }
+.foot-links { flex: 1 1 260px; display: grid; grid-template-columns: repeat(2, max-content); column-gap: 40px; align-content: start; justify-items: start; }
+.foot-links .foot-title { grid-column: 1 / -1; }
+.foot-links a { color: var(--text); text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
+.foot-links a:hover { text-decoration: underline; }
+.foot-credits { flex: 2 1 280px; display: flex; flex-direction: column; gap: 10px; }
+.foot-credits p { max-width: 40rem; }
+.foot-credits .tmdb-logo { align-self: flex-start; height: 20px; width: auto; margin: 4px 0; }
+.foot-title { font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.foot-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 16px; padding-bottom: 28px; font-size: var(--fs-xs); background: linear-gradient(var(--line), var(--line)) top center / calc(100% - 2 * var(--gutter)) 1px no-repeat; }
+/* on a phone about half as tall: the logo is in the header, the links three to a line */
+@media (max-width: 599px) {
+  .foot-grid { gap: 12px; padding-top: 12px; padding-bottom: 16px; }
+  .foot-brand, .foot-title { display: none; }
+  .foot-links { flex-basis: 100%; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 8px; }
+  .foot-links a { min-height: 44px; }
+  .foot-credits { flex-basis: 100%; display: block; font-size: var(--fs-xs); }
+  .foot-credits p:not(.foot-title) { display: inline; }
+  .foot-credits .tmdb-logo { height: 14px; margin: 0 0 6px; }
+  .foot-base { display: block; padding-top: 12px; padding-bottom: 16px; }
+  .foot-base span + span::before { content: "\b7\a0"; }
+}
+/* ============ The home page's bands ============ */
+.band .band-lead { max-width: 38em; font-size: var(--fs-lg); text-wrap: pretty; }
+/* the library, live: one line under the top, a gold dot that breathes */
+.live { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--band); font-size: var(--fs-sm); color: var(--muted); }
+.live-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 12px; padding-top: 12px; padding-bottom: 6px; }
+.live-in > a { grid-column: 2; justify-self: start; white-space: nowrap; }
+@media (min-width: 760px) { .live-in { display: flex; align-items: center; padding-top: 6px; } }
+.live b { color: var(--text); font-weight: 650; }
+.live a { color: var(--link); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); animation: breathe 2.4s ease-out infinite; }
+@keyframes breathe { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+/* the apps: each with the devices it runs on and a link to its own site */
+.app-list { display: grid; gap: 20px; margin-top: 32px; }
+.app { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 28px 24px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+.app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--zari) repeat-x center; opacity: .8; }
+.app h3 { font-family: var(--display); font-weight: 800; font-size: var(--fs-xl); line-height: 1.1; }
+.app p { color: var(--text); text-wrap: pretty; }
+.app .hint { color: var(--muted); }
+.app .text-link { align-self: flex-start; margin-top: auto; }
+@media (min-width: 760px) { .app-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } .app { padding: 32px 32px 22px; } }
+/* where the name comes from: the whistle large, in gold, beside the words */
+.name-band { background: radial-gradient(ellipse 60% 80% at 12% 50%, var(--glow), transparent 70%), var(--band); }
+.name-in { display: grid; gap: 24px; align-items: center; }
+.name-mark { width: 120px; height: auto; }
+.name-copy { display: flex; flex-direction: column; gap: 14px; max-width: 44em; }
+.name-copy h2 { margin: 0; }
+.name-copy .lead { margin: 0; font-size: var(--fs-lg); color: var(--text); text-wrap: pretty; }
+@media (min-width: 760px) { .name-in { grid-template-columns: 220px minmax(0, 1fr); gap: 56px; } .name-mark { width: 200px; } }
+/* the first questions, each opening on its answer, then the button again */
+.answers-in { display: grid; gap: 8px 64px; }
+.qa-list { border-top: 1px solid var(--line); }
+.qa { border-bottom: 1px solid var(--line); }
+.qa summary { cursor: pointer; list-style: none; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 700; font-size: var(--fs-md); padding: 8px 0; }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after { content: "+"; flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--control-line); color: var(--accent); display: grid; place-items: center; font-weight: 700; transition: transform .2s ease; }
+.qa[open] summary::after { content: "\2212"; }
+.qa p { color: var(--muted); padding: 0 46px 18px 0; text-wrap: pretty; max-width: 44em; }
+.qa p a { color: var(--link); }
+.answers-cta { margin-top: 28px; }
+@media (min-width: 960px) {
+  .answers-in { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .answers-in h2 { position: sticky; top: calc(var(--head-h) + 32px); }
+  .answers-cta { grid-column: 2; }
+}
+
+/* ============ The setup page's screens ============
+   One at a time (page.js): Set up (also a link's settings), the link, Change an existing setup,
+   Saved. Set up has the choices on the left and, from 960px, the home screen beside them,
+   staying in view; on a phone the home screen comes right after the starting points. */
+.setup-page .notice { margin-top: 20px; }
+.display { font-family: var(--display); font-weight: 800; letter-spacing: -.01em; line-height: 1.08; text-wrap: balance; }
+.screen h1 { font-size: var(--fs-2xl); }
+.screen h1:focus { outline: none; }
+.muted { color: var(--muted); }
+.hint .link-btn, .step-intro .link-btn, .callout .link-btn, .msg .link-btn { font-size: inherit; font-weight: 650; padding: 6px 0; margin: -6px 0; vertical-align: baseline; }
+
+/* ---- Set up ---- */
+/* the title, and its words beside it when the column is wide enough */
+.make-head { padding-top: 4px; display: flex; flex-direction: column; gap: 6px; }
+.make-head h1 { font-size: var(--fs-2xl); line-height: 1.1; }
+.make-head .lead { margin: 0; max-width: 44rem; text-wrap: balance; }
+.make-words { display: flex; flex-direction: column; gap: 4px; }
+.make-words .hint { margin: 0; }
+@container flow (min-width: 47.5rem) {
+  .make-head { display: grid; grid-template-columns: auto minmax(0, 46rem); justify-content: start; align-items: start; column-gap: 28px; }
+  .make-head h1 { white-space: nowrap; }
+  .make-words { padding-left: 28px; border-left: 1px solid var(--gold-line); }
+  .make-head .lead { font-size: var(--fs-md); }
+}
+.studio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 20px; padding-bottom: 32px; }
+.flow { display: flex; flex-direction: column; gap: 20px; min-width: 0; container: flow / inline-size; }
+.stage { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+/* the two ways and, once one is chosen, what is under it: at least a window tall, so choosing one can always
+   bring its tabs to the top without the footer coming up (and Your home screen with it) */
+.ways { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.ways.open { min-height: calc(100dvh - var(--head-h) - 12px); }
+/* What depends on the room there is (@container) is measured in rem: with larger text the columns
+   go under each other sooner, and nothing is squeezed */
+/* Rows in Build your own: Add a row first, then Your rows; with room, Your rows on the left and
+   Add a row on the right, in sight under the header while the list scrolls (its own results
+   scrolling inside it when they are long) */
+.rows-step { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+@container flow (min-width: 48.75rem) {
+  .rows-step { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); column-gap: clamp(28px, 3vw, 48px); align-items: start; }
+  .rows-step .part-rows { grid-column: 1; grid-row: 1; }
+  .rows-step .part-add { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--head-h) + 16px); max-height: calc(100dvh - var(--head-h) - 32px); overflow-y: auto; scrollbar-width: none; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+  .rows-step .part-add::-webkit-scrollbar { display: none; }
+  .rows-step .part-add .big-field, .rows-step .part-add .results { max-width: none; }
+  /* its parts keep their height, the panel scrolls; at its end the page goes on */
+  .rows-step .part-add > * { flex-shrink: 0; }
+  /* when the step's height is known (page.js, --rows-fit: what the window has under the steps,
+     Next kept in sight), the two columns are that tall, each scrolling inside itself */
+  .rows-step.fit { height: var(--rows-fit); align-items: stretch; }
+  .rows-step.fit .part-add { position: static; max-height: none; min-height: 0; overflow-y: auto; }
+  /* then Add a row keeps More rows to add at its foot, always in sight: what is found scrolls
+     above it, and a long More rows to add scrolls in its own part (in a window too short for all
+     of that, the panel scrolls as well) */
+  .rows-step.fit .part-add > .results { flex: 0 1 auto; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .rows-step.fit .part-add > .results::-webkit-scrollbar { display: none; }
+  .rows-step.fit .part-add > .spare { margin-top: auto; flex: 0 0 auto; min-height: 0; max-height: 40%; }
+  /* what to type is said until something is found; then the room goes to what is found */
+  .rows-step.fit .part-add:has(> .results:not([hidden])) > #add-help { display: none; }
+  .rows-step.fit .spare-rows { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .rows-step.fit .spare-rows::-webkit-scrollbar { display: none; }
+  .rows-step.fit .part-rows { min-height: 0; }
+  .rows-step.fit .part-rows > * { flex-shrink: 0; }
+  .rows-step.fit .part-rows > .edit-rows { flex: 1 1 auto; min-height: 120px; overflow-y: auto; scrollbar-width: none; }
+  .rows-step.fit .part-rows > .edit-rows::-webkit-scrollbar { display: none; }
+}
+/* what was just added, and the way to put it first */
+.added-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.added-line:has(> .status:empty) { display: none; }
+.added-line .link-btn { align-self: center; font-size: var(--fs-sm); font-weight: 650; min-height: 44px; padding: 0; }
+/* on a phone what is found can be longer than the screen: the words float in sight for a moment,
+   just above the bar at its foot, then are only in their place */
+@media (max-width: 959px) {
+  @container flow (max-width: 48.74rem) {
+    .added-line.says-added { flex-wrap: nowrap; min-height: 52px; padding: 3px 14px; border: 1px solid var(--gold-line); border-radius: 14px; background: var(--card); }
+    .added-line.floats { position: sticky; bottom: calc(var(--bar-h, 64px) + 4px); z-index: 3; box-shadow: 0 8px 24px -8px rgb(10 4 8 / .5); }
+    .added-line.says-added .status { flex: 1; min-width: 0; }
+    .added-line.says-added .link-btn { flex: none; }
+  }
+}
+/* Discover: Filters, and Search beside them, under the lists */
+.discover-more { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+/* Create: the check, and where the settings are kept beside it, over the Create button */
+.create-step { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+@container flow (min-width: 56.25rem) {
+  .discover-more { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); column-gap: clamp(28px, 3vw, 48px); align-items: start; }
+  #part-filters { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; column-gap: 28px; row-gap: 12px; align-items: start; }
+  #part-filters > .part-h, #part-filters > .part-h-line { grid-column: 1 / -1; }
+  #part-filters .switch-line { max-width: 22rem; }
+  .create-step:has(> #part-storage:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); column-gap: clamp(28px, 3vw, 48px); align-items: start; }
+}
+.part { display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-margin-top: calc(var(--head-h) + 16px); }
+.part-h { font-family: var(--display); font-weight: 800; font-size: var(--fs-xl); line-height: 1.2; }
+.part-h label { font: inherit; color: inherit; }
+/* words keep a width to read at; boxes and cards all reach the column's one right edge */
+.stage .status, .switch-line, .big-field, .part-add .results { max-width: 60rem; }
+/* Discover lists: a card for each, side by side as the width allows */
+.discover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
+.discover-grid li, .discover-grid li:first-child { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 4px 14px 4px 6px; align-items: center; min-height: 56px; }
+.discover-grid li > label { padding: 6px 0; }
+.discover-grid li.off { background: transparent; }
+/* in two groups, by title and by person, each under a small heading */
+.discover-groups { display: flex; flex-direction: column; gap: 14px; }
+.discover-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.discover-groups .discover-grid { width: 100%; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+/* with room, five cards a row in both groups, their edges in line; with more, each group's name
+   beside its cards, above them otherwise */
+@container flow (min-width: 56.25rem) {
+  .discover-groups { gap: 10px; }
+  .discover-groups .discover-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container flow (min-width: 65rem) {
+  .discover-group { display: grid; grid-template-columns: 8rem minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .discover-group-h { padding-top: 6px; }
+  .discover-group-h .discover-holds { display: block; margin-top: 2px; }
+}
+/* each group's name, and what its lists hold */
+.discover-holds { font-weight: 500; color: var(--muted); font-size: var(--fs-xs); }
+.discover-holds:not(:empty)::before { content: "\00B7\00A0"; }
+@container flow (min-width: 65rem) { .discover-holds:not(:empty)::before { content: none; } }
+/* Filters short of room for three columns: Hide titles not released yet on a line of its own,
+   the rating and the year side by side under it */
+@container flow (min-width: 56.25rem) and (max-width: 77.4375rem) {
+  #part-filters > .switch-line { grid-column: 1 / -1; max-width: none; }
+  #part-filters { grid-template-columns: max-content minmax(0, 1fr); }
+}
+/* a heading with its words beside it, on one line when they fit */
+.part-h-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 4px; }
+.part-h-line > p { margin: 0; }
+/* under the rating chips: what a minimum rating also leaves out */
+.rating-about { margin: 0; font-size: var(--fs-xs); max-width: 18rem; }
+.discover-group-h { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+/* what the drop-down offers and what the list holds; a note when a collection opens it */
+.discover-grid .discover-note { margin-top: 4px; color: var(--ok); }
+.discover-grid .discover-note.warn { color: var(--warn-text); }
+/* Released in or after: its chips, and the box for another year beside them */
+.year-chips .chip-set { align-items: center; }
+.year-other { width: 6.25rem; min-height: 40px; padding: 0 12px; border-radius: 999px; }
+
+/* Quick setup or Build your own: two tabs of one size, each as wide as the longer one's words,
+   the same in both ways */
+.modes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; width: fit-content; max-width: 100%; padding: 5px; border-radius: 22px; background: var(--inset); border: 1px solid var(--line); }
+.mode { font: inherit; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 11px 22px; min-height: 62px; border-radius: 17px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.mode:hover { border-color: var(--line); }
+.mode[aria-selected=true] { border-color: var(--gold-line); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--card)), color-mix(in srgb, var(--accent) 5%, var(--card))); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .7); }
+.mode[aria-selected=true] .mode-name { color: var(--link); }
+.mode-name { font-family: var(--display); font-weight: 800; font-size: var(--fs-md); line-height: 1.2; }
+.mode-about { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+/* the steps of Build your own, as tabs under the two ways, and Back and Next under the step */
+.step-tabs ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.step-tabs ol::-webkit-scrollbar { display: none; }
+/* Your keys: boxes as wide as a key needs, Show and Test beside them */
+#part-keys .line { max-width: 46rem; }
+.steps-line { display: flex; align-items: center; gap: 12px 20px; border-bottom: 1px solid var(--line); }
+.steps-line:has(> #steps[hidden]) { display: none; }
+.steps-line .step-tabs { flex: 1; min-width: 0; }
+.steps-line .step-tabs ol { border-bottom: 0; }
+/* the two ways, and beside them, on a computer short of room for Your home screen beside the
+   setup, the button that opens it: in the same place in both ways and before either is chosen */
+.ways-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.peek-side { display: none; font: inherit; flex: none; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 4px; padding: 4px 4px 4px 16px; border-radius: 14px; border: 1px solid var(--gold-line); background: var(--card); color: var(--text); cursor: pointer; }
+.peek-side-name { font-weight: 700; font-size: var(--fs-sm); }
+.peek-side-count { color: var(--muted); font-size: var(--fs-xs); }
+.peek-side .peek-see { min-height: 36px; padding: 0 16px; border-radius: 10px; }
+.peek-side:hover { border-color: var(--accent); }
+.peek-side svg { display: none; }
+/* where the two ways leave no room for all of it on their line, it is the phone's small button, so
+   that it stays at the right end of that line; its name is still read out */
+@container flow (max-width: 60rem) {
+  .peek-side { position: relative; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border-radius: 999px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-size: var(--fs-sm); }
+  .peek-side svg { display: block; flex: none; }
+  .peek-side-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .peek-side .peek-see { min-height: 0; padding: 0; background: none; }
+  .peek-side-count { order: 1; color: inherit; font-size: inherit; font-weight: 600; }
+  .peek-side-count::before { content: "\b7\a0"; }
+}
+.step-tabs .step { font: inherit; font-size: var(--fs-sm); font-weight: 600; min-height: 48px; padding: 0 14px; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.step-tabs .step:hover { color: var(--text); }
+/* inside the tab: the row of them cuts off what is outside it */
+.step-tabs .step:focus-visible { outline-offset: -3px; border-radius: 8px; }
+.step-tabs .step[aria-current=step] { color: var(--text); border-bottom-color: var(--accent); }
+/* what each step holds, beside its name: a small count in a pill */
+.step-tabs .step { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+.step-count { font-size: var(--fs-xs); font-weight: 600; line-height: 1; padding: 4px 7px; border-radius: 999px; background: var(--inset); border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.step-count:empty { display: none; }
+.step-tabs .step[aria-current=step] .step-count { color: var(--text); border-color: var(--gold-line); }
+.step-nav { display: flex; justify-content: space-between; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+.step-nav .btn { width: auto; padding: 0 22px; }
+.step-nav #step-next { margin-left: auto; }
+/* in Quick setup the bar has the way to Build your own, as tall as Back and Next */
+.step-nav { align-items: center; }
+.step-nav .quick-more { margin: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: .35em; }
+.step-nav .quick-more .link-btn { align-self: center; margin: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; }
+/* On a computer each way and step is one frame, the same for all: the two ways and the steps at
+   the top, the bar at the foot of the window, and between them the step, with Create my install
+   link always just above the bar. The bar stays at the foot when a step is taller than the window,
+   and the card of unsaved changes floats in it */
+@media (min-width: 960px) {
+  .ways.open > .stage { flex: 1 0 auto; }
+  .ways.open > .stage > #part-create { margin-top: auto; }
+  .ways.open > .step-nav { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding-bottom: 12px; }
+}
+/* where the card would reach the words beside it, they take two lines, with the card or without */
+@media (min-width: 960px) and (max-width: 1023px) { .step-nav .quick-more { max-width: calc(100% - 420px); } }
+@media (max-width: 599px) {
+  /* on a phone the two tabs share the width */
+  .modes { gap: 8px; width: 100%; }
+  .mode { padding: 10px 14px; min-height: 64px; }
+  .mode-about { font-size: var(--fs-xs); }
+  /* what each is for is said until one is chosen; then a line is enough */
+  .ways.open .mode { min-height: 48px; align-items: center; text-align: center; }
+  .ways.open .mode-about { display: none; }
+  .ways.open .mode-name { white-space: nowrap; }
+  /* the four steps share the width, none of them cut off */
+  .step-tabs ol { gap: 0; justify-content: space-between; }
+  .step-tabs .step { padding: 0 4px; gap: 5px; }
+  .step-count { padding: 3px 5px; }
+}
+@media (max-width: 359px) { .step-count { display: none; } .modes { gap: 2px; } .mode { padding-left: 8px; padding-right: 8px; } }
+
+@media (min-width: 960px) {
+  .make-head { padding-top: 8px; }
+  .preview-in { height: 100%; }
+  .home-rows { overflow-y: auto; overscroll-behavior: contain; }
+  .preview-close, .peek-bar { display: none; }
+}
+/* 1600 wide and up, in both ways: Your home screen beside the setup, from the top of the page:
+   under the header from the start and while the page scrolls, as tall as the window, its rows
+   scrolling inside it like a phone's; at the foot of the page it goes up with it, before the footer */
+@media (min-width: 1600px) {
+  .studio { grid-template-columns: minmax(0, 1fr) clamp(380px, 24vw, 560px); column-gap: clamp(32px, 2.5vw, 72px); align-items: start; padding-top: 16px; padding-bottom: 48px; }
+  .preview { position: sticky; top: calc(var(--head-h) + 16px); height: calc(100vh - var(--head-h) - 32px); height: calc(100dvh - var(--head-h) - 32px); }
+}
+/* a computer under 1600 wide, in both ways: the setup has the width, and Your home screen is a
+   panel from the right, opened from See it beside the two ways; Done, Escape or a press outside
+   closes it */
+@media (min-width: 960px) and (max-width: 1599px) {
+  .studio { padding-top: 16px; padding-bottom: 48px; }
+  .preview { display: none; }
+  .peek-side { display: inline-flex; }
+  body.sheet-open { overflow: hidden; }
+  .sheet-open .preview { display: block; position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: clamp(420px, 34vw, 580px); height: auto; padding: 12px; box-shadow: 0 0 0 100vmax rgb(10 4 8 / .55); animation: panel-in .24s ease-out; }
+  .sheet-open .preview-close { display: inline-flex; width: auto; padding: 0 20px; }
+  .sheet-open .preview-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+  .sheet-open .preview-count { grid-column: 1 / -1; grid-row: 2; }
+}
+@keyframes panel-in { from { transform: translateX(32px); opacity: 0; } }
+
+/* Narrower: Your home screen is a sheet over the page, opened from See it: until a way to set up
+   is chosen a small button that floats at the foot of the window */
+.peek-bar { position: sticky; bottom: 0; z-index: 9; justify-content: flex-end; align-items: flex-end; min-height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
+.peek { font: inherit; font-size: var(--fs-sm); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 10px 24px -8px rgb(10 4 8 / .6); cursor: pointer; pointer-events: auto; }
+.peek svg { flex: none; }
+.peek-count { font-weight: 600; }
+.peek-count::before { content: "\b7\a0"; }
+/* once a way is chosen it is in a bar of one line across the foot of the window, between Back and
+   Next or beside Create (page.js puts them there), with how many rows there are */
+.peek-bar.full { align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; margin: 0 calc(-1 * var(--gutter)); padding: 7px var(--gutter) calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); pointer-events: auto; }
+.peek-bar.full > .btn { width: auto; min-height: 46px; padding: 0 16px; }
+.peek-bar.full > .btn.primary { flex: 1; max-width: 22rem; margin-left: auto; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.peek-bar.full .peek { flex: none; min-height: 46px; padding: 0 14px 0 12px; border-radius: 12px; border-color: var(--control-line); background: var(--control); color: var(--text); font-weight: 650; box-shadow: none; }
+.peek-bar.full .peek svg { color: var(--link); }
+.peek-bar.full .peek-count::before { content: none; }
+.peek-bar.full .peek-see-words, .has-save-bar .peek-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* beside the card of unsaved changes it is only its picture; its name is still read out */
+.has-save-bar .peek-bar.full .peek { width: 46px; padding: 0; }
+@media (max-width: 479px) {
+  /* and on a phone between Back and Create, whose name is long; the check above says how many rows */
+  .peek-bar.full:has(> #step-back:not([hidden])):has(> #create) .peek { width: 46px; padding: 0; }
+  .peek-bar.full:has(> #step-back:not([hidden])):has(> #create) .peek-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 374px) {
+  .peek-bar.full { gap: 6px; }
+  .peek-bar.full > .btn { padding: 0 10px; }
+  .peek-bar.full > .btn.primary { font-size: var(--fs-xs); }
+  .peek-bar.full .peek { gap: 6px; padding: 0 10px 0 8px; }
+}
+/* the same bar on the Collections screen: how many are on, and what comes next */
+.bar-count { flex: none; margin: 0; font-size: var(--fs-sm); font-weight: 650; color: var(--text); white-space: nowrap; }
+.has-save-bar .bar-count { display: none; }
+.peek-see { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 800; }
+@media (max-width: 959px) {
+  .peek-bar { display: flex; }
+  .preview { display: none; }
+  .sheet-open .preview { display: block; position: fixed; inset: 0; z-index: 40; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--bg); }
+  .sheet-open .preview-in { height: 100%; }
+  .sheet-open .home-rows { overflow-y: auto; overscroll-behavior: contain; }
+  body.sheet-open { overflow: hidden; }
+  /* the sheet's head: its title and Done on a line, what it holds under them */
+  .preview-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+  .preview-count { grid-column: 1 / -1; grid-row: 2; }
+  .preview-close { width: auto; padding: 0 20px; }
+}
+
+/* Start with: a card for each starting point, its name, what it has and its rows; the posters are
+   in Your home screen, which shows the one picked */
+.starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.start { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; }
+.start:hover { border-color: var(--gold-line); transform: translateY(-2px); }
+.start input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.start:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 18px 34px -22px color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.start:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 3px; }
+.start-text { min-width: 0; overflow-wrap: break-word; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.start-text strong { font-size: var(--fs-md); }
+.start-about { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
+.start-count { color: var(--link); font-size: var(--fs-xs); font-weight: 700; margin-top: auto; padding-top: 6px; min-height: 28px; display: flex; align-items: flex-end; }
+.start:has(input:checked)::after { content: "\2713"; position: absolute; bottom: 10px; right: 10px; z-index: 4; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 800; font-size: var(--fs-sm); box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .6); }
+@media (min-width: 720px) { .starts { grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr)); } }
+@media (min-width: 720px) and (max-width: 1199px) { .start { padding-left: 12px; padding-right: 12px; } .start-text strong { font-size: var(--fs-sm); } }
+
+/* Your home screen: the rows as the app shows them, a name over four posters */
+.preview-in { background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 18px 14px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }
+.preview-in::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--zari) repeat-x center; opacity: .8; }
+.preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 6px 4px 0; }
+.preview-count { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.preview-help { padding: 0 4px; }
+/* only the rows give way to the window's height; the words above them are shown whole */
+.preview-in > :not(.home-rows) { flex-shrink: 0; }
+#age-note { padding: 0 4px; }
+.home-rows { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; }
+.home-rows:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; border-radius: 12px; }
+.home-rows::-webkit-scrollbar { display: none; }
+.home-rows > li { flex: none; align-items: stretch; display: flex; flex-direction: column; gap: 8px; padding: 10px 4px 14px; border-top: 1px solid var(--line); background: var(--card); position: relative; min-height: 0; }
+.home-rows > li:first-child { border-top: 0; }
+/* Your rows, in the Rows step: the list to change, a line for each row */
+.edit-rows { list-style: none; margin: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.edit-rows > li { padding: 6px 0; border-top: 1px solid var(--line); background: var(--card); position: relative; }
+.edit-rows > li:first-child { border-top: 0; }
+.edit-rows > li { scroll-margin: 4px 0; transition: background-color .9s ease-out, box-shadow .9s ease-out; }
+/* a row just added or put back: lit at once, fading out */
+.edit-rows > li.just-added { transition: none; background: color-mix(in srgb, var(--accent) 16%, var(--card)); box-shadow: inset 3px 0 0 var(--accent); }
+/* the row just taken off, in its place, with Undo */
+.edit-rows > li.gone { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 4px 8px 4px 14px; color: var(--muted); font-size: var(--fs-sm); background: transparent; }
+.edit-rows > li.gone .link-btn { align-self: center; flex: none; font-size: var(--fs-sm); font-weight: 650; min-height: 44px; padding: 0 8px; }
+.edit-rows > li.gone > span { flex: 1; min-width: 0; padding: 6px 0; }
+.edit-rows > li.dragging { z-index: 2; border-radius: 14px; border-top-color: transparent; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .55); }
+.edit-rows .row-line { flex: 1; min-width: 0; }
+.row-line { display: flex; align-items: center; gap: 0; }
+.row-line .name { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 4px; }
+.row-line .name span { font-weight: 700; font-size: var(--fs-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.row-line .name small { color: var(--muted); font-size: var(--fs-xs); }
+.row-line .name .field { min-height: 44px; }
+/* under the row whose pencil is pressed, on a phone or a tablet: the long way without a long drag */
+.row-moves { display: none; }
+@media (max-width: 959px) {
+  .edit-rows > li:has(.row-moves) { flex-wrap: wrap; }
+  .edit-rows > li:has(.row-moves) .row-line { flex-basis: 100%; }
+  .row-moves { flex: 1 1 100%; display: flex; gap: 8px; padding: 6px 8px 6px 36px; }
+  .row-moves .btn { flex: 1; padding: 0 8px; white-space: nowrap; }
+}
+.home-rows .posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding-left: 4px; }
+.home-rows .posters img, .home-rows .posters i { width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; display: block; background: var(--control); }
+.home-rows .posters i { animation: wait 1.4s ease-in-out infinite alternate; }
+@keyframes wait { from { opacity: .45; } to { opacity: .9; } }
+.handle { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); cursor: grab; touch-action: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.handle:hover { color: var(--text); background: var(--control); }
+.edit-rows li.dragging .handle { cursor: grabbing; }
+.icon-btn:hover { background: var(--control); }
+/* the rows that are off, to add back with a tap */
+/* while there are words in the search box, the kinds to look through step aside */
+.part-add.searching > #add-browse { display: none; }
+.spare { border-top: 1px dashed var(--control-line); padding: 14px 4px 0; display: flex; flex-direction: column; gap: 10px; }
+.spare-h { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.spare-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.spare-btn { font: inherit; font-size: var(--fs-xs); font-weight: 600; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--inset); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-align: left; }
+.spare-btn:hover { border-color: var(--accent); }
+.spare-btn .plus { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-grid; place-items: center; font-weight: 800; flex: none; }
+
+/* Who is watching: the first choice, for both ways, closed by a hairline */
+.part-who { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.who-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.who-row .chips { flex: 0 1 auto; min-width: 0; }
+/* on a phone, in Build your own, what was chosen in one line; pressed, it opens the choices */
+.who-fold { display: none; }
+@media (max-width: 599px) {
+  .part-who.folds { padding-bottom: 4px; border-bottom: 0; }
+  .folds .who-fold { font: inherit; font-size: var(--fs-sm); display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); text-align: left; cursor: pointer; }
+  .who-change { flex: none; color: var(--link); font-weight: 650; text-decoration: underline; }
+  .folds:not(.open) > :not(.who-fold) { display: none; }
+  .folds.open { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+}
+.part-who .chip span { min-height: 44px; padding: 0 18px; }
+.who-row .switch-line { flex: 0 1 340px; align-items: center; }
+.who-row .switch-line > span { padding-top: 0; }
+/* with room, the switch on the ages' line, at its end */
+@container flow (min-width: 68.75rem) { .who-row .switch-line { margin-left: auto; } }
+
+/* Add a row: one big box, and words to try */
+.field.big-field { min-height: 52px; font-size: var(--fs-lg); border-radius: 14px; padding: 0 16px; background: var(--card); }
+/* Add a row's kinds to look through: each with how many rows it has; the one on show pressed */
+.browse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.browse-count { margin-left: 4px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.browse .try-btn[aria-pressed=true] { border-color: var(--gold-line); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--link); }
+.browse .try-btn[aria-pressed=true] .browse-count { color: inherit; }
+.try-btn { font: inherit; font-size: var(--fs-sm); min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+.try-btn:hover { border-color: var(--accent); }
+
+/* Create: what the link will hold, and the button */
+.create-card { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 20px 22px; border-radius: 20px; border: 1px solid var(--gold-line); background: color-mix(in srgb, var(--accent) 6%, var(--card)); box-shadow: var(--shadow); }
+.make-sum { flex: 1 1 16em; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.make-sum-main { font-weight: 700; }
+/* Collections: Pin to top only once a collection is on; a setup being made, with the way back to it */
+.colls li.off .pin { display: none; }
+.colls-making { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.colls-making p { margin: 0; flex: 1 1 22rem; }
+.colls-making .btn { width: auto; padding: 0 20px; }
+.colls-ways { display: flex; flex-direction: column; gap: inherit; }
+/* the switch for where the settings are kept, on the card: the line under it says what that means */
+.create-card .keep-line { margin: 2px 0 4px; align-items: center; font-weight: 600; }
+.create-card .keep-line > span { padding-top: 0; }
+.create-card .keep-line small { display: none; }
+.create-step > #part-check { max-width: 60rem; }
+.create-card .btn.big { width: auto; flex: none; padding: 0 28px; font-weight: 800; }
+.create-card .status { flex-basis: 100%; }
+.create-card .status:empty { display: none; }
+@media (max-width: 599px) { .create-card { padding: 16px; } .create-card .btn.big { flex: 1 1 100%; } }
+
+/* Check your setup: a line for each part, with the step that changes it */
+.check { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.check-line { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 0 20px; align-items: center; min-height: 50px; padding: 3px 18px; }
+.check-line + .check-line { border-top: 1px solid var(--line); }
+.check dt { font-weight: 700; font-size: var(--fs-sm); }
+.check dd { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 0 16px; color: var(--muted); font-size: var(--fs-sm); }
+.check dd > span { min-width: 0; }
+.check dd .link-btn { flex: none; align-self: center; font-size: var(--fs-sm); font-weight: 650; min-height: 40px; padding: 0; }
+@media (max-width: 599px) { .check-line { grid-template-columns: minmax(0, 1fr); padding: 10px 14px 4px; } }
+
+/* ---- The link, Change an existing setup, Saved ---- */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 24px; padding-bottom: 56px; }
+.main-col { min-width: 0; }
+.main-col > .card, .solo .card { padding: 22px 16px; display: flex; flex-direction: column; gap: 16px; }
+.solo { max-width: 700px; margin: 0 auto; padding-top: 32px; padding-bottom: 56px; }
+@media (min-width: 600px) { .main-col > .card, .solo .card { padding: 32px; } }
+@media (min-width: 960px) {
+  .cols { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 40px; padding-top: 44px; padding-bottom: 80px; }
+  .main-col > .card, .solo .card { padding: 40px; }
+  .solo { padding-top: 56px; }
+}
+@media (min-width: 1200px) { .cols { grid-template-columns: minmax(0, 1fr) 380px; column-gap: 56px; } }
+.screen .card { position: relative; overflow: hidden; }
+.screen .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--zari) repeat-x center; opacity: .7; }
+
+.step { display: flex; flex-direction: column; gap: 16px; }
+.step-intro { color: var(--muted); max-width: 42em; text-wrap: pretty; }
+.solo .hint { max-width: 42em; }
+.label { display: block; font-weight: 700; font-size: var(--fs-md); color: var(--text); }
+.msg { font-size: var(--fs-sm); font-weight: 600; }
+.msg.warn { color: var(--warn-text); }
+.callout { border-radius: 14px; padding: 14px 16px; font-size: var(--fs-sm); background: var(--inset); border: 1px solid var(--control-line); }
+.callout strong { display: block; margin-bottom: 2px; font-size: var(--fs-md); }
+.callout .link-btn { display: block; margin: 4px 0 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.actions .right { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.actions .btn.big { width: auto; padding: 0 24px; }
+.btn.quiet { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.quiet:hover { color: var(--text); border-color: var(--control-line); }
+
+.sumlist { margin: 0; display: grid; gap: 12px; }
+.sumlist div { display: grid; gap: 2px; }
+.sumlist dt { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.sumlist dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 699px) {
+  .actions { flex-direction: column-reverse; align-items: stretch; }
+  .actions .right { margin-left: 0; flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+}
+
+/* The link once made, in one window on a wide screen: installing it and its edit code side by
+   side, under them what to do next and what the link holds. On a phone in that order too */
+.install-card { gap: 16px; }
+.main-col > .install-card { padding-top: 32px; }
+.install-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.install-get, .install-keep, .install-next { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.install-card .list { gap: 6px; }
+.install-card .status:empty { display: none; }
+.code-acts { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.code-more summary { cursor: pointer; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 36px; font-size: var(--fs-sm); font-weight: 600; color: var(--link); list-style: none; }
+.code-more summary::-webkit-details-marker { display: none; }
+.code-more summary::after { content: ""; flex: none; order: 1; width: 7px; height: 7px; margin: -4px 4px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.code-more[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.code-more summary span { order: 2; font-weight: 400; color: var(--muted); }
+.code-more > :not(summary) { margin-top: 10px; }
+.code-more > summary + * { margin-top: 2px; }
+.in-link { display: flex; flex-direction: column; gap: 10px; }
+.install-next, .in-link { padding-top: 16px; border-top: 1px solid var(--line); }
+.in-link .sumlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.in-link .sumlist div { align-content: start; }
+.next { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.next > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 16px; align-items: baseline; }
+.next > li > :is(a, .link-btn) { justify-self: start; display: block; min-height: 0; margin: 0; padding: 0; line-height: inherit; font-size: var(--fs-md); font-weight: 600; }
+.next .hint { font-size: var(--fs-sm); }
+@media (min-width: 600px) { .next > li { grid-template-columns: 11rem minmax(0, 1fr); } }
+/* a finger's height for the links that stand alone, on a phone */
+@media (max-width: 599px) {
+  .next { gap: 4px; }
+  .next > li { gap: 0; }
+  .next > li > .hint { margin-top: -6px; }
+  .next > li > :is(a, .link-btn) { display: inline-flex; align-items: center; min-height: 44px; }
+  :is(.hint, .step-intro, .callout, .msg) .link-btn { padding: 8px 0; margin: -8px 0; }
+  .code-acts .link-btn { min-height: 44px; padding: 0; margin: 0; }
+  .code-more summary { min-height: 44px; }
+}
+.check-it-result { border-radius: 12px; padding: 8px 12px; background: var(--inset); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }
+.check-it-result.ok { border-color: var(--ok); }
+.check-it-result.warn { border-color: var(--accent); }
+.check-it-result.bad { border-color: var(--bad); }
+@media (min-width: 960px) {
+  .cols.cols-one { grid-template-columns: minmax(0, 1fr); padding-top: 20px; padding-bottom: 40px; }
+  .main-col > .install-card { padding: 36px 36px 22px; gap: 18px; }
+  /* the code's row as tall as it is, what the link holds following it, whatever the height beside */
+  .install-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 20px 44px; align-items: start; }
+  .install-get { grid-column: 1; grid-row: 1 / span 2; }
+  .install-keep { grid-column: 2; grid-row: 1; }
+  .install-next { grid-column: 1; grid-row: 3; }
+  .in-link { grid-column: 2; grid-row: 2 / span 2; }
+}
+.ready-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ready-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ready-head > div:not(.ready-acts) { flex: 1; }
+.ready-head > .ready-acts { flex-direction: row; gap: 10px; }
+@media (max-width: 599px) { .ready-head > .ready-acts { flex-basis: 100%; } .ready-acts .btn { flex: 1 1 auto; padding: 0 12px; } }
+.ready-head h1 { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem); }
+.ready-tick { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
+.get-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.get-btns .btn.big { padding: 0 10px; font-weight: 800; }
+@media (max-width: 599px) { .get-btns #copy { grid-column: 1 / -1; } }
+@media (min-width: 600px) { .get-btns { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+.codebox { border: 1px dashed var(--control-line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.list.roomy { gap: 10px; color: var(--text); font-size: var(--fs-md); }
+
+/* Below the two-column layout the preview is in the page: small posters in a strip under
+   each name, so a long home screen stays short to scroll */
+@media (max-width: 959px) {
+  .home-rows > li { padding: 8px 2px 12px; gap: 6px; }
+  .home-rows .posters { display: flex; gap: 6px; padding-left: 4px; }
+  .home-rows .posters img, .home-rows .posters i { width: 64px; flex: none; border-radius: 6px; }
+}
+@media (max-width: 599px) { .home-rows .posters img, .home-rows .posters i { width: 50px; } }
+
+/* A phone: every control a full 44px to tap */
+@media (max-width: 599px) {
+  .colls .pin span { min-height: 44px; }
+  .starts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 172px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); padding-bottom: 6px; margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); padding-right: var(--gutter); scrollbar-width: none; }
+  .starts::-webkit-scrollbar { display: none; }
+  .start { scroll-snap-align: start; }
+}
+/* High contrast (the system's few colours for everything): backgrounds are gone there, so a switch is
+   the system's own box, and what is chosen has the system's colours for a choice */
+@media (forced-colors: active) {
+  .top-nav a:not(:hover, [aria-current=page]) { text-decoration: none; }
+  .sw { appearance: auto; -webkit-appearance: auto; width: 24px; margin: 0 14px; }
+  .sw::before, .sw::after { content: none; }
+  .sw:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  .chip input:checked + span, .mode[aria-selected=true], .mode[aria-selected=true] .mode-name, .mode[aria-selected=true] .mode-about, .step-tabs .step[aria-current=step], .step-tabs .step[aria-current=step] .step-count, .browse .try-btn[aria-pressed=true], .topics a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .step-tabs .step { border-bottom-color: Canvas; }
+  .start:has(input:checked) { border-color: Highlight; outline: 2px solid Highlight; }
+  .start:has(input:checked)::after, .tests .mark, .state .dot { forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ============ No page to show (src/api/problem-page.js) ============ */
+.lost { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; padding-top: 48px; padding-bottom: 48px; }
+.lost h1 { font-size: var(--fs-hero); line-height: 1.05; max-width: 14em; }
+.lost p { color: var(--muted); font-size: var(--fs-lg); max-width: 34em; text-wrap: pretty; }
+.lost-ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.lost-ways .btn { width: auto; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* ============ Collections for Nuvio ============ */
+/* the list of collections, with the way to keep them first when there is no setup; the steps
+   to import them beside it on a wide screen */
+/* its title starts where every page's does, 24px under the header */
+#screen-collections { padding-top: 20px; }
+@media (min-width: 960px) { #screen-collections { padding-top: 16px; } }
+.colls-grid { display: grid; gap: 24px; margin-top: 28px; align-items: start; }
+.colls-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.colls-keep, .colls-card, .colls-import { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 26px 20px 22px; }
+@media (min-width: 600px) { .colls-keep, .colls-card, .colls-import { padding: 30px 28px 26px; } }
+.colls-keep .line { margin-top: 4px; }
+@media (max-width: 380px) { .colls-keep .line { flex-wrap: wrap; } .colls-keep .line .field { flex-basis: 100%; } .colls-keep .line .btn { flex: 1; } }
+.colls-keep, .colls-card, .colls-import, .colls-panel { min-width: 0; }
+.colls-import { scroll-margin-top: calc(var(--head-h) + 16px); }
+.coll-editor .tiles-title { font-size: var(--fs-md); font-weight: 700; color: var(--text); outline-offset: 4px; }
+@media (min-width: 1100px) {
+  .colls-head { display: grid; grid-template-columns: auto minmax(0, 46rem); justify-content: start; align-items: start; column-gap: 28px; }
+  .colls-head h1 { white-space: nowrap; }
+  .colls-head .make-words { padding-left: 28px; border-left: 1px solid var(--gold-line); }
+  .colls-head .lead { font-size: var(--fs-md); }
+  .colls-grid { grid-template-columns: minmax(0, 1fr) clamp(420px, 38vw, 720px); gap: clamp(24px, 2.5vw, 48px); margin-top: 20px; }
+  /* one window (page.js, --colls-fit): the list and the panel beside it as tall as there is room
+     for, what is long scrolling inside its own part, with no scrollbars, as in Rows */
+  .colls-grid.fit { height: var(--colls-fit); align-items: stretch; }
+  .colls-grid.fit .colls-main { min-height: 0; gap: 14px; }
+  .colls-grid.fit .colls-main > * { flex-shrink: 0; }
+  .colls-grid.fit .colls-main > .colls-card { flex: 0 1 auto; min-height: 220px; padding: 26px 24px 14px; gap: 8px; }
+  .colls-grid.fit .colls-card > * { flex-shrink: 0; }
+  .colls-grid.fit .colls-card > .colls { flex: 0 1 auto; min-height: 0; }
+  .colls-grid.fit .colls > li { min-height: 48px; }
+  .colls-grid.fit .colls > li > .name { padding: 4px; }
+  .colls-grid.fit .colls > li.editing { margin: 0; }
+  .colls-grid.fit .colls-top .btn { min-height: 40px; }
+  .colls-grid.fit .status:empty { margin-top: -8px; }
+  .colls-grid.fit .colls-keep { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 20px; padding: 26px 24px 14px; }
+  .colls-grid.fit .colls-keep > :not(.part-h, .line) { grid-column: 1 / -1; }
+  .colls-grid.fit .colls-keep .line { margin: 0; }
+  .colls-grid.fit .colls-import { align-self: start; max-height: 100%; overflow-y: auto; padding: 26px 24px 18px; }
+  .colls-panel { display: flex; flex-direction: column; position: relative; overflow: hidden; padding: 26px 24px 16px; }
+  .colls-grid.fit .colls-panel { min-height: 0; }
+  .colls-panel .coll-editor { flex: 1 1 auto; min-height: 0; padding: 0; gap: 8px; overflow-y: auto; }
+  .colls-panel .coll-editor > * { flex-shrink: 0; }
+  .colls-panel .named { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; }
+  .colls-panel #tile-help { display: none; }
+  .colls-panel #coll-tiles { flex: 0 1 auto; min-height: 104px; overflow-y: auto; }
+  .colls-panel #coll-tiles:empty { display: none; }
+  /* while searching, what is found has most of the room, and the tiles what is left */
+  .colls-panel #tile-results { flex: 0 1 auto; min-height: 230px; max-height: 60%; overflow-y: auto; }
+  .colls-panel .coll-editor:has(> #tile-results:not([hidden])) > #coll-about { display: none; }
+  .colls-panel .editor-actions { margin-top: auto; padding-top: 4px; }
+  .colls-grid.fit :is(.colls, .colls-import, .coll-editor, #coll-tiles, #tile-results) { overscroll-behavior: contain; scrollbar-width: none; }
+  .colls-grid.fit :is(.colls, .colls-import, .coll-editor, #coll-tiles, #tile-results)::-webkit-scrollbar { display: none; }
+  .colls-grid.fit .colls-card > .colls { overflow-y: auto; }
+}
+
+@media (min-width: 1100px) and (max-height: 860px) {
+  .colls-grid { margin-top: 14px; }
+  .colls-grid.fit .colls-main { gap: 10px; }
+  .colls-grid.fit .colls-main > .colls-card { padding: 20px 22px 8px; gap: 6px; }
+  .colls-grid.fit .status:empty { margin-top: -6px; }
+  .colls-grid.fit .colls-keep { padding: 20px 22px 10px; gap: 6px 20px; }
+  .colls-grid.fit .colls-import { padding: 20px 22px 10px; gap: 8px; }
+  .colls-panel { padding: 20px 22px 12px; }
+  .colls-grid .list { gap: 2px; }
+  /* a setup being made has a line of its own here: the rest gives it the room, so that the last
+     collection is not out of sight */
+  .colls-grid.fit .colls-making { padding: 6px 8px 6px 16px; }
+  .colls-grid.fit .colls-making .btn { min-height: 40px; }
+  .colls-grid.fit .colls-making:not([hidden]) ~ .colls-keep .hint { display: none; }
+}
+
+/* A short window on a wide screen (a 768-high laptop): the same layouts, tighter, so each step
+   and the link still fit in one window */
+@media (min-width: 960px) and (max-height: 860px) {
+  .ways { gap: 14px; }
+  .stage { gap: 24px; }
+  .mode { min-height: 52px; padding: 7px 20px; }
+  .step-tabs .step { min-height: 42px; }
+  .part { gap: 8px; }
+  .part-h { font-size: var(--fs-lg); }
+  .discover-grid li, .discover-grid li:first-child { padding: 2px 14px 2px 6px; min-height: 52px; }
+  .discover-more, .create-step { gap: 24px; }
+  .step-nav { padding-top: 12px; }
+  .check-line { min-height: 42px; }
+  .create-card { padding: 14px 20px; }
+  .cols.cols-one { padding-top: 12px; padding-bottom: 24px; }
+  .main-col > .install-card { padding: 28px 32px 12px; gap: 14px; }
+  .install-grid { row-gap: 14px; }
+  .next { gap: 6px; }
+  .ready-tick { width: 40px; height: 40px; }
+  .ready-head h1 { font-size: 1.7rem; }
+  .install-get, .install-keep, .install-next { gap: 10px; }
+  .in-link { gap: 6px; }
+  .install-next, .in-link { padding-top: 10px; }
+  .in-link .sumlist { gap: 6px 16px; }
+  .edit-code { padding: 10px 12px; gap: 6px; }
+  .ready-head > div:not(.ready-acts) { flex-direction: row; align-items: baseline; flex-wrap: wrap; column-gap: 14px; }
+  .actions { margin-top: 0; padding-top: 12px; }
+}

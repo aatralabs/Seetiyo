@@ -1,0 +1,83 @@
+# Runs the update jobs (new titles and the rows, Tamil dubs, remakes) from GitHub, for the public
+# server. A server of your own needs none of this: it updates itself (src/worker/scheduler.js).
+#
+# The server starts it at 00:00 and 12:00 UTC (src/worker/github-updates.js). It has no schedule
+# of its own, as GitHub turns schedules off in a public repository after 60 days without a commit.
+# Only people who can write to this repository can start it, and a pull request never gets its
+# secrets. Everyone can read its log, so the database's address is hidden there too.
+#
+# The repository's settings (Settings > Secrets and variables > Actions) it needs:
+#   secret   DATABASE_URL       the database
+#   secret   TMDB_API_KEY       the server's TMDB key
+#   variable WIKIMEDIA_CONTACT  a web or email address, for Wikipedia and Wikidata
+name: Update
+
+on:
+  # Started by the server (daily at 00:00 UTC, sync at 12:00), the owner page's Update now, or by
+  # hand (Actions > Update > Run workflow)
+  workflow_dispatch:
+    inputs:
+      job:
+        description: What to update
+        type: choice
+        options: [sync, daily, dubs, archive, all]
+        default: sync
+
+# One update at a time: another waits its turn
+concurrency:
+  group: updates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      JOB: ${{ inputs.job }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Check the settings
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$TMDB_API_KEY" ]; then
+            echo "::error::Set the DATABASE_URL and TMDB_API_KEY secrets of this repository."
+            exit 1
+          fi
+          node scripts/hide-database.mjs
+      - name: Database tables
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node scripts/migrate.mjs
+      - name: Update (${{ env.JOB }})
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          WIKIMEDIA_CONTACT: ${{ vars.WIKIMEDIA_CONTACT }}
+        run: |
+          case "$JOB" in
+            sync) tasks="sync archive" ;;
+            dubs) tasks="dubs remakes" ;;
+            daily) tasks="sync archive dubs remakes" ;;
+            archive) tasks="archive" ;;
+            all) tasks="all" ;;
+            *) echo "::error::Unknown job: $JOB"; exit 1 ;;
+          esac
+          status=0
+          for task in $tasks; do
+            echo "::group::$task"
+            node src/worker/sync.js "$task" || status=1
+            echo "::endgroup::"
+          done
+          exit $status

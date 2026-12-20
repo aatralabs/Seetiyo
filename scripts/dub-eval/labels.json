@@ -1,0 +1,396 @@
+{
+  "_note": "Hand-labelled calibration set for the Tamil dub detector. dubbed=true: an official Tamil audio version was released (cinema, TV or OTT). dubbed=false: no Tamil audio version is known. Labels are best-effort; correct them by editing this file.",
+  "titles": [
+    {
+      "q": "Baahubali: The Beginning",
+      "year": 2015,
+      "dubbed": true
+    },
+    {
+      "q": "Baahubali 2: The Conclusion",
+      "year": 2017,
+      "dubbed": true
+    },
+    {
+      "q": "K.G.F: Chapter 1",
+      "year": 2018,
+      "dubbed": true
+    },
+    {
+      "q": "K.G.F: Chapter 2",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "RRR",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Pushpa: The Rise",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Pushpa 2: The Rule",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Kantara",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Jawan",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Salaar: Part 1 - Ceasefire",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Kalki 2898-AD",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Devara: Part 1",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Animal",
+      "year": 2023,
+      "dubbed": true,
+      "tmdb_id": 781732
+    },
+    {
+      "q": "Pathaan",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Brahmastra Part One: Shiva",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Saaho",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Hanu-Man",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "2018",
+      "year": 2023,
+      "dubbed": true,
+      "lang": "ml"
+    },
+    {
+      "q": "Avengers: Endgame",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Avengers: Infinity War",
+      "year": 2018,
+      "dubbed": true
+    },
+    {
+      "q": "Spider-Man: No Way Home",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Avatar: The Way of Water",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Avatar",
+      "year": 2009,
+      "dubbed": true
+    },
+    {
+      "q": "Jurassic World Dominion",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "The Lion King",
+      "year": 2019,
+      "dubbed": true,
+      "tmdb_id": 420818
+    },
+    {
+      "q": "Deadpool & Wolverine",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Fast X",
+      "year": 2023,
+      "dubbed": true,
+      "tmdb_id": 385687
+    },
+    {
+      "q": "Godzilla x Kong: The New Empire",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Mission: Impossible - Dead Reckoning Part One",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Doctor Strange in the Multiverse of Madness",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Black Panther",
+      "year": 2018,
+      "dubbed": true
+    },
+    {
+      "q": "Frozen II",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Jumanji: Welcome to the Jungle",
+      "year": 2017,
+      "dubbed": true
+    },
+    {
+      "q": "Kung Fu Panda 4",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Transformers: Rise of the Beasts",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Venom: The Last Dance",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Dangal",
+      "year": 2016,
+      "dubbed": true
+    },
+    {
+      "q": "Minnal Murali",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Kurup",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Spider-Man: Across the Spider-Verse",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Past Lives",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "Aftersun",
+      "year": 2022,
+      "dubbed": false
+    },
+    {
+      "q": "The Holdovers",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "Anatomy of a Fall",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "Lady Bird",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "Moonlight",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Portrait of a Lady on Fire",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Drive My Car",
+      "year": 2021,
+      "dubbed": false
+    },
+    {
+      "q": "Marriage Story",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Manchester by the Sea",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "The Lighthouse",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Minari",
+      "year": 2020,
+      "dubbed": false
+    },
+    {
+      "q": "Call Me by Your Name",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "Perfect Days",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "The Worst Person in the World",
+      "year": 2021,
+      "dubbed": false
+    },
+    {
+      "q": "Tár",
+      "year": 2022,
+      "dubbed": false
+    },
+    {
+      "q": "The Zone of Interest",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "Masaan",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "The Lunchbox",
+      "year": 2013,
+      "dubbed": false
+    },
+    {
+      "q": "Court",
+      "year": 2014,
+      "dubbed": false,
+      "lang": "mr"
+    },
+    {
+      "q": "Kumbalangi Nights",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Joji",
+      "year": 2021,
+      "dubbed": false
+    },
+    {
+      "q": "Maheshinte Prathikaaram",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Angamaly Diaries",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "C/o Kancharapalem",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Ship of Theseus",
+      "year": 2012,
+      "dubbed": false
+    },
+    {
+      "q": "Thondimuthalum Driksakshiyum",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "Sudani from Nigeria",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Jathi Ratnalu",
+      "year": 2021,
+      "dubbed": false
+    },
+    {
+      "q": "La La Land",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Joker",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Barbie",
+      "year": 2023,
+      "dubbed": false
+    },
+    {
+      "q": "Bohemian Rhapsody",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Manjummel Boys",
+      "year": 2024,
+      "dubbed": false
+    },
+    {
+      "q": "Premam",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "Drishyam",
+      "year": 2013,
+      "dubbed": false,
+      "lang": "ml"
+    },
+    {
+      "q": "Arjun Reddy",
+      "year": 2017,
+      "dubbed": false
+    }
+  ]
+}

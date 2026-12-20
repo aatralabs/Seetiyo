@@ -1,0 +1,13 @@
+node_modules
+.git
+.env
+.env.*
+.dev.vars*
+.wrangler
+backups
+tests
+docs
+coverage
+*.log
+*.zip
+scripts/dub-eval

@@ -1,0 +1,83 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796963395364,
+      "tag": "0000_seetiyo",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797011483761,
+      "tag": "0001_drop_catalogs_and_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797055073709,
+      "tag": "0002_usage_and_job_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797061410160,
+      "tag": "0003_row_security_everywhere",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797075400769,
+      "tag": "0004_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797078278584,
+      "tag": "0005_six_month_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797079818992,
+      "tag": "0006_launch_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797092551288,
+      "tag": "0007_utc_time_zone",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797163663605,
+      "tag": "0008_details_fetch_times",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797173047220,
+      "tag": "0009_fill_tries_and_cache_clears",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797763474570,
+      "tag": "0010_film_runtime",
+      "breakpoints": true
+    }
+  ]
+}

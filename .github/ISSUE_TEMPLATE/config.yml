@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/aatralabs/seetiyo/security/advisories/new
+    about: Report it privately, never in a public issue (SECURITY.md).
+  - name: A question
+    url: https://github.com/aatralabs/seetiyo/discussions
+    about: Ask it in Discussions, where the answer helps others too.
+  - name: Setting up Seetiyo
+    url: https://seetiyo.aatralabs.workers.dev/help
+    about: Installing in Nuvio or Stremio, collections, links and edit codes.

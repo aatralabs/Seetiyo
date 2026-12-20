@@ -1,0 +1,14 @@
+name: An idea
+description: Something Seetiyo could do.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Seetiyo stays free, uses no piracy sources, and keeps its home rows as they are: new things come as Discover lists and Nuvio collections (CONTRIBUTING.md).
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like, and what it would help you do.
+    validations:
+      required: true

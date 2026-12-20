@@ -1,0 +1,214 @@
+// The server status page (/status), the help page (/help) and the owner page (/owner),
+// with what they ask of the server (/api/status, /api/owner/…)
+// @ts-nocheck
+
+import { Hono } from 'hono'
+import { SAVED_PREFIX, decryptConfig } from '../config/user-config.js'
+import { readSavedLink, savedLinkCounts, deleteUnusedSavedLinks } from '../config/saved-links.js'
+import {
+  publicStatus, clearStatusCache, ownerStatus, ownerCodeState, ownerCodeMatches, linkFromText, tmdbKeyCheck, statusPageUrl,
+  settingHow, JOBS, OWNER_CODE_MIN,
+} from './status.js'
+import { renderStatusPage, renderOwnerPage } from './status-page.js'
+import { renderHelpPage } from './help-page.js'
+import { renderHomePage } from './home-page.js'
+import { currentScheduler } from '../worker/scheduler.js'
+import { jobRunning } from '../worker/job-lock.js'
+import { githubUpdates, startGithubUpdate } from '../worker/github-updates.js'
+import { getConfigSecret } from '../config/secret.js'
+import { rateLimit, clientIp, tooManyRequests } from './rate-limit.js'
+import { ON_CLOUDFLARE } from '../runtime.js'
+import {
+  rateLimiters, DATA_ATTRIBUTION, requireUserKeys, searchIndexing, publicBaseUrl, linkBaseUrl, versionedAsset, pageHeaders, readJsonObject, jsonBodyLimit,
+} from './http.js'
+import { buildUserManifest } from './manifest.js'
+import { ownerStats } from './stats.js'
+
+const routes = new Hono()
+export default routes
+
+// ============ Server status (src/api/status.js, docs/configure.md) ============
+// /status for everyone using the server; /owner for the person running it, opened with
+// OWNER_CODE. The same rules as the setup page.
+const statusAssets = () => ({ css: versionedAsset('/configure/page.css'), pagesCss: versionedAsset('/pages/pages.css'), js: versionedAsset('/status/status.js') })
+
+routes.get('/status', async (c) => {
+  pageHeaders(c, { shared: true })
+  return c.html(renderStatusPage({ status: await publicStatus(), attribution: DATA_ATTRIBUTION, assets: statusAssets(), statusPage: statusPageUrl() }))
+})
+
+// The figures of /status, read again once a minute while it is open. 503 when the database
+// does not answer, so a free uptime monitor can watch it.
+routes.get('/api/status', async (c) => {
+  const status = await publicStatus()
+  return c.json(status, status.state === 'down' ? 503 : 200)
+})
+
+// "Check my link": { link } (an install link as pasted) -> { ok, warn, message, details,
+// configure_url | status_url }. Tells the person whether their link works here and, for a
+// link with their own TMDB key, whether TMDB still takes it. Shows no settings.
+const statusBodyLimit = jsonBodyLimit(16 * 1024)
+routes.post('/api/status/link', rateLimit(rateLimiters.linkCheck, 'Too many checks from here. Try again later.'), statusBodyLimit, async (c) => {
+  const body = await readJsonObject(c)
+  const found = linkFromText(body?.link)
+  if (!found) return c.json({ error: 'Paste your install link: it ends in /manifest.json.' }, 400)
+  const base = publicBaseUrl(c)
+  const setUp = `${base}/configure`
+  const here = [base, await linkBaseUrl(c)].map((address) => new URL(address).host).concat(c.req.header('host') ?? [])
+  const elsewhere = found.host && !here.includes(found.host)
+  const otherServer = () => c.json({ ok: false, message: `This link is for another server: ${found.host}.`, details: ['Check it on that server\u2019s status page.'], status_url: `${found.origin}/status` })
+  if (!found.link) {
+    if (elsewhere) return otherServer()
+    if (requireUserKeys()) return c.json({ ok: false, message: 'This is the plain link, and this server asks everyone for a TMDB key of their own.', details: ['Make your link on the setup page.'], configure_url: setUp })
+    return c.json({ ok: true, message: 'This is the plain link: it works, with the recommended rows.', details: ['Make a link of your own on the setup page to choose your rows.'], configure_url: setUp })
+  }
+  const saved = found.link.startsWith(SAVED_PREFIX)
+  const config = saved ? (await readSavedLink(found.link.slice(SAVED_PREFIX.length), { latest: true }))?.config ?? null : decryptConfig(found.link, await getConfigSecret())
+  if (!config) {
+    if (elsewhere) return otherServer()
+    const why = saved ? 'It was deleted, or made on another server.' : 'The server\u2019s secret has changed since it was made.'
+    return c.json({ ok: false, message: saved ? 'This link is not on this server.' : 'This link no longer works on this server.', details: [why, 'Set Seetiyo up again and install the new link.'], configure_url: setUp })
+  }
+  const shown = (await buildUserManifest(config)).catalogs.filter((entry) => entry.showInHome).length
+  const total = config.rows.length
+  const details = [total === 0 ? 'It has no rows on Home.' : shown >= total ? (total === 1 ? 'Its row has titles.' : `All ${total} of its rows have titles.`) : `${shown} of its ${total} rows have titles now; the others show once they fill.`]
+  const key = config.keys.tmdb ? await tmdbKeyCheck(config.keys.tmdb) : null
+  if (key === 'ok') details.push('Your TMDB key works.')
+  else if (key === 'refused') details.push('TMDB no longer accepts your TMDB key: open Configure and change it.')
+  else if (key) details.push('TMDB could not be reached to check your key. Try again in a moment.')
+  details.push(saved ? 'Its settings are saved on this server.' : 'It keeps its settings in the link itself.')
+  return c.json({ ok: true, warn: key === 'refused', message: 'Your link works on this server.', details, configure_url: `${base}/${found.link}/configure` })
+})
+
+// The help page (src/api/help-page.js), by the same rules as the setup page
+routes.get('/help', (c) => {
+  pageHeaders(c, { shared: true })
+  const assets = statusAssets()
+  return c.html(renderHelpPage({ baseUrl: publicBaseUrl(c), requireKey: requireUserKeys(), statusPage: statusPageUrl(), attribution: DATA_ATTRIBUTION, assets: { css: assets.css, pagesCss: assets.pagesCss, js: versionedAsset('/help/help.js') }, indexable: searchIndexing() }))
+})
+
+// The home page (src/api/home-page.js), for a browser at / (src/api/index.js answers / with
+// JSON for anything else): the same rules as the setup page
+export function homePage(c) {
+  pageHeaders(c, { shared: true })
+  return c.html(renderHomePage({
+    attribution: DATA_ATTRIBUTION,
+    statusPage: statusPageUrl(),
+    baseUrl: publicBaseUrl(c),
+    indexable: searchIndexing(),
+    assets: { css: versionedAsset('/configure/page.css'), js: versionedAsset('/home/home.js') },
+  }))
+}
+
+// ============ Search engines (SEARCH_INDEXING, src/api/http.js) ============
+// Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
+// names only the pages that may be listed, at this server's own address, and only on a
+// server that lets them be
+const INDEXED_PAGES = ['/', '/configure', '/collections', '/help']
+const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
+
+routes.get('/robots.txt', (c) => {
+  c.header('Cache-Control', 'public, max-age=3600')
+  return c.text(`User-agent: *\nAllow: /\n${searchIndexing() ? `\nSitemap: ${publicBaseUrl(c)}/sitemap.xml\n` : ''}`)
+})
+
+routes.get('/sitemap.xml', (c) => {
+  if (!searchIndexing()) return c.notFound()
+  const base = publicBaseUrl(c)
+  c.header('Cache-Control', 'public, max-age=3600')
+  c.header('Content-Type', 'application/xml; charset=utf-8')
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${INDEXED_PAGES.map((path) => `<url><loc>${escapeXml(base + path)}</loc></url>`).join('\n')}
+</urlset>
+`)
+})
+
+routes.get('/owner', (c) => {
+  pageHeaders(c)
+  return c.html(renderOwnerPage({ state: ownerCodeState(), attribution: DATA_ATTRIBUTION, assets: statusAssets(), statusPage: statusPageUrl() }))
+})
+
+// The owner code, from the owner page: { body } or { failure }. Wrong codes: ten an hour from
+// one address, after which none is tried until the hour is up. Each try is counted before the
+// code is checked, and given back when it was right.
+async function asOwner(c) {
+  const state = ownerCodeState()
+  if (state !== 'on') {
+    return { failure: c.json({ error: state === 'off' ? `The owner page is off: ${settingHow('OWNER_CODE')}.` : `OWNER_CODE is too short: use at least ${OWNER_CODE_MIN} characters, then restart.` }, 403) }
+  }
+  const limit = `ownerCode:${clientIp(c)}`
+  const { allowed, retryAfterSec } = await rateLimiters.ownerCode.take(limit)
+  if (!allowed) return { failure: tooManyRequests(c, retryAfterSec, `Too many wrong codes. Try again in ${Math.ceil(retryAfterSec / 60)} minutes.`) }
+  const body = await readJsonObject(c)
+  if (!ownerCodeMatches(body?.code)) return { failure: c.json({ error: 'That is not the owner code.' }, 403) }
+  await rateLimiters.ownerCode.giveBack(limit)
+  return { body }
+}
+
+const ownerBodyLimit = jsonBodyLimit(4 * 1024)
+routes.use('/api/owner/*', rateLimit(rateLimiters.configure), ownerBodyLimit)
+
+// { code } -> ownerStatus()
+routes.post('/api/owner/status', async (c) => {
+  const { failure } = await asOwner(c)
+  if (failure) return failure
+  return c.json(await ownerStatus({ baseUrl: await linkBaseUrl(c), headers: c.req.header() }))
+})
+
+// { code } -> ownerStats(): the statistics (src/api/stats.js)
+routes.post('/api/owner/stats', async (c) => {
+  const { failure } = await asOwner(c)
+  if (failure) return failure
+  return c.json(await ownerStats())
+})
+
+// { code } -> { message }: the sync job runs now (after the job at work, if any), and is then
+// due again a full interval later
+const SYNC_REFUSED = {
+  off: 'Updates are off on this server (SCHEDULER=off, or no TMDB key). Run npm run worker instead.',
+  running: 'An update is running now.',
+  queued: 'An update is already waiting its turn: it starts when the job at work ends.',
+  cloudflare: 'Updates run on GitHub, and Cloudflare starts them: set UPDATES_REPO and UPDATES_TOKEN. Until then, start one on GitHub: Actions, Update, Run workflow.',
+}
+routes.post('/api/owner/sync', async (c) => {
+  const { failure } = await asOwner(c)
+  if (failure) return failure
+  if (ON_CLOUDFLARE) return startUpdateOnGithub(c)
+  const scheduler = currentScheduler()
+  const atWork = scheduler?.status().running
+  const otherProcess = !atWork && await jobRunning()
+  const result = scheduler ? scheduler.runNow('sync') : { started: false, reason: 'off' }
+  if (!result.started) return c.json({ error: SYNC_REFUSED[result.reason] }, 409)
+  clearStatusCache()
+  const label = JOBS.find((job) => job.job === atWork)?.label.toLowerCase()
+  return c.json({
+    message: atWork ? `The update starts when the job at work (${label}) ends.`
+      : otherProcess ? 'Another process is running a job: the update starts after it (the server looks again every 10 minutes).'
+        : 'The update has started. It takes a while; the rows fill as it goes.',
+  })
+})
+
+// On Cloudflare the jobs run on GitHub (src/worker/github-updates.js): Update now starts the
+// workflow there. GitHub takes a minute or so to begin it, and runs it after any update at work.
+async function startUpdateOnGithub(c) {
+  if (!githubUpdates().token) return c.json({ error: SYNC_REFUSED.cloudflare }, 409)
+  const atWork = await jobRunning()
+  const result = await startGithubUpdate('sync')
+  if (!result.started) return c.json({ error: result.message }, 502)
+  clearStatusCache()
+  return c.json({
+    message: atWork ? 'The update starts on GitHub when the one at work ends.'
+      : 'The update is starting on GitHub. It begins within a minute or two and takes a while; the rows fill as it goes.',
+  })
+}
+
+// { code } -> { unused } (how many would go); { code, confirm: true } -> { deleted }
+routes.post('/api/owner/cleanup', async (c) => {
+  const { body, failure } = await asOwner(c)
+  if (failure) return failure
+  if (body.confirm !== true) return c.json({ unused: (await savedLinkCounts()).unused })
+  const deleted = await deleteUnusedSavedLinks()
+  console.log(`[owner] deleted ${deleted} unused saved link${deleted === 1 ? '' : 's'}`)
+  return c.json({ deleted })
+})

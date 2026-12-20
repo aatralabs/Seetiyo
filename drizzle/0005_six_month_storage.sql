@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "birthday_checked_at" timestamp with time zone;

@@ -1,0 +1,534 @@
+{
+  "_note": "Hand-labelled calibration set for the Tamil dub detector, series. dubbed=true: an official Tamil audio version was released (TV channel or streaming). dubbed=false: no Tamil audio version is known. Best-effort labels; shows whose status was unclear were left out. Correct them by editing this file, then npm run dubs:fetch -- --tv and npm run dubs:train -- --tv.",
+  "titles": [
+    {
+      "q": "Stranger Things",
+      "year": 2016,
+      "dubbed": true,
+      "tmdb_id": 66732
+    },
+    {
+      "q": "Squid Game",
+      "year": 2021,
+      "dubbed": true,
+      "tmdb_id": 93405
+    },
+    {
+      "q": "Money Heist",
+      "year": 2017,
+      "dubbed": true,
+      "tmdb_id": 71446
+    },
+    {
+      "q": "Wednesday",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "The Family Man",
+      "year": 2019,
+      "dubbed": true,
+      "tmdb_id": 93352
+    },
+    {
+      "q": "Mirzapur",
+      "year": 2018,
+      "dubbed": true,
+      "tmdb_id": 84105
+    },
+    {
+      "q": "Doraemon",
+      "year": 2005,
+      "dubbed": true,
+      "tmdb_id": 57911
+    },
+    {
+      "q": "Crayon Shin-chan",
+      "year": 1992,
+      "dubbed": true,
+      "tmdb_id": 30623
+    },
+    {
+      "q": "Pokémon",
+      "year": 1997,
+      "dubbed": true
+    },
+    {
+      "q": "Demon Slayer: Kimetsu no Yaiba",
+      "year": 2019,
+      "dubbed": true,
+      "tmdb_id": 85937
+    },
+    {
+      "q": "Jujutsu Kaisen",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "Loki",
+      "year": 2021,
+      "dubbed": true,
+      "tmdb_id": 84958
+    },
+    {
+      "q": "The Mandalorian",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "WandaVision",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Moon Knight",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "House of the Dragon",
+      "year": 2022,
+      "dubbed": true,
+      "tmdb_id": 94997
+    },
+    {
+      "q": "Panchayat",
+      "year": 2020,
+      "dubbed": true,
+      "tmdb_id": 101352
+    },
+    {
+      "q": "Scam 1992: The Harshad Mehta Story",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "The Boys",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "The Lord of the Rings: The Rings of Power",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Special Ops",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "Delhi Crime",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Farzi",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Paatal Lok",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "Rana Naidu",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Chhota Bheem",
+      "year": 2008,
+      "dubbed": true
+    },
+    {
+      "q": "Motu Patlu",
+      "year": 2012,
+      "dubbed": true
+    },
+    {
+      "q": "Naruto",
+      "year": 2002,
+      "dubbed": true
+    },
+    {
+      "q": "ONE PIECE",
+      "year": 2023,
+      "dubbed": true,
+      "lang": "en"
+    },
+    {
+      "q": "Avatar: The Last Airbender",
+      "year": 2024,
+      "dubbed": true
+    },
+    {
+      "q": "Kerala Crime Files",
+      "year": 2023,
+      "dubbed": true,
+      "tmdb_id": 228658
+    },
+    {
+      "q": "Ben 10",
+      "year": 2005,
+      "dubbed": true
+    },
+    {
+      "q": "Oggy and the Cockroaches",
+      "year": 1998,
+      "dubbed": true
+    },
+    {
+      "q": "Mahabharat",
+      "year": 2013,
+      "dubbed": true,
+      "lang": "hi"
+    },
+    {
+      "q": "Kota Factory",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Asur: Welcome to Your Dark Side",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "Arcane",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Rocket Boys",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Ms. Marvel",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Hawkeye",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "The Falcon and the Winter Soldier",
+      "year": 2021,
+      "dubbed": true
+    },
+    {
+      "q": "Andor",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Citadel",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Tom Clancy's Jack Ryan",
+      "year": 2018,
+      "dubbed": true
+    },
+    {
+      "q": "Reacher",
+      "year": 2022,
+      "dubbed": true
+    },
+    {
+      "q": "Made in Heaven",
+      "year": 2019,
+      "dubbed": true
+    },
+    {
+      "q": "Breathe",
+      "year": 2018,
+      "dubbed": true,
+      "lang": "hi"
+    },
+    {
+      "q": "Dahaad",
+      "year": 2023,
+      "dubbed": true
+    },
+    {
+      "q": "Aarya",
+      "year": 2020,
+      "dubbed": true
+    },
+    {
+      "q": "Breaking Bad",
+      "year": 2008,
+      "dubbed": false,
+      "tmdb_id": 1396
+    },
+    {
+      "q": "Friends",
+      "year": 1994,
+      "dubbed": false,
+      "tmdb_id": 1668
+    },
+    {
+      "q": "Succession",
+      "year": 2018,
+      "dubbed": false,
+      "tmdb_id": 76331
+    },
+    {
+      "q": "Fleabag",
+      "year": 2016,
+      "dubbed": false,
+      "tmdb_id": 67070
+    },
+    {
+      "q": "Seinfeld",
+      "year": 1989,
+      "dubbed": false,
+      "tmdb_id": 1400
+    },
+    {
+      "q": "The Sopranos",
+      "year": 1999,
+      "dubbed": false,
+      "tmdb_id": 1398
+    },
+    {
+      "q": "The Office",
+      "year": 2005,
+      "dubbed": false,
+      "lang": "en"
+    },
+    {
+      "q": "Better Call Saul",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "The Wire",
+      "year": 2002,
+      "dubbed": false
+    },
+    {
+      "q": "Mad Men",
+      "year": 2007,
+      "dubbed": false
+    },
+    {
+      "q": "Ted Lasso",
+      "year": 2020,
+      "dubbed": false
+    },
+    {
+      "q": "Crash Landing on You",
+      "year": 2019,
+      "dubbed": false,
+      "tmdb_id": 94796
+    },
+    {
+      "q": "Brooklyn Nine-Nine",
+      "year": 2013,
+      "dubbed": false
+    },
+    {
+      "q": "How I Met Your Mother",
+      "year": 2005,
+      "dubbed": false
+    },
+    {
+      "q": "The Big Bang Theory",
+      "year": 2007,
+      "dubbed": false
+    },
+    {
+      "q": "Modern Family",
+      "year": 2009,
+      "dubbed": false
+    },
+    {
+      "q": "Downton Abbey",
+      "year": 2010,
+      "dubbed": false
+    },
+    {
+      "q": "Fargo",
+      "year": 2014,
+      "dubbed": false
+    },
+    {
+      "q": "True Detective",
+      "year": 2014,
+      "dubbed": false
+    },
+    {
+      "q": "Euphoria",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "BoJack Horseman",
+      "year": 2014,
+      "dubbed": false
+    },
+    {
+      "q": "Gilmore Girls",
+      "year": 2000,
+      "dubbed": false
+    },
+    {
+      "q": "Parks and Recreation",
+      "year": 2009,
+      "dubbed": false
+    },
+    {
+      "q": "Curb Your Enthusiasm",
+      "year": 2000,
+      "dubbed": false
+    },
+    {
+      "q": "Arrested Development",
+      "year": 2003,
+      "dubbed": false
+    },
+    {
+      "q": "Normal People",
+      "year": 2020,
+      "dubbed": false
+    },
+    {
+      "q": "Killing Eve",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Atlanta",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Veep",
+      "year": 2012,
+      "dubbed": false
+    },
+    {
+      "q": "Reply 1988",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "Hospital Playlist",
+      "year": 2020,
+      "dubbed": false
+    },
+    {
+      "q": "My Mister",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Grey's Anatomy",
+      "year": 2005,
+      "dubbed": false
+    },
+    {
+      "q": "Suits",
+      "year": 2011,
+      "dubbed": false
+    },
+    {
+      "q": "The Good Place",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Schitt's Creek",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "Peep Show",
+      "year": 2003,
+      "dubbed": false
+    },
+    {
+      "q": "Community",
+      "year": 2009,
+      "dubbed": false
+    },
+    {
+      "q": "Severance",
+      "year": 2022,
+      "dubbed": false,
+      "tmdb_id": 95396
+    },
+    {
+      "q": "Abbott Elementary",
+      "year": 2021,
+      "dubbed": false
+    },
+    {
+      "q": "The Marvelous Mrs. Maisel",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "Yellowstone",
+      "year": 2018,
+      "dubbed": false
+    },
+    {
+      "q": "Shameless",
+      "year": 2011,
+      "dubbed": false
+    },
+    {
+      "q": "This Is Us",
+      "year": 2016,
+      "dubbed": false
+    },
+    {
+      "q": "Grace and Frankie",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "Russian Doll",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Big Mouth",
+      "year": 2017,
+      "dubbed": false
+    },
+    {
+      "q": "The Bear",
+      "year": 2022,
+      "dubbed": false
+    },
+    {
+      "q": "Dead to Me",
+      "year": 2019,
+      "dubbed": false
+    },
+    {
+      "q": "Unbreakable Kimmy Schmidt",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "TVF Pitchers",
+      "year": 2015,
+      "dubbed": false
+    },
+    {
+      "q": "Permanent Roommates",
+      "year": 2014,
+      "dubbed": false
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+// What every Seetiyo page shares: safe text helpers, the head (no inline script or style,
+// nothing from other sites), the header with the links between the pages, and the footer.
+// The pages: the home page (home-page.js), the setup page (configure-page.js), /status and
+// /owner (status-page.js), /help (help-page.js) and the ones for an address that is not here or
+// a server that cannot answer (problem-page.js).
+
+import { VERSION, REPOSITORY_URL } from '../version.js'
+import { publicFile } from './public-files.js'
+
+// JSON safe inside <script>: no "</script>", no HTML comment openers, no U+2028/2029
+// Built from char codes so no raw separator character sits in this source file
+const LINE_SEPARATOR = new RegExp(String.fromCharCode(0x2028), 'g')
+const PARAGRAPH_SEPARATOR = new RegExp(String.fromCharCode(0x2029), 'g')
+
+export function scriptJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(LINE_SEPARATOR, '\\u' + '2028')
+    .replace(PARAGRAPH_SEPARATOR, '\\u' + '2029')
+}
+
+// The foot of every page: the logo, the links between the pages and to the code, and the
+// credits: TMDB's approved logo (public/brand/tmdb.svg, unmodified, smaller than Seetiyo's
+// own) with the TMDB notice and the JustWatch credit, then Wikipedia's
+// attribution: DATA_ATTRIBUTION (src/api/http.js); statusPage: the outside status page, or null
+export function siteFooter({ attribution, statusPage = null }) {
+  return `<footer class="site-foot">
+<div class="wrap foot-grid">
+<div class="foot-brand">
+<picture>
+<source srcset="/brand/lockup-light.svg" media="(prefers-color-scheme: light)">
+<img src="/brand/lockup-dark.svg" alt="Seetiyo" width="143" height="28">
+</picture>
+<p>Films and series on your home screen. Open source.</p>
+</div>
+<nav class="foot-links" aria-label="More from Seetiyo">
+<p class="foot-title">Seetiyo</p>
+<a href="/">Home</a>
+<a href="/configure">Set up</a>
+<a href="/collections">Collections</a>
+<a href="/link">Your link</a>
+<a href="/help">Help</a>
+<a href="/status">Server status</a>${statusPage ? `\n<a href="${escapeHtml(statusPage)}" rel="noreferrer">Outside status page</a>` : ''}
+<a href="/help#server">Run your own</a>
+<a href="${escapeHtml(REPOSITORY_URL)}" rel="noreferrer">Source code</a>
+</nav>
+<div class="foot-credits">
+<p class="foot-title">Credits</p>
+<img class="tmdb-logo" src="/brand/tmdb.svg" alt="TMDB" width="154" height="20">
+<p>${escapeHtml(attribution)}</p>
+<p>Dub clues and film remakes also come from Wikipedia and Wikidata.</p>
+</div>
+</div>
+<div class="wrap foot-base">
+<span>Version ${escapeHtml(VERSION)}</span>
+<span>Seetiyo lists and describes titles; it does not play them. Not affiliated with Nuvio or Stremio.</span>
+</div>
+</footer>`
+}
+
+export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
+
+// What a shared link to a page shows (WhatsApp, Telegram, Reddit and the like): the words and
+// the picture public/brand/share.jpg (1200 by 630), at this server's own address
+export const SHARE_TITLE = 'Seetiyo: cinema, right on your home screen'
+export const SHARE_DESCRIPTION = 'New releases, dubs, festival hits and your favourite stars, as rows in Nuvio and Stremio. No account, no sign-up.'
+
+function shareTags({ baseUrl, path, title, description }) {
+  const url = escapeHtml(`${baseUrl}${path}`)
+  const image = escapeHtml(`${baseUrl}/brand/share.jpg`)
+  return `<link rel="canonical" href="${url}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seetiyo">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Seetiyo logo and the words Cinema, right on your home screen, beside three columns of film posters">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escapeHtml(title)}">
+<meta name="twitter:description" content="${escapeHtml(description)}">
+<meta name="twitter:image" content="${image}">
+`
+}
+
+// styles: the stylesheets' addresses, in order; script: the page's script, or its scripts in
+// order, or null; description: the page's summary for search and link previews; share: the
+// link preview, { baseUrl, path } of the page's address without any install link in it;
+// indexable: search engines may list the page (searchIndexing() in src/api/http.js); pictures:
+// the page opens on TMDB's pictures, so the browser connects to them at once. Every page
+// also runs the header's own script (public/pages/header.js), at its version
+const HEADER_SCRIPT = '/pages/header.js'
+const headerScript = () => { const file = publicFile(HEADER_SCRIPT); return file ? `${HEADER_SCRIPT}?v=${file.etag.slice(1, 11)}` : HEADER_SCRIPT }
+export function pageHead({ title, styles, script = null, description = SHARE_DESCRIPTION, share = null, indexable = false, pictures = false }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="${indexable ? 'index, follow' : 'noindex, nofollow'}">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#160c14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf3e4" media="(prefers-color-scheme: light)">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}">
+${share ? shareTags({ ...share, title: share.title || SHARE_TITLE, description }) : ''}<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/baloo2-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+${pictures ? '<link rel="preconnect" href="https://image.tmdb.org">\n' : ''}${styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n')}
+${[headerScript(), script].flat().filter(Boolean).map((src) => `<script src="${escapeHtml(src)}" defer></script>\n`).join('')}</head>`
+}
+
+const PAGES = [
+  { key: 'home', href: '/', label: 'Home' },
+  { key: 'configure', href: '/configure', label: 'Set up' },
+  { key: 'collections', href: '/collections', label: 'Collections' },
+  { key: 'link', href: '/link', label: 'Your link' },
+  { key: 'help', href: '/help', label: 'Help' },
+  { key: 'status', href: '/status', label: 'Status' },
+]
+
+// current: the key of the page it heads (the owner page has none of its own). On a computer the
+// links sit in a row beside the logo; on a phone the row is hidden, and Set up and a Menu (a
+// plain <details>, so it opens without a script) take its place on the same line
+export function pageHeader(current = null) {
+  const link = (page, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${page.href}"${page.key === current ? ' aria-current="page"' : ''}>${page.label}</a>`
+  const links = PAGES.map((page) => link(page)).join('')
+  const setUp = PAGES.find((page) => page.key === 'configure')
+  return `<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<div class="wrap top-line">
+<a href="/" class="logo-link" aria-label="Seetiyo home">
+<picture>
+<source srcset="/brand/lockup-light.svg" media="(prefers-color-scheme: light)">
+<img class="logo" src="/brand/lockup-dark.svg" alt="Seetiyo" width="163" height="32">
+</picture>
+</a>
+<nav class="top-nav" aria-label="Seetiyo pages">${links}</nav>
+<div class="top-phone">
+${link(setUp, 'top-quick')}
+<details class="top-menu">
+<summary>Menu</summary>
+<nav class="top-menu-list" aria-label="Seetiyo pages">${links}</nav>
+</details>
+</div>
+</div>
+</header>`
+}

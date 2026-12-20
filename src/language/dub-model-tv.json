@@ -1,0 +1,23 @@
+{
+  "version": "logreg-tv-2026-12-06-n99",
+  "trained_on": 99,
+  "weights": {
+    "bias": -1.141,
+    "indian": 0.838,
+    "india_rating": 0.067,
+    "streaming_original": 0.892,
+    "kids": 0.231,
+    "anime": 0.384,
+    "animation": 0.29,
+    "commercial_genre": 0.869,
+    "niche_genre": -0.82,
+    "streaming_era": 0.82,
+    "spoken_tamil": 0.162,
+    "tamil_text": 0.138
+  },
+  "thresholds": {
+    "strict": 0.7,
+    "balanced": 0.55,
+    "more": 0.5
+  }
+}

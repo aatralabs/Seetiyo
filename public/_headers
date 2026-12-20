@@ -1,0 +1,8 @@
+# Cloudflare serves the files in public/ itself, outside the Worker, and reads their headers here:
+# the same as servePublicFile gives on a Node server (src/api/public-files.js). A new version of
+# a script or a style is fetched at once, as the pages name each with its version (?v=).
+/*
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+/*.svg
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'
