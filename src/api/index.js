@@ -504,7 +504,7 @@ app.get('/', (c) => {
     name: 'Seetiyo',
     version: VERSION,
     status: 'operational',
-    message: 'Tamil-first entertainment discovery platform',
+    message: 'Tamil-first catalog addon for Nuvio and Stremio',
     configure: '/configure',
     status_page: '/status',
     help: '/help',

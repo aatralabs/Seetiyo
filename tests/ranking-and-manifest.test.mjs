@@ -285,6 +285,7 @@ describe('TMDB attribution', () => {
     for (const profile of ['mixed', 'separate']) {
       clearManifestCache()
       const manifest = await (await app.request(`/manifest.json?profile=${profile}`)).json()
+      expect(manifest.description).toContain('Tamil films, series and dubs as catalogs') // what it is, for lists of addons
       expect(manifest.description).toContain(notice)
       expect(manifest.description).toContain(credit)
     }

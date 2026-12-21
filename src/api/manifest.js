@@ -101,6 +101,10 @@ export const browseCatalogIds = (discover) => {
   return BROWSE_CATALOGS.filter((catalog) => wanted.has(discoverKey(catalog))).map((catalog) => catalog.id)
 }
 
+// What the addon is, as the apps and the lists of addons show it. Name each new language in it
+// when its rows arrive
+const ABOUT = 'Tamil films, series and dubs as catalogs: new releases, classics, festivals, stars and streaming services, with search in English or Tamil letters. No streams.'
+
 // The description ends with where to see whether the server is up (STATUS_PAGE_URL), when the
 // server names an outside status page, and the data credits
 function manifestShell({ catalogs: catalogList, description, configurationRequired = false }) {
@@ -141,7 +145,7 @@ async function buildManifest() {
 
   return manifestShell({
     catalogs: catalogsList,
-    description: 'Tamil-first entertainment discovery platform.',
+    description: ABOUT,
   })
 }
 
@@ -186,10 +190,10 @@ export async function buildUserManifest(config) {
     }
   }
   if (config.prefs.discover.length) catalogsList.unshift(...await browseManifestEntries(config.prefs.discover))
-  // A link with an age limit says so, so the app's list of add-ons shows which profile has it
+  // A link with an age limit says so first, so the app's list of add-ons shows which profile has it
   const ageLimit = AGE_LIMITS.find((limit) => limit.age === config.prefs.age_limit)
-  const settings = ageLimit ? `your settings; age limit: ${ageLimit.label}, ${ageLimit.allows}` : 'your settings'
-  return manifestShell({ catalogs: catalogsList, description: `Tamil-first entertainment discovery platform (${settings}).` })
+  const settings = ageLimit ? `Your settings; age limit: ${ageLimit.label}, ${ageLimit.allows}.` : 'Your settings.'
+  return manifestShell({ catalogs: catalogsList, description: `${settings} ${ABOUT}` })
 }
 
 export async function getManifest() {
