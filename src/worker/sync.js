@@ -122,9 +122,17 @@ async function main() {
   }
 }
 
+// The time limits of web requests are timers that don't keep Node running, and with no other
+// timer around, Node 24 was seen to let them pass unnoticed: a job waited many minutes for one
+// answer that had 10 seconds (2026-12-21). A timer of the job's own keeps the clock going.
+const clock = setInterval(() => {}, 5000)
+
 main()
   .catch((err) => {
     console.error('Fatal worker error:', err)
     process.exitCode = 1
   })
-  .finally(() => pool.end())
+  .finally(() => {
+    clearInterval(clock)
+    return pool.end()
+  })
