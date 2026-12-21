@@ -18,6 +18,7 @@
 //   gives our results only; when a later one fails, the pages before it are used (and not
 //   cached, so the next search asks again).
 
+import { allCorrections, hideKey } from '../db/corrections.js'
 import { tmdbClient } from '../tmdb/service.js'
 import { isAdultTitle } from '../language/adult.js'
 import { CatalogEngine, previewMeta, passesUserFilters } from './engine.js'
@@ -84,8 +85,10 @@ export async function searchFallbackMetas({ query, mediaType, catalogId, prefs =
   if (matches.length === 0) return []
   const idOf = (row) => titleId(mediaType, row.tmdb_id)
   const stored = await CatalogEngine.getPreviewsByIds(matches.map(idOf), prefs)
+  const made = await allCorrections()
   const metas = []
   for (const row of matches) {
+    if (made.has(hideKey(idOf(row)))) continue
     const known = stored.get(idOf(row))
     if (known) {
       if (known.passes && !shownIds.has(known.meta.id)) metas.push(known.meta)

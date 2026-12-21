@@ -13,6 +13,7 @@
 
 import { and, eq, sql, inArray } from 'drizzle-orm'
 import { db } from '../db/index.js'
+import { allCorrections, remakeKey } from '../db/corrections.js'
 import { titles, remakeLinks, remakeChecks } from '../db/schema.js'
 import { busyRetries, findRemakeLinks } from './remake-links.js'
 import { wikimediaPauseMs } from './wikimedia-agent.js'
@@ -67,7 +68,10 @@ async function tmdbFilmFacts(tmdbId) {
 }
 
 // Replaces the pairs this film's check found; a pair already found from the other film stays
-export async function saveRemakeLinks(tmdbId, pairs) {
+export async function saveRemakeLinks(tmdbId, found) {
+  // but never one the owner took out
+  const made = await allCorrections()
+  const pairs = found.filter((pair) => !made.has(remakeKey(pair.original_tmdb_id, pair.remake_tmdb_id)))
   await db.transaction(async (tx) => {
     await tx.delete(remakeLinks).where(eq(remakeLinks.source_tmdb_id, tmdbId))
     // A pair the other film found first is taken over, with its names and date made new: TMDB's

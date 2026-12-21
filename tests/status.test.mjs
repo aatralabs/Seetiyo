@@ -269,7 +269,7 @@ describe('/owner, for the person running the server', () => {
     // the same frame as the other pages, a topic at a time, each with its place in the list
     expect(html).toContain('class="site-foot"')
     const topics = [...html.matchAll(/<section class="card topic" id="([a-z]+)"/g)].map(([, id]) => id)
-    expect(topics).toEqual(['setup', 'updates', 'use', 'library', 'rows', 'links', 'server'])
+    expect(topics).toEqual(['setup', 'updates', 'titles', 'changes', 'use', 'library', 'rows', 'links', 'server'])
     expect([...html.matchAll(/<li><a href="#([a-z]+)">/g)].map(([, id]) => id)).toEqual(topics)
   })
 

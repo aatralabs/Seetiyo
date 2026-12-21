@@ -9,6 +9,7 @@ import { dubLevels } from '../language/dub-signals.js'
 import TMDBService from '../tmdb/service.js'
 import { CatalogEngine, ALL_CATALOGS } from '../catalog/engine.js'
 import { detectTamilDubs, rescoreStaleDetections } from '../language/dub-detector.js'
+import { recordDubChanges } from '../language/dub-changes.js'
 import { checkRemakeBatch, remakeLinksEnabled } from '../language/remake-job.js'
 import { syncBirthdays } from '../catalog/birthday-sync.js'
 import { enforceStorageLimit } from './retention.js'
@@ -314,12 +315,27 @@ export async function pruneUnusedTitles({ days = pruneAfterDays() } = {}) {
   return result.rowCount ?? 0
 }
 
+// Writes down which dubs came and went, for the owner page. It must never stop the run: what went
+// wrong comes back as a reason, and the next record has the changes this one missed.
+async function noteDubChanges() {
+  try {
+    const { added, removed } = await recordDubChanges()
+    if (added || removed) console.log(`[dubs] shown as Tamil dubs: ${added} came, ${removed} went`)
+    return []
+  } catch (error) {
+    console.warn(`[dubs] writing down what changed failed: ${errorMessage(error)}`)
+    return [`what changed not written down: ${errorMessage(error)}`]
+  }
+}
+
 // Automatic Tamil dub detection, then regenerate every catalog; once a day also the six-month
 // step and the details fill. Returns its outcome (see OUTCOMES)
 export async function runDubDetection({ regenerate = true } = {}) {
   const startedAt = new Date()
   console.log('[sync] Starting Tamil dub detection...')
   try {
+    // First what changed since the last run (titles people opened), then what this run changes
+    const unwritten = await noteDubChanges()
     const stats = await detectTamilDubs()
     const failedCatalogs = regenerate ? await refreshCatalogs() : []
     // What went wrong in the steps after the checks: the run is then "partly done", with the
@@ -340,6 +356,7 @@ export async function runDubDetection({ regenerate = true } = {}) {
       problems.push(`${stats.remake_failures} remake checks failed${left}`)
     }
     if (stats.list_problem) problems.push(stats.list_problem)
+    problems.push(...(unwritten.length ? unwritten : await noteDubChanges()))
     // Once a day, after the rows are rebuilt (a title in a row is never removed)
     if (regenerate && failedCatalogs.length === 0) {
       try {

@@ -199,10 +199,43 @@ export const dubDetections = pgTable('dub_detections', {
   signals: jsonb('signals').notNull(), // extractDubSignals() output; lets a new model rescore offline
   model_version: text('model_version').notNull(),
   checked_at: timestamp('checked_at', tz).defaultNow().notNull(),
+  // Since when it is shown as a Tamil dub (src/language/dub-changes.js); null: it isn't
+  shown_since: timestamp('shown_since', tz),
 }, (t) => [
   index('dub_detections_score_idx').on(t.score),
   check('dub_detections_score_range', sql`"score" >= 0 AND "score" <= 1`),
 ]).enableRLS()
+
+// The titles that began (shown) or stopped being shown as Tamil dubs, and why, for the owner page;
+// kept 90 days (src/language/dub-changes.js). No foreign key: a title can leave the library.
+export const dubChanges = pgTable('dub_changes', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  title_id: text('title_id').notNull(),
+  tmdb_id: integer('tmdb_id').notNull(),
+  media_type: text('media_type').notNull(),
+  title: text('title').notNull(),
+  year: smallint('year'),
+  language: text('language'),
+  shown: boolean('shown').notNull(),
+  source: text('source').notNull(), // Public list, Wikipedia, Estimate, You or Rule
+  reason: text('reason').notNull(),
+  changed_at: timestamp('changed_at', tz).defaultNow().notNull(),
+}, (t) => [
+  index('dub_changes_changed_at_idx').on(t.changed_at),
+  index('dub_changes_title_id_idx').on(t.title_id),
+]).enableRLS()
+
+// What the owner set by hand on the owner page (src/db/corrections.js), kept apart from TMDB's data
+// because every sync writes that anew. id: 'dub:<title id>' (value: whether it is a Tamil dub),
+// 'hide:<title id>' (never stored or shown) or 'remake:<original TMDB id>:<remake TMDB id>' (that
+// film is no remake of the other). title: what it was called then, for the list of corrections.
+export const corrections = pgTable('corrections', {
+  id: text('id').primaryKey(),
+  title_id: text('title_id').notNull(),
+  value: boolean('value').notNull().default(true),
+  title: text('title').notNull(),
+  made_at: timestamp('made_at', tz).defaultNow().notNull(),
+}).enableRLS()
 
 // Film remakes, from Wikipedia and Wikidata (src/language/remake-links.js): one row per
 // original/remake pair, shown on both films' details pages. source_tmdb_id: the film whose

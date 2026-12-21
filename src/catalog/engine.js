@@ -3,6 +3,7 @@
 // Handles genre filtering, ranking, sorting, deduplication, and pagination
 
 import { db } from '../db/index.js'
+import { isHidden } from '../db/corrections.js'
 import { titles, languageClassifications, catalogResults, titleSourceRankings, dubDetections, remakeLinks, titlePeople } from '../db/schema.js'
 import { and, or, eq, sql, inArray, gte } from 'drizzle-orm'
 import { LanguageClassifier, LanguageState } from '../language/index.js'
@@ -516,6 +517,7 @@ export function dubLabel(title, detection, thresholds = dubThresholds()) {
   const score = detection.score
   if (!(score >= (tv ? thresholds.tv : thresholds.movie))) return null
   if (!title.release_date || title.release_date > isoDate()) return null
+  if (detection.signals?.owner_dub === true) return 'Tamil dub: confirmed by hand.'
   if (detection.signals?.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
   if (detection.signals?.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
   return score >= dubLevels(title.media_type).strict
@@ -1117,6 +1119,13 @@ const CatalogEngine = {
     } else {
       // TMDB numbers films and series separately (film 1416 and series 1416 are different
       // titles), so a title stored under the other type says nothing about this one.
+      // Hidden by the owner: answered like a title TMDB does not have
+      try {
+        if (await isHidden(requestedTitleId)) return null
+      } catch (error) {
+        error.isDB = true
+        throw error
+      }
       // TMDB cache-fill fallback (may write to DB — deliberate)
       // TMDB network/API failures → isTMDB
       if (beforeCacheFill) beforeCacheFill()

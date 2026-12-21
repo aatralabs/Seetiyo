@@ -27,10 +27,14 @@ const LANGUAGE_NAMES = { ta: 'Tamil', te: 'Telugu', hi: 'Hindi', ml: 'Malayalam'
 // Wikidata names some languages differently from us ("Bangla"); one name per language on pages
 const LANGUAGE_ALIASES = { Bangla: 'Bengali', Oriya: 'Odia' }
 
+const LANGUAGE_CODES = new Intl.DisplayNames(['en'], { type: 'language' })
+
 // "Bangla" → "Bengali", "Hindi/Bangla" → "Hindi/Bengali"; also used for pairs already stored
 export function languageName(label) {
   if (!label) return label
-  return label.split('/').map((name) => LANGUAGE_ALIASES[name] || name).join('/')
+  // Wikidata's names start with a capital, bar a few ("tamil"); TMDB gives a code ("ta")
+  const named = (name) => (/^[a-z]{2}$/.test(name) ? LANGUAGE_CODES.of(name) : name.charAt(0).toUpperCase() + name.slice(1))
+  return label.split('/').map((name) => LANGUAGE_ALIASES[name] || named(name)).join('/')
 }
 
 export class WikimediaBusyError extends Error {}

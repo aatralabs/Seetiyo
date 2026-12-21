@@ -23,6 +23,8 @@ import {
 } from './http.js'
 import { buildUserManifest } from './manifest.js'
 import { ownerStats } from './stats.js'
+import { ownerChanges } from './changes.js'
+import { correctTitle, ownerCorrections, ownerTitle, ownerTitles } from './owner-titles.js'
 
 const routes = new Hono()
 export default routes
@@ -161,6 +163,34 @@ routes.post('/api/owner/stats', async (c) => {
   const { failure } = await asOwner(c)
   if (failure) return failure
   return c.json(await ownerStats())
+})
+
+// { code, day?, kind?, offset? } -> ownerChanges(): what came and went that day, and why
+routes.post('/api/owner/changes', async (c) => {
+  const { failure, body } = await asOwner(c)
+  if (failure) return failure
+  return c.json(await ownerChanges(body))
+})
+
+// { code, q?, type?, kind?, language?, year?, sort?, offset? } -> ownerTitles(): the library;
+// { code, id } -> ownerTitle(): everything stored about one title
+routes.post('/api/owner/titles', async (c) => {
+  const { failure, body } = await asOwner(c)
+  if (failure) return failure
+  if (body.id === undefined) return c.json(await ownerTitles(body))
+  const title = await ownerTitle(body.id)
+  return title ? c.json(title) : c.json({ error: 'That title is not in the library.' }, 404)
+})
+
+// { code } -> { corrections }: every one the owner made; with action, correctTitle(): makes one or
+// takes it back
+routes.post('/api/owner/corrections', async (c) => {
+  const { failure, body } = await asOwner(c)
+  if (failure) return failure
+  if (body.action === undefined) return c.json({ corrections: await ownerCorrections() })
+  const result = await correctTitle(body)
+  if (!result.error) console.log(`[owner] correction: ${String(body.action)} ${String(body.id ?? body.correction).slice(0, 60)}`)
+  return c.json(result, result.error ? 409 : 200)
 })
 
 // { code } -> { message }: the sync job runs now (after the job at work, if any), and is then

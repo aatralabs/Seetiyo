@@ -4,6 +4,7 @@
 
 import { TMDBClient, serverTmdbKey, TMDB_IMAGE_BASE_URL } from './client.js'
 import { db } from '../db/index.js'
+import { isHidden } from '../db/corrections.js'
 import { titles, titleSourceRankings } from '../db/schema.js'
 import { eq, sql, inArray } from 'drizzle-orm'
 import { TRENDING_SOURCES } from '../db/source-ids.js'
@@ -192,6 +193,8 @@ const TMDBService = {
   // such title. The row and its extras are written in one transaction, so a title never has
   // half of them, and a failed write leaves the title due for its next sync.
   async syncTitle(mediaType, tmdbId) {
+    // hidden by the owner: never stored
+    if (await isHidden(titleId(mediaType, tmdbId))) return null
     const cacheKey = `${mediaType}_${tmdbId}`
     const cached = await cache.get(cacheKey)
     if (cached && cached !== NOT_FOUND) return cached
@@ -528,6 +531,12 @@ const TMDBService = {
     cache.delete(`${mediaType}_${tmdbId}`)
     cache.delete(`extras_${mediaType}_${tmdbId}`)
     return mediaType === 'tv' ? this.syncSeries(tmdbId) : this.syncMovie(tmdbId)
+  },
+
+  // Forget a title this process keeps in memory (it was hidden or shown again)
+  forgetTitle(mediaType, tmdbId) {
+    cache.delete(`${mediaType}_${tmdbId}`)
+    cache.delete(`extras_${mediaType}_${tmdbId}`)
   },
 
   // Get a title by TMDB ID (with caching and sync)

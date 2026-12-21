@@ -27,11 +27,12 @@
 // refusing writes), the run stops checking: the rest wait for the next run instead of each
 // waiting out TMDB's retries. Discovery likewise stops after FAILS_BEFORE_STOP failed lists in a row.
 
-import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { dubDetections, titles } from '../db/schema.js'
 import TMDBService, { tmdbClient } from '../tmdb/service.js'
 import { dubLevels, dubModelVersion, extractDubSignals, extractTvDubSignals, scoreDubSignals, INDIAN_LANGUAGES } from './dub-signals.js'
+import { allCorrections, dubKey, remakeKey } from '../db/corrections.js'
 import { dubListEnabled, listedSignal, storedListedSignal, updateDubList } from './dub-list.js'
 import { findTamilRemake } from './remake-check.js'
 import { wikipediaArticles, wikipediaTamilDub } from './wiki-dub.js'
@@ -185,13 +186,62 @@ export function interleave(lists) {
 }
 
 
-async function saveDetection(mediaType, tmdbId, signals, score) {
+// The score of stored signals (a series' don't always say that they are one's)
+const scoreOf = (mediaType, signals) => scoreDubSignals(mediaType === 'tv' ? { ...signals, media_type: 'tv' } : signals)
+
+// The signals of a title with what the owner corrected: owner_dub (true or false; none when the
+// owner said nothing), and no Tamil remake when the owner said that film is none
+function correctedSignals(mediaType, tmdbId, signals, made) {
+  const rest = { ...signals }
+  delete rest.owner_dub
+  const dub = made.get(dubKey(titleId(mediaType, tmdbId)))
+  if (dub) rest.owner_dub = dub.value
+  if (rest.tamil_remake && made.has(remakeKey(tmdbId, rest.tamil_remake.tmdb_id))) rest.tamil_remake = false
+  return rest
+}
+
+// Writes the owner's corrections into the stored checks, and takes out those taken back. A title
+// never checked gets a check that holds the correction alone (unchecked), until it is checked.
+// Run after each correction, and at the end of a dub run: a check that began before a correction
+// was made may have been stored after it. Returns how many checks changed.
+export async function applyDubCorrections() {
+  const made = await allCorrections()
+  const dubs = [...made.values()].filter((row) => row.id.startsWith('dub:'))
+  const originals = [...made.keys()].filter((id) => id.startsWith('remake:')).map((id) => `movie_tmdb_${id.split(':')[1]}`)
+  const ids = [...dubs.map((row) => row.title_id), ...originals]
+  const rows = await db.select().from(dubDetections)
+    .where(or(sql`${dubDetections.signals} ? 'owner_dub'`, ids.length ? inArray(dubDetections.id, ids) : sql`false`))
+  let changed = 0
+  for (const row of rows) {
+    const signals = correctedSignals(row.media_type, row.tmdb_id, row.signals, made)
+    const score = scoreOf(row.media_type, signals)
+    if (signals.owner_dub === row.signals.owner_dub && signals.tamil_remake === row.signals.tamil_remake && Math.abs(score - row.score) < 1e-6) continue
+    changed++
+    if (signals.unchecked && !('owner_dub' in signals)) await db.delete(dubDetections).where(eq(dubDetections.id, row.id))
+    else await db.update(dubDetections).set({ signals, score }).where(eq(dubDetections.id, row.id))
+  }
+  const checked = new Set(rows.map((row) => row.id))
+  const missing = dubs.filter((row) => !checked.has(row.title_id)).map((row) => row.title_id)
+  const stored = missing.length ? await db.select({ id: titles.id, tmdb_id: titles.tmdb_id, media_type: titles.media_type, language: titles.tmdb_language, genres: titles.genres }).from(titles).where(inArray(titles.id, missing)) : []
+  for (const title of stored) {
+    const signals = { ...(title.media_type === 'tv' ? { media_type: 'tv', episode_count: 0 } : {}), original_language: title.language, genres: JSON.parse(title.genres || '[]'), unchecked: true }
+    await saveDetection(title.media_type, title.tmdb_id, signals)
+    changed++
+  }
+  return changed
+}
+
+// Stores a check, with the owner's corrections. Returns its score.
+async function saveDetection(mediaType, tmdbId, found) {
+  const signals = correctedSignals(mediaType, tmdbId, found, await allCorrections())
+  const score = scoreOf(mediaType, signals)
   const model_version = dubModelVersion(mediaType)
   const values = { id: titleId(mediaType, tmdbId), tmdb_id: tmdbId, media_type: mediaType, score, signals, model_version, checked_at: new Date() }
   await db.insert(dubDetections).values(values).onConflictDoUpdate({
     target: dubDetections.id,
     set: { score, signals, model_version, checked_at: values.checked_at },
   })
+  return score
 }
 
 // Rescores stored detections made by another model version, from their stored signals
@@ -258,8 +308,7 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
       if (!details || details.original_language === 'ta') continue
       let signals = { ...extractSignals(details, tmdbId), ...wikipediaSignals(tmdbId) }
       if (refineSignals) signals = await refineSignals(details, signals, scoreDubSignals(signals))
-      const score = scoreDubSignals(signals)
-      await saveDetection(mediaType, tmdbId, signals, score)
+      const score = await saveDetection(mediaType, tmdbId, signals)
       stats.checked++
       if (score >= levels.balanced) stats.likely_dubs++
       if (score >= levels.more) {
@@ -414,7 +463,7 @@ export async function detectTitleDub(mediaType, tmdbId, { client = tmdbClient, f
       return null
     }
   }
-  const score = (signals) => scoreDubSignals(mediaType === 'tv' ? { ...signals, media_type: 'tv' } : signals)
+  const score = (signals) => scoreOf(mediaType, signals)
 
   const [known] = await db.select({ signals: dubDetections.signals }).from(dubDetections).where(eq(dubDetections.id, id)).limit(1)
   if (known) {
@@ -437,8 +486,7 @@ export async function detectTitleDub(mediaType, tmdbId, { client = tmdbClient, f
     signals = await withRemakeCheck({ ...details, id: tmdbId }, signals, remake, log, { remake_checks: 0, remakes: 0, remake_failures: 0 })
   }
   signals = { ...signals, ...(await reading) }
-  await saveDetection(mediaType, tmdbId, signals, score(signals))
-  return score(signals)
+  return saveDetection(mediaType, tmdbId, signals)
 }
 
 function wikipediaCheckEnabled() {
@@ -606,6 +654,7 @@ export async function detectTamilDubs({
   }
 
   const wikipedia = await checkWikipediaDubs({ limit: wikipediaPerRun, syncTitle, syncSeries, log, ...wikipediaOptions })
+  await applyDubCorrections()
 
   const due = movies.due + series.due
   const sum = (key) => movies[key] + series[key]

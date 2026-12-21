@@ -274,6 +274,8 @@ The built-in rows are a settled set. What is added from now on comes as Discover
 **`/owner`**, for you: set `OWNER_CODE` in `.env` (at least 12 characters), restart, and open `/owner` with that code. The device can remember it. Across the top it says whether everything is in order, or what to look at (a setup check, a failed step, updates more than two intervals late, a row with no titles), each a link to its topic, with the last and the next update. Under it is a topic at a time, each with an address of its own (`/owner#updates`):
 - **Setup**: whether the server's TMDB key works (asked of TMDB at most every 10 minutes), whether rows update by themselves, whether links use HTTPS, `PUBLIC_URL`, a proxy in front without `TRUST_PROXY` (or `TRUST_PROXY` without a proxy), `WIKIMEDIA_CONTACT`, where the link secret comes from, `REQUIRE_USER_KEYS`, and the database's size.
 - **Updates**: each background job (rows and library, Tamil dubs and remakes, older titles) with every step's last run, its full error and how its runs of the last 30 days went, how often it runs and when next. **Update now** runs the sync at once, after the job at work if there is one; the sync is then due again a full interval later. It is off with `SCHEDULER=off`: run `npm run worker` then.
+- **Titles**: every title in the library, found by name or IMDb id, kind, language and year. Open one to see everything stored about it, why it is a Tamil dub or not, and its remakes. You can correct it there: say that it is a dub or is not, take out a wrong remake, fetch it from TMDB again, or hide it from every row, list and search. Updates keep your corrections, and **Undo** takes one back.
+- **What changed**: the Tamil dubs that came and went and the new Tamil titles, a day at a time, each with its reason.
 - **How it is used**, **Library** and **Rows**: requests, searches and the most opened rows over 30 days; what the library holds and how dub detection is going; and how many titles each row has.
 - **Saved links**: how many, used this week and this month, never used, and **Delete unused links** (it says how many first, and asks).
 - **This server**: its version, how long it has run, and what takes room in the database.
@@ -283,14 +285,14 @@ The built-in rows are a settled set. What is added from now on comes as Discover
 
 ### Backups
 
-Everything the server stores comes back by itself from TMDB and Wikipedia, except the saved links and the link secret: lose those and every saved link stops working, and their owners have to set Seetiyo up again. A disk can fail, and a free database plan may keep no backups, so make one now and then:
+Everything the server stores comes back by itself from TMDB and Wikipedia, except the saved links, the link secret and the corrections you made on the owner page. Lose the first two and every saved link stops working, and their owners have to set Seetiyo up again. A disk can fail, and a free database plan may keep no backups, so make one now and then:
 
 ```bash
 npm run db:backup                                   # writes backups/seetiyo-<date>.json, never over another
-npm run db:restore -- backups/seetiyo-<date>.json   # puts the links and settings back, then restart
+npm run db:restore -- backups/seetiyo-<date>.json   # puts the links, corrections and settings back, then restart
 ```
 
-For another database, give its env file: `node --env-file=.env.other scripts/backup.mjs`. With Docker alone (no Node on the computer), the database container can do it: `docker compose exec seetiyo-postgres pg_dump -U postgres --data-only -t saved_links -t app_settings seetiyo > seetiyo-backup.sql`. To put it back into a new database the server has set up, first remove the secret that server made for itself (`docker compose exec seetiyo-postgres psql -U postgres seetiyo -c 'DELETE FROM app_settings'`), then `docker compose exec -T seetiyo-postgres psql -U postgres seetiyo < seetiyo-backup.sql`, and restart the server. The file holds the links' settings sealed with the link secret and the edit codes only as hashes, but without `CONFIG_SECRET` the secret is in the file too: keep it as safely as a password. With `CONFIG_SECRET` set, keep a copy of it in a password manager as well: a backup is no use without it. `backups/` is never committed.
+For another database, give its env file: `node --env-file=.env.other scripts/backup.mjs`. With Docker alone (no Node on the computer), the database container can do it: `docker compose exec seetiyo-postgres pg_dump -U postgres --data-only -t saved_links -t corrections -t app_settings seetiyo > seetiyo-backup.sql`. To put it back into a new database the server has set up, first remove the secret that server made for itself (`docker compose exec seetiyo-postgres psql -U postgres seetiyo -c 'DELETE FROM app_settings'`), then `docker compose exec -T seetiyo-postgres psql -U postgres seetiyo < seetiyo-backup.sql`, and restart the server. The file holds the links' settings sealed with the link secret and the edit codes only as hashes, but without `CONFIG_SECRET` the secret is in the file too: keep it as safely as a password. With `CONFIG_SECRET` set, keep a copy of it in a password manager as well: a backup is no use without it. `backups/` is never committed.
 
 ### An outside status page
 

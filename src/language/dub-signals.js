@@ -214,21 +214,36 @@ export function tvDubFeatures(signals) {
 
 export const TV_FEATURE_NAMES = Object.keys(tvDubFeatures({ genres: [] }))
 
+// The genres of a title that the Tamil dubbing market favours
+export const dubbedGenres = (signals) => (signals.genres || []).filter((genre) => (signals.media_type === 'tv' ? TV_COMMERCIAL_GENRES : COMMERCIAL_GENRES).has(genre))
+
+// Reality, talk and news shows
+export const isUnscripted = (signals) => (signals.genres || []).some((genre) => UNSCRIPTED_GENRES.has(genre))
+
+// The model's own estimate (0 to 1), before any rule or stated dub, and what each clue adds to
+// it: { estimate, parts: [[feature name, amount]] }
+export function dubEstimate(signals, weights = signals.media_type === 'tv' ? tvModel.weights : model.weights) {
+  const tv = signals.media_type === 'tv'
+  const features = tv ? tvDubFeatures(signals) : dubFeatures(signals)
+  const parts = (tv ? TV_FEATURE_NAMES : FEATURE_NAMES).map((name) => [name, (weights[name] || 0) * features[name]])
+  const z = parts.reduce((sum, [, amount]) => sum + amount, weights.bias || 0)
+  return { estimate: 1 / (1 + Math.exp(-z)), parts }
+}
+
 // Probability (0 to 1) that a Tamil audio version exists, under the given weights.
 // signals.media_type 'tv' selects the series features.
 export function scoreWithWeights(signals, weights) {
   if (!signals || signals.original_language === 'ta') return 0
+  // The owner said so on the owner page (src/db/corrections.js): above everything else
+  if (typeof signals.owner_dub === 'boolean') return signals.owner_dub ? 1 : 0
   // Remade in Tamil (remake-check.js): the Tamil version is the remake, not a dub
   if (signals.tamil_remake) return 0
   // Adult (erotic) titles are never shown as Tamil dubs (adult.js)
   if (signals.adult) return 0
   const tv = signals.media_type === 'tv'
-  if (tv && (signals.genres || []).some((genre) => UNSCRIPTED_GENRES.has(genre))) return 0
+  if (tv && isUnscripted(signals)) return 0
   if (tv && isIndianDailySoap(signals)) return 0
-  const features = tv ? tvDubFeatures(signals) : dubFeatures(signals)
-  let z = weights.bias || 0
-  for (const name of tv ? TV_FEATURE_NAMES : FEATURE_NAMES) z += (weights[name] || 0) * features[name]
-  const estimate = 1 / (1 + Math.exp(-z))
+  const { estimate } = dubEstimate(signals, weights)
   // Wikipedia states a Tamil dub (wiki-dub.js): a stated fact outranks the estimate. Its
   // silence is no evidence (most articles never mention dubs), so false changes nothing.
   if (signals.wikipedia_tamil_dub === true) return Math.max(estimate, WIKIPEDIA_DUB_SCORE)

@@ -18,6 +18,13 @@ import publicEtags from './generated/public-files.json' with { type: 'json' }
 // Each request's own database connection, late work and Cloudflare context
 const requests = new AsyncLocalStorage()
 
+async function purge(what) {
+  const cache = requests.getStore()?.ctx.cache
+  if (!cache) return
+  const result = await cache.purge(what)
+  if (!result.success) throw new Error(result.errors.map((error) => error.message).join('; ') || 'the cache was not cleared')
+}
+
 setPublicFiles(new Map(Object.entries(publicEtags).map(([path, etag]) => [path, { etag }])))
 setRuntime({
   remoteAddress: (c) => c.req.header('cf-connecting-ip') || null,
@@ -26,12 +33,8 @@ setRuntime({
     return promise
   },
   edgeCache: true,
-  async purgeCached(pathPrefixes) {
-    const cache = requests.getStore()?.ctx.cache
-    if (!cache) return
-    const result = await cache.purge({ pathPrefixes })
-    if (!result.success) throw new Error(result.errors.map((error) => error.message).join('; ') || 'the cache was not cleared')
-  },
+  purgeCached: (pathPrefixes) => purge({ pathPrefixes }),
+  purgeTags: (tags) => purge({ tags }),
 })
 setDatabase(() => requests.getStore().database())
 

@@ -132,6 +132,51 @@ const OWNER_TOPICS = [
 <div class="scroll" tabindex="0" role="group" aria-label="Every step of the updates"><table class="kinds figures-table steps-table" id="jobs"></table></div>
 <div class="job-errors" id="job-errors" hidden></div>
 <p class="hint">Runs and times are of the last 30 days. A step partly done left a few titles for its next run.</p>`, '<button type="button" class="btn primary" id="sync-now">Update now</button>'],
+  ['titles', 'Titles', `<div id="t-browse">
+<form class="t-find" id="t-form" role="search">
+<label class="t-name">Part of a title, or an IMDb id<input class="field" type="search" id="t-q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100"></label>
+<label>Show<select class="field" id="t-kind">
+<option value="all">Everything</option>
+<option value="tamil">Tamil originals</option>
+<option value="dubs">All dubs</option>
+<option value="confirmed">Dubs: confirmed</option>
+<option value="listed">Dubs: in the public list</option>
+<option value="predicted">Dubs: predicted</option>
+<option value="remakes">Remakes and their originals</option>
+<option value="other">Neither Tamil nor a dub</option>
+</select></label>
+<label>Type<select class="field" id="t-type"><option value="">Films and series</option><option value="movie">Films</option><option value="tv">Series</option></select></label>
+<label>Language<select class="field" id="t-language"><option value="">Any</option></select></label>
+<label>Year<input class="field" type="text" id="t-year" inputmode="numeric" maxlength="4" placeholder="Any" autocomplete="off"></label>
+<label>Order<select class="field" id="t-sort">
+<option value="added">Newest here</option>
+<option value="updated">Last updated</option>
+<option value="released">Release date</option>
+<option value="popular">Most popular</option>
+<option value="name">Name</option>
+</select></label>
+</form>
+<p class="status" id="t-status" role="status"></p>
+<ul class="t-list" id="t-list"></ul>
+<button type="button" class="btn" id="t-more" hidden>Show more</button>
+<details class="more" id="t-made" hidden><summary>Your corrections <span id="t-made-count"></span></summary><ul class="t-corrections" id="t-corrections"></ul></details>
+</div>
+<div class="t-one" id="t-one" hidden></div>`],
+  ['changes', 'What changed', `<div id="c-main" hidden>
+<div class="change-pick">
+<label for="c-day">Day</label>
+<select class="field" id="c-day"></select>
+<div class="change-kinds" role="group" aria-label="What to show">
+<button type="button" class="btn" data-kind="added">Dubs in <b></b></button>
+<button type="button" class="btn" data-kind="removed">Dubs out <b></b></button>
+<button type="button" class="btn" data-kind="tamil">New Tamil titles <b></b></button>
+</div>
+</div>
+<table class="kinds why-table" id="c-list"></table>
+<button type="button" class="btn" id="c-more" hidden>Show more</button>
+</div>
+<p class="status" id="c-status" role="status"></p>
+<p class="hint" id="c-note"></p>`],
   ['use', 'How it is used', `<dl class="figures">
 ${figure('u-today', 'Requests today')}
 ${figure('u-week', 'Requests, 7 days')}

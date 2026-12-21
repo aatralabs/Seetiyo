@@ -344,6 +344,9 @@
       fromAddress()
       // the statistics take longer, so they come after and the page opens at once
       loadStats()
+      loadChanges()
+      loadTitles()
+      loadCorrections()
       window.clearInterval(timer)
       timer = window.setInterval(() => { if (document.visibilityState === 'visible') reload() }, 60000)
     }
@@ -686,7 +689,8 @@
 
       const b = s.library
       const both = (a) => a.movie + a.tv
-      note('library', `${number(b.total)} titles`)
+      note('titles', number(b.total))
+      note('library', `${number(both(b.audio.original))} Tamil`)
       $('b-total').textContent = number(b.total)
       $('b-original').textContent = number(both(b.audio.original))
       $('b-dubs').textContent = number(s.dubs.shown + both(b.audio.dubbed))
@@ -746,6 +750,341 @@
       $('stats-made').append('as of ', timeEl(new Date(madeAt).toISOString()))
     }
 
+    // ---- Titles: the library, one title with everything stored about it, and corrections ----
+    const POSTER = 'https://image.tmdb.org/t/p/'
+    const languageNames = new Intl.DisplayNames(['en'], { type: 'language' })
+    const languageOf = (code) => {
+      try { return code ? languageNames.of(code) : null } catch { return code }
+    }
+    const aboutTitle = (one) => [one.media_type === 'tv' ? 'Series' : 'Film', one.year, languageOf(one.language)].filter(Boolean).join(' · ')
+    // A title's name that opens it under Titles, from any topic
+    function titleButton(id, name) {
+      const button = el('button', name, 'link-button title-button')
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        if (window.location.hash !== '#titles') window.location.hash = '#titles'
+        openTitle(id)
+      })
+      return button
+    }
+    function poster(path, size, className) {
+      const box = el('span', null, className)
+      if (path) {
+        const image = el('img')
+        image.src = `${POSTER}${size}${path}`
+        image.alt = ''
+        image.loading = 'lazy'
+        box.append(image)
+      }
+      return box
+    }
+
+    const filters = () => ({ q: $('t-q').value.trim(), kind: $('t-kind').value, type: $('t-type').value, language: $('t-language').value, year: $('t-year').value.trim(), sort: $('t-sort').value })
+    let titlesAsked = 0
+    async function loadTitles(more = false) {
+      if (!code) return
+      const mine = ++titlesAsked
+      const { status, data } = await postJson('/api/owner/titles', { code, ...filters(), offset: more ? $('t-list').children.length : 0 })
+      // something else was asked for meanwhile
+      if (mine !== titlesAsked) return
+      if (status !== 200) {
+        setStatus($('t-status'), data.error || 'Could not load the titles.', 'bad')
+        return
+      }
+      setStatus($('t-status'), data.total ? count(data.total, 'title', 'titles') : 'No title like that in the library.')
+      if (data.languages && $('t-language').options.length === 1) {
+        $('t-language').append(...data.languages.map((one) => {
+          const option = el('option', `${languageOf(one.code)} (${number(one.titles)})`)
+          option.value = one.code
+          return option
+        }))
+      }
+      const items = data.titles.map((one) => {
+        const item = el('li')
+        const name = el('div')
+        name.append(titleButton(one.id, one.title), el('span', aboutTitle(one), 'about'))
+        const what = el('div', null, 'what')
+        what.append(el('span', one.kind, `chip${one.kind.startsWith('Dub') ? ' completed' : ''}`))
+        if (one.remake) what.append(el('span', one.remake, 'chip'))
+        item.append(poster(one.poster, 'w92', 't-poster'), name, what, el('span', one.added ? `Added ${relative(one.added)}` : '', 'when'))
+        return item
+      })
+      if (more) $('t-list').append(...items)
+      else $('t-list').replaceChildren(...items)
+      $('t-more').hidden = !data.more
+    }
+
+    async function loadCorrections() {
+      if (!code) return
+      const { status, data } = await postJson('/api/owner/corrections', { code })
+      if (status !== 200) return
+      $('t-made').hidden = !data.corrections.length
+      $('t-made-count').textContent = `(${number(data.corrections.length)})`
+      $('t-corrections').replaceChildren(...data.corrections.map((one) => correctionItem(one, async (said) => {
+        await loadTitles()
+        setStatus($('t-status'), said, 'ok')
+      })))
+    }
+    const CORRECTED = { dub: (one) => (one.value ? 'is a dub' : 'is not a dub'), hide: () => 'is hidden', remake: () => 'are no remakes of each other' }
+    function correctionItem(one, after) {
+      const item = el('li')
+      const words = el('span')
+      words.append(el('b', one.title), ` ${CORRECTED[one.id.split(':')[0]](one)} `, el('span', relative(one.made_at), 'when'))
+      const undo = el('button', 'Undo', 'btn')
+      undo.type = 'button'
+      undo.addEventListener('click', async () => {
+        undo.disabled = true
+        const said = await correct({ action: 'undo', correction: one.id })
+        undo.disabled = false
+        if (said) after(said.message)
+      })
+      item.append(words, undo)
+      return item
+    }
+
+    // Makes or takes back a correction, and says what came of it where the reader is
+    async function correct(what) {
+      const line = $('t-one').hidden ? $('t-status') : $('t-said')
+      setStatus(line, 'Saving…')
+      const { status, data } = await postJson('/api/owner/corrections', { code, ...what })
+      setStatus(line, status === 200 ? data.message : data.error || 'Something went wrong. Try again.', status === 200 ? 'ok' : 'bad')
+      if (status !== 200) return null
+      loadCorrections()
+      loadChanges(changes ? { day: changes.day, kind: changes.kind } : {})
+      return data
+    }
+
+    function closeTitle() {
+      $('t-one').hidden = true
+      $('t-browse').hidden = false
+      window.scrollTo(0, 0)
+    }
+
+    let titleAsked = 0
+    async function openTitle(id, said = null) {
+      const mine = ++titleAsked
+      const { status, data } = await postJson('/api/owner/titles', { code, id })
+      if (mine !== titleAsked) return
+      if (status !== 200) {
+        closeTitle()
+        setStatus($('t-status'), data.error || 'Could not load that title.', 'bad')
+        return
+      }
+      $('t-one').replaceChildren(...titleParts(data))
+      $('t-one').hidden = false
+      $('t-browse').hidden = true
+      if (said) setStatus($('t-said'), said, 'ok')
+      else {
+        window.scrollTo(0, 0)
+        $('t-one').querySelector('h3').focus({ preventScroll: true })
+      }
+    }
+
+    // One title: what it is and the corrections, then all that is stored of it
+    function titleParts(data) {
+      const t = data.title
+      const button = (label, onClick, className = 'btn') => {
+        const node = el('button', label, className)
+        node.type = 'button'
+        node.addEventListener('click', onClick)
+        return node
+      }
+      // makes a correction, then shows the title as it now is
+      const act = async (what) => {
+        for (const one of $('t-one').querySelectorAll('button')) one.disabled = true
+        const done = await correct({ id: data.id, ...what })
+        if (done?.gone) {
+          closeTitle()
+          await loadTitles()
+          setStatus($('t-status'), done.message, 'ok')
+        } else if (done) await openTitle(data.id, done.message)
+        else for (const one of $('t-one').querySelectorAll('button')) one.disabled = false
+      }
+      const facts = (list) => {
+        const node = el('dl', null, 'facts')
+        factsList(node, list.filter(([, value]) => value !== null && value !== undefined && value !== ''))
+        return node
+      }
+      const when = (iso) => (iso ? `${exact(iso)}` : 'never')
+      const section = (title, ...nodes) => {
+        const node = el('section')
+        node.append(el('h4', title), ...nodes)
+        return node
+      }
+
+      const top = el('div', null, 't-top')
+      const words = el('div')
+      const heading = el('h3', t.title)
+      heading.tabIndex = -1
+      const kinds = el('p', null, 'what')
+      kinds.append(el('span', data.dub.kind, `chip${data.dub.shown ? ' completed' : ''}`))
+      if (data.remakes.length) kinds.append(el('span', data.remakes.some((one) => one.remake.id === t.tmdb_id) ? 'Remake' : 'Remade', 'chip'))
+      const links = el('p', null, 'hint')
+      const link = (label, href) => {
+        const node = el('a', label)
+        node.href = href
+        node.rel = 'noreferrer'
+        return node
+      }
+      links.append(link('TMDB', `https://www.themoviedb.org/${t.media_type === 'tv' ? 'tv' : 'movie'}/${t.tmdb_id}`))
+      if (t.imdb_id) links.append(' · ', link('IMDb', `https://www.imdb.com/title/${t.imdb_id}/`))
+      words.append(heading, el('p', aboutTitle({ media_type: t.media_type, year: (t.release_date || '').slice(0, 4), language: t.tmdb_language }), 'hint'), kinds, links)
+      top.append(poster(t.poster_path, 'w185', 't-poster big'), words)
+
+      const said = el('p', null, 'status')
+      said.id = 't-said'
+      said.setAttribute('role', 'status')
+
+      const acts = el('div', null, 't-acts')
+      if (t.tmdb_language !== 'ta') acts.append(data.dub.shown || data.dub.unreleased ? button('It is not a dub', () => act({ action: 'not-dub' })) : button('It is a dub', () => act({ action: 'dub' })))
+      const confirm = el('div', null, 'confirm')
+      confirm.hidden = true
+      const pair = el('div', null, 'pair')
+      pair.append(button('Hide it', () => act({ action: 'hide' }), 'btn danger'), button('Cancel', () => {
+        confirm.hidden = true
+        hide.hidden = false
+        hide.focus()
+      }))
+      confirm.append(el('p', `Hide ${t.title} from every row, list and search, for everyone? You can take it back under Your corrections.`), pair)
+      const hide = button('Hide this title', () => {
+        hide.hidden = true
+        confirm.hidden = false
+        pair.lastChild.focus()
+      })
+      acts.append(button('Fetch again from TMDB', () => act({ action: 'refresh' })), hide)
+
+      const parts = [button('Back to the list', closeTitle, 'link-button'), top, said, acts, confirm]
+      if (data.corrections.length) {
+        const list = el('ul', null, 't-corrections')
+        list.append(...data.corrections.map((one) => correctionItem(one, (message) => openTitle(data.id, message))))
+        parts.push(section('Your corrections', list))
+      }
+
+      const dub = el('div')
+      const why = el('p')
+      why.append(el('strong', `${data.dub.source}: `), data.dub.reason)
+      dub.append(why, facts([
+        ['Its details page says', data.dub.line || 'nothing about a dub'],
+        ['Score in use', data.dub.score === null ? null : `${Math.round(data.dub.score * 100)}%`],
+        ['Estimate alone', data.dub.estimate === null ? null : `${Math.round(data.dub.estimate * 100)}%`],
+        ['Checked', t.tmdb_language === 'ta' ? null : when(data.dub.checked_at)],
+        ['Wikipedia read', data.dub.wikipedia_read],
+      ]))
+
+      const remakes = el('ul', null, 't-corrections')
+      remakes.append(...data.remakes.map((one) => {
+        const item = el('li')
+        const label = (film) => `${film.title} (${[film.year, film.language].filter(Boolean).join(', ')})`
+        const isRemake = one.remake.id === t.tmdb_id
+        const other = isRemake ? one.original : one.remake
+        const line = el('span')
+        line.append(isRemake ? 'Remake of ' : 'Remade as ', titleButton(`movie_tmdb_${other.id}`, label(other)), ' ', el('span', `Wikipedia or Wikidata, ${relative(one.found_at)}`, 'when'))
+        item.append(line, button('Wrong remake', () => act({ action: 'not-remake', remake: { original: one.original.id, remake: one.remake.id } })))
+        return item
+      }))
+
+      const named = (role) => data.people.filter((one) => one.role === role).map((one) => one.name).join(', ') || null
+      const grid = el('div', null, 'owner-cols')
+      const left = el('div')
+      const right = el('div')
+      left.append(section('Tamil dub', dub))
+      if (t.media_type === 'movie') left.append(section('Remakes', data.remakes.length ? remakes : el('p', data.remakes_checked_at ? `None found. Looked up ${relative(data.remakes_checked_at)}.` : data.remakes_due ? 'Not looked up yet.' : 'Not looked up: only Indian films are.', 'hint')))
+      left.append(section('In the rows', data.rows.length ? facts(data.rows.map((row) => [row.name, `place ${number(row.position)}`])) : el('p', 'In no home row now.', 'hint')))
+      if (data.changes.length) left.append(section('As a dub, over time', facts(data.changes.map((one) => [exact(one.changed_at), `${one.shown ? 'In' : 'Out'}: ${one.reason}`]))))
+      right.append(section('Details', facts([
+        ['Original title', t.original_title],
+        [t.media_type === 'tv' ? 'First episode' : 'Released', t.release_date || 'no date'],
+        ['Last episode', t.last_aired],
+        ['Status', t.status],
+        ['Genres', t.genres.join(', ')],
+        ['Running time', t.runtime ? `${t.runtime} min` : null],
+        ['Age limit', t.age_rating],
+        ['TMDB rating', t.vote_count ? `${Number(t.vote_average).toFixed(1)} (${count(t.vote_count, 'vote', 'votes')})` : null],
+        ['Popularity', t.popularity === null ? null : Number(t.popularity).toFixed(1)],
+        ['Marked adult', t.is_adult ? 'yes' : null],
+        ['TMDB id', t.tmdb_id],
+        ['IMDb id', t.imdb_id],
+        ['Streaming', data.streaming],
+        ['Added', when(t.created_at)],
+        ['Last updated', when(t.updated_at)],
+      ])), section('People', facts([
+        ['Director', named('director')],
+        ['Created by', named('creator')],
+        ['Music', named('composer')],
+        ['Cast', named('cast')],
+      ])))
+      if (t.overview) right.append(section('Description', el('p', t.overview)))
+      grid.append(left, right)
+
+      const raw = el('details', null, 'more')
+      const text = el('pre', JSON.stringify(data.stored, null, 2), 'snippet')
+      text.tabIndex = 0
+      raw.append(el('summary', 'Everything stored, as it is in the database'), text)
+      return [...parts, grid, raw]
+    }
+
+    // ---- What changed: a day's dubs in and out and new Tamil titles, each with its reason ----
+    let changes = null
+
+    // The rows of titles: name, what it is, where the answer comes from and why
+    function whyRows(titles) {
+      return titles.map((one) => {
+        const row = el('tr')
+        const name = el('td')
+        name.append(titleButton(`${one.media_type}_tmdb_${one.tmdb_id}`, one.title), el('span', aboutTitle(one), 'about'))
+        const why = el('td')
+        why.append(el('strong', `${one.source}: `), one.reason)
+        row.append(name, why)
+        return row
+      })
+    }
+    function whyTable(table, titles) {
+      const head = el('tr')
+      head.append(el('th', 'Title'), el('th', 'Why'))
+      const thead = el('thead')
+      thead.append(head)
+      const body = el('tbody')
+      body.append(...whyRows(titles))
+      table.replaceChildren(thead, body)
+    }
+
+    function renderChanges(data, more = false) {
+      const chosen = data.days.find((one) => one.day === data.day)
+      changes = data
+      const today = data.days[0]
+      note('changes', today ? `${number(today.added + today.tamil)} in, ${number(today.removed)} out` : 'nothing yet')
+      $('c-main').hidden = !chosen
+      $('c-note').textContent = `${chosen ? '' : 'Nothing came or went in the last 30 days. '}${data.since ? `Dubs are written down since ${dayName(data.since)}, after each daily update; days are India’s.` : 'Dubs are written down from the next daily update on.'}`
+      if (!chosen) return
+      $('c-day').replaceChildren(...data.days.map((one) => {
+        const parts = [one.added && `${number(one.added)} in`, one.removed && `${number(one.removed)} out`, one.tamil && `${number(one.tamil)} new Tamil`]
+        const option = el('option', `${dayName(one.day)}: ${parts.filter(Boolean).join(', ')}`)
+        option.value = one.day
+        option.selected = one === chosen
+        return option
+      }))
+      for (const button of document.querySelectorAll('[data-kind]')) {
+        const n = chosen[button.dataset.kind]
+        button.querySelector('b').textContent = number(n)
+        button.disabled = !n
+        button.setAttribute('aria-pressed', String(button.dataset.kind === data.kind))
+      }
+      if (more) $('c-list').querySelector('tbody').append(...whyRows(data.items))
+      else whyTable($('c-list'), data.items)
+      $('c-more').hidden = !data.more
+    }
+
+    let changesAsked = 0
+    async function loadChanges(ask = {}) {
+      if (!code) return
+      const mine = ++changesAsked
+      const { status, data } = await postJson('/api/owner/changes', { code, ...ask })
+      // another day or kind was asked for meanwhile
+      if (mine !== changesAsked) return
+      setStatus($('c-status'), status === 200 ? '' : data.error || 'Could not load what changed.', 'bad')
+      if (status === 200) renderChanges(data, ask.offset > 0)
+    }
+
     async function loadStats() {
       if (!code) return
       const status = $('stats-status')
@@ -777,10 +1116,32 @@
     $('owner-refresh').addEventListener('click', async () => {
       const button = $('owner-refresh')
       button.disabled = true
-      await Promise.all([reload(), loadStats()])
+      await Promise.all([reload(), loadStats(), loadChanges(changes ? { day: changes.day, kind: changes.kind } : {})])
       button.disabled = false
     })
     $('owner-forget').addEventListener('click', forget)
+
+    // a short wait while a name or a year is typed
+    let typing = 0
+    for (const field of [$('t-q'), $('t-year')]) {
+      field.addEventListener('input', () => {
+        window.clearTimeout(typing)
+        typing = window.setTimeout(loadTitles, 300)
+      })
+    }
+    for (const field of ['t-kind', 't-type', 't-language', 't-sort']) $(field).addEventListener('change', () => loadTitles())
+    $('t-form').addEventListener('submit', (event) => {
+      event.preventDefault()
+      window.clearTimeout(typing)
+      loadTitles()
+    })
+    $('t-more').addEventListener('click', () => loadTitles(true))
+
+    $('c-day').addEventListener('change', () => loadChanges({ day: $('c-day').value }))
+    for (const button of document.querySelectorAll('[data-kind]')) {
+      button.addEventListener('click', () => loadChanges({ day: changes.day, kind: button.dataset.kind }))
+    }
+    $('c-more').addEventListener('click', () => loadChanges({ day: changes.day, kind: changes.kind, offset: $('c-list').querySelectorAll('tbody tr').length }))
 
     $('sync-now').addEventListener('click', async () => {
       const button = $('sync-now')

@@ -21,6 +21,8 @@ const hooks = {
   edgeCache: false,
   // Clears that cache's answers under the given paths (an install link's, after a save)
   purgeCached: async () => {},
+  // Clears its answers that carry any of these tags (src/worker/edge-tags.js), after a correction
+  purgeTags: async () => {},
 }
 
 export function setRuntime(overrides) {
@@ -32,3 +34,4 @@ export const networkAddress = () => hooks.networkAddress()
 export const background = (promise) => hooks.background(promise)
 export const edgeCaching = () => hooks.edgeCache
 export const purgeCached = (pathPrefixes) => hooks.purgeCached(pathPrefixes)
+export const purgeTags = (tags) => hooks.purgeTags(tags)

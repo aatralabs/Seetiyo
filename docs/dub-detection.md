@@ -65,7 +65,7 @@ Known gaps for series: shows from outside India and the US with few signals (Mon
 - A film that was remade in Tamil is never shown as a dub. Pokiri was remade as Pokkiri, and 3 Idiots as Nanban, so neither was released dubbed. See "Tamil remakes" below.
 - No title is shown as a dub before its release date.
 - An adult (erotic) title is never shown as a dub. TMDB's adult flag marks only pornographic titles, so the check (src/language/adult.js) also uses the network (adult-only services such as ULLU), TMDB keywords (softcore, erotica, pink film), words in the description ("erotic", "softcore", "sensual", "steamy") or title ("Emmanuelle"), and the US NC-17 rating. Measured on 1,413 films from erotic MDBList lists, it catches about 45% (the rest have nothing on TMDB that marks them) and hid 3 of 591 normal films, all with adult content. Words common in mainstream descriptions ("sex", "sexy", "playboy") and keywords TMDB puts on mainstream shows ("seduction", "erotic thriller") are not used. Mastram is caught by its description, Charmsukh by its network, Gandii Baat by its keywords. The same check powers the configure page's "Hide adult titles" preference.
-- There is no manual override: a title the detector gets wrong is fixed by improving the detector (its rules, signals or labelled examples), so the fix also covers similar titles.
+- A title the detector gets wrong is best fixed by improving the detector (its rules, signals or labelled examples), so that the fix covers similar titles too. For a single title, the person running the server can say on the owner page (Titles) that it is a dub or is not. That outranks everything else, survives every update, and can be taken back. Its details page then says "Tamil dub: confirmed by hand."
 
 ## The list of Tamil dubs
 
@@ -100,8 +100,11 @@ On the 76 hand-labelled films it found a Tamil dub for every dubbed Indian film 
 
 ## How sure a dub is
 
+The owner page (`/owner`, What changed) lists each day's dubs that came and went with the reason for each: Wikipedia, the list, or the estimate with the clues that lifted it most. Under Titles you can open any title in the library to see why it is shown as a dub, or not. The changes are written down after each dub run (`dub_changes`, kept 90 days; src/language/dub-changes.js).
+
 A title shown as a dub says how sure the detector is, in a line under its description on the details page:
 
+- "Tamil dub: confirmed by hand." The person running the server said so on the owner page.
 - "Tamil dub: confirmed by Wikipedia." The article states it.
 - "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
 - "Tamil dub: very likely (detected automatically)." The score reaches the `strict` level.
