@@ -127,7 +127,18 @@ function manifestShell({ catalogs: catalogList, description, configurationRequir
   }
 }
 
+// The proof stremio-addons.net gives an addon's owner to claim its page there: public by design,
+// but one server's own, so a setting. Only the plain manifest, the one listed there, carries it
+function listingProof() {
+  const signature = (process.env.STREMIO_ADDONS_SIGNATURE || '').trim()
+  return /^[\w-]+(\.[\w-]*){2,4}$/.test(signature) ? { stremioAddonsConfig: { issuer: 'https://stremio-addons.net', signature } } : {}
+}
+
 async function buildManifest() {
+  return { ...await plainManifest(), ...listingProof() }
+}
+
+async function plainManifest() {
   if (requireUserKeys()) {
     return manifestShell({
       catalogs: [],

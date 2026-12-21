@@ -1,7 +1,7 @@
 // How rows rank and fill: percentile ranking, trending, popularity thresholds, which titles a
 // row takes and in what order, the verified English fallback, search by original title, TMDB
 // attribution, and the plain manifest
-import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest'
 import { generateCatalog } from './setup/fixtures.mjs'
 import { eq } from 'drizzle-orm'
 import app, { clearManifestCache } from '../src/api/index.js'
@@ -290,6 +290,28 @@ describe('TMDB attribution', () => {
       expect(manifest.description).toContain(credit)
     }
     expect((await (await app.request('/', { headers: { accept: 'application/json' } })).json()).attribution).toBe(`${notice} ${credit}`)
+  })
+})
+
+describe('the claim of the page on stremio-addons.net', () => {
+  afterEach(() => {
+    delete process.env.STREMIO_ADDONS_SIGNATURE
+    clearManifestCache()
+  })
+
+  it('is in the plain manifest alone, and only when set', async () => {
+    const manifest = async (path = '/manifest.json') => {
+      clearManifestCache()
+      return (await app.request(path)).json()
+    }
+    expect(await manifest()).not.toHaveProperty('stremioAddonsConfig')
+    process.env.STREMIO_ADDONS_SIGNATURE = ' eyJhbGciOiJkaXIifQ..iv_1.text-2.tag3 '
+    expect((await manifest()).stremioAddonsConfig).toEqual({ issuer: 'https://stremio-addons.net', signature: 'eyJhbGciOiJkaXIifQ..iv_1.text-2.tag3' })
+    // a personal link is no listing
+    const made = await (await app.request('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ settings: { rows: ['ta_latest'] } }) })).json()
+    expect(await manifest(new URL(made.manifest_url).pathname)).not.toHaveProperty('stremioAddonsConfig')
+    process.env.STREMIO_ADDONS_SIGNATURE = 'not a signature'
+    expect(await manifest()).not.toHaveProperty('stremioAddonsConfig')
   })
 })
 
