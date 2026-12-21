@@ -4,15 +4,13 @@ The Tamil Dubbed rows fill themselves. Nobody has to maintain a list.
 
 ## Why it estimates instead of looking dubs up
 
-No free, legal source lists which films have a Tamil audio track:
+No official source lists which films have a Tamil audio track:
 
 - TMDB, IMDb and Wikidata record only a film's original language. When tested on 7 well-known Tamil dubs, Wikidata had none of them.
 - JustWatch has audio data, but only through paid partner feeds.
 - Streaming services publish no API.
 
-Torrent release names do carry this information, but this project does not use piracy sources.
-
-So the detector estimates. It looks at what TMDB does record about a film:
+One public list on GitHub does name titles with Tamil audio, and the detector uses it (see "The list of Tamil dubs" below). For the titles it doesn't name, the detector estimates. It looks at what TMDB does record about a film:
 
 - how big the release was (votes, box office, number of countries);
 - how widely it was localised (number of translations, other Indian-language releases in India);
@@ -69,6 +67,22 @@ Known gaps for series: shows from outside India and the US with few signals (Mon
 - An adult (erotic) title is never shown as a dub. TMDB's adult flag marks only pornographic titles, so the check (src/language/adult.js) also uses the network (adult-only services such as ULLU), TMDB keywords (softcore, erotica, pink film), words in the description ("erotic", "softcore", "sensual", "steamy") or title ("Emmanuelle"), and the US NC-17 rating. Measured on 1,413 films from erotic MDBList lists, it catches about 45% (the rest have nothing on TMDB that marks them) and hid 3 of 591 normal films, all with adult content. Words common in mainstream descriptions ("sex", "sexy", "playboy") and keywords TMDB puts on mainstream shows ("seduction", "erotic thriller") are not used. Mastram is caught by its description, Charmsukh by its network, Gandii Baat by its keywords. The same check powers the configure page's "Hide adult titles" preference.
 - There is no manual override: a title the detector gets wrong is fixed by improving the detector (its rules, signals or labelled examples), so the fix also covers similar titles.
 
+## The list of Tamil dubs
+
+For a series from abroad, TMDB says only what kind of show it is, and that says little: the series model took nearly every recent streaming original for a dub. The film model is mostly right about the films it shows, but only a few hundred from abroad were ever checked. So the run also reads [Tamil-dubbed-Movies-and-TV-shows-database](https://github.com/Tetrax-10/Tamil-dubbed-Movies-and-TV-shows-database) by Tetrax-10 (MIT licence), about 4,200 films and series with their IMDb ids.
+
+- **A title it names** scores at least 0.9, above every level's cut-off.
+- **Added to the catalog** are all its series, and the films people know: with at least 500 TMDB votes, or 50 for a film of this year or the last. Its other films count as dubs too once someone opens them.
+- **A series from abroad it does not name** is shown only with a Tamil sign of its own: a Tamil title, description or spoken language on TMDB, or a dub stated on Wikipedia.
+- **Indian series, anime, cartoons and kids' shows** keep the model's estimate when it does not name them, because it hardly covers them.
+- **Films** it does not name keep the model's estimate too: it lacks a good many that were dubbed.
+
+**Where the list comes from:** its author makes it from the names of releases on isaiDub, a site that shares films without permission. Seetiyo reads only the list on GitHub, never that site. The list holds names, years and IMDb ids: no films and no links. It is not complete, and a few of its dubs may not be official.
+
+The list does not say which titles are series, so each id is looked up on TMDB once, `DUB_LIST_LOOKUPS` a run (default 1,000). Until all of it has been looked up, it rules nothing out. The checks of its films and series come on top of those of step 2, up to the same numbers a run, so a new server takes them in over a week or so (raise `DUB_LIST_LOOKUPS`, `DUB_DETECT_MAX_CHECKS` and `DUB_DETECT_MAX_SERIES_CHECKS` for one run to have them at once). If it can't be read, or has lost more than half its titles, the last one read stays in use and the run is marked partly done. `DUB_LIST=off` turns it off, and the model's estimate decides again.
+
+Measured on a live database on 2026-12-21: of 103 live-action series from abroad shown as dubs, the list named 41. With it, 61 went (Dark, Black Mirror, Severance), one stayed on a Tamil sign of its own, and 260 the model had missed or never checked came in. Of 125 films from abroad shown, it named 104; it brings in about 1,900 more.
+
 ## Tamil remakes
 
 Tamil cinema remakes many Telugu, Hindi, Malayalam and Kannada hits. A remade film has every signal the model looks for, but it was almost never released dubbed. TMDB has no "remake of" link, so the detector checks in two steps. It does this only for Indian-language films that would otherwise be shown:
@@ -89,6 +103,7 @@ On the 76 hand-labelled films it found a Tamil dub for every dubbed Indian film 
 A title shown as a dub says how sure the detector is, in a line under its description on the details page:
 
 - "Tamil dub: confirmed by Wikipedia." The article states it.
+- "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
 - "Tamil dub: very likely (detected automatically)." The score reaches the `strict` level.
 - "Tamil dub: likely (detected automatically)." The score reaches the level in use, but not `strict`.
 

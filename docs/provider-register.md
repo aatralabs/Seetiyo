@@ -12,10 +12,11 @@ The terms below are what was understood on the date shown. Terms change: check t
 |---|---|---|---|
 | TMDB | Everything about a title: names, dates, genres, artwork, seasons, cast, search, and the clues for dub detection | The server's `TMDB_API_KEY`, or each user's own key from the configure page | No (the addon needs it) |
 | Wikipedia (English) | Whether a title's article states a Tamil dub; whether a film is a remake, and of what | None | `DUB_WIKIPEDIA=off`, `DUB_REMAKE_CHECK=off`, `REMAKE_LINKS=off` |
+| Tetrax-10's list of Tamil dubs (GitHub) | Which titles from abroad have Tamil audio | None | `DUB_LIST=off` |
 | Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on" | None | With the Wikipedia settings above |
 | MDBList | Lists a user adds as home rows | Each user's own key, from the configure page. The server has none. | Used only by users who add a key |
 
-The server contacts nothing else about titles. There is no streaming source, no torrent or OTT site, and no scraping of any page that isn't a public API.
+The server contacts nothing else about titles. There is no streaming source, and no torrent or OTT site is contacted. One source is a list its author makes from the release names of a piracy site; the server reads only the list (see "The list of Tamil dubs").
 
 The addon's logo, icons and background are files on the server itself (`public/`, see [brand.md](brand.md)), so the apps load them from your server, not from another site.
 
@@ -42,6 +43,18 @@ The addon's logo, icons and background are files on the server itself (`public/`
 | Terms | Wikipedia text is CC BY-SA 4.0; none of it is stored or shown. Wikidata's data is CC0. |
 | Etiquette | Wikimedia asks automated clients to say who runs them. Set `WIKIMEDIA_CONTACT` in `.env` to a web address or email address of yours: it is sent to Wikimedia only, in the User-Agent (`src/language/wikimedia-agent.js`). A client that names itself is allowed about 200 requests a minute; one that doesn't, about 10. |
 | Pace | The daily run reads about 100 articles, a few seconds apart. Reads for people opening titles go one at a time, and stop for 10 minutes after Wikipedia answers "slow down" (429). A daily run stops after three "slow down" answers in a row, and the remake lookups also after five failed checks in a row (Wikimedia out of reach), in the remake job and in the dub run alike; the rest wait for the next run. |
+
+## The list of Tamil dubs
+
+| | |
+|---|---|
+| Source | [Tamil-dubbed-Movies-and-TV-shows-database](https://github.com/Tetrax-10/Tamil-dubbed-Movies-and-TV-shows-database) by Tetrax-10, one JSON file read from GitHub (`raw.githubusercontent.com`) |
+| Requests | The whole file (about 300 KB) once a dub run. No key, and nothing about your server or its users is sent. |
+| Read for | Which titles have Tamil audio (`src/language/dub-list.js`). Each is looked up on TMDB once, to find its id and whether it is a film or a series. |
+| Where it comes from | Its author makes it from the names of releases on isaiDub, a site that shares films without permission. Seetiyo never contacts that site. The list holds names, years and IMDb ids: no films and no links. |
+| Kept | The IMDb ids, each with its TMDB id (one row in `app_settings`), and a yes/no in `dub_detections.signals` |
+| Shown | "Tamil dub: named in a public list of Tamil dubs" on details pages, and a credit in the footer of every page |
+| Terms | MIT licence, copyright Tetrax-10 |
 
 ## MDBList
 

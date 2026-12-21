@@ -57,6 +57,8 @@ async function dubs() {
         AND d.score >= CASE WHEN d.media_type = 'tv' THEN ${Number.isFinite(shown.tv) ? shown.tv : 2}::real ELSE ${Number.isFinite(shown.movie) ? shown.movie : 2}::real END)::int AS shown,
       count(*) FILTER (WHERE d.signals ? 'wikipedia_checked')::int AS wikipedia_checked,
       count(*) FILTER (WHERE d.signals->>'wikipedia_tamil_dub' = 'true')::int AS wikipedia_dubs,
+      count(*) FILTER (WHERE d.signals->>'listed_dub' = 'true')::int AS listed_dubs,
+      (SELECT value::jsonb ->> 'changed' FROM app_settings WHERE key = 'dub_list') AS list_changed,
       max(d.checked_at) AS last_checked
     FROM dub_detections d LEFT JOIN titles t ON t.id = d.id`))
   return { ...row, last_checked: row.last_checked ? new Date(row.last_checked).toISOString() : null }

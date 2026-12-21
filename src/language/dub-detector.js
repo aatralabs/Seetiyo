@@ -18,6 +18,9 @@
 //      DUB_WIKIPEDIA_PER_RUN per run, Indian titles first): a title whose article states a
 //      Tamil dub scores at least WIKIPEDIA_DUB_SCORE. Articles that say nothing are read
 //      again after WIKIPEDIA_RECHECK_DAYS; a stated dub is kept.
+// Before its checks, the run reads a public list of titles with Tamil audio (dub-list.js): the
+// titles it names are checked and shown as dubs, and a series from abroad it doesn't name needs
+// a Tamil sign of its own. DUB_LIST=off turns the list off.
 // Scoring lives in dub-signals.js. DUB_REMAKE_CHECK=off turns the remake check off,
 // DUB_WIKIPEDIA=off the Wikipedia check.
 // When FAILS_BEFORE_STOP checks in a row fail (TMDB refusing or out of reach, or the database
@@ -29,6 +32,7 @@ import { db } from '../db/index.js'
 import { dubDetections, titles } from '../db/schema.js'
 import TMDBService, { tmdbClient } from '../tmdb/service.js'
 import { dubLevels, dubModelVersion, extractDubSignals, extractTvDubSignals, scoreDubSignals, INDIAN_LANGUAGES } from './dub-signals.js'
+import { dubListEnabled, listedSignal, storedListedSignal, updateDubList } from './dub-list.js'
 import { findTamilRemake } from './remake-check.js'
 import { wikipediaArticles, wikipediaTamilDub } from './wiki-dub.js'
 import { busyRetries, WikimediaBusyError, wikimediaForOpening } from './remake-links.js'
@@ -252,7 +256,7 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
       const details = await fetchDetails(tmdbId)
       failsInARow = 0
       if (!details || details.original_language === 'ta') continue
-      let signals = { ...extractSignals(details), ...wikipediaSignals(tmdbId) }
+      let signals = { ...extractSignals(details, tmdbId), ...wikipediaSignals(tmdbId) }
       if (refineSignals) signals = await refineSignals(details, signals, scoreDubSignals(signals))
       const score = scoreDubSignals(signals)
       await saveDetection(mediaType, tmdbId, signals, score)
@@ -272,6 +276,51 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
     }
   }
   return stats
+}
+
+// Writes what the list of Tamil dubs says into the stored checks, and their scores with it
+// (list null: the list is off, and what it said is taken out). Returns how many changed.
+async function applyDubList(list) {
+  const rows = await db.select({ id: dubDetections.id, tmdb_id: dubDetections.tmdb_id, media_type: dubDetections.media_type, signals: dubDetections.signals }).from(dubDetections)
+  const changed = []
+  for (const row of rows) {
+    const { listed_dub: before, ...rest } = row.signals
+    const signals = { ...rest, ...listedSignal(list, row.media_type, row.tmdb_id) }
+    if (signals.listed_dub === before) continue
+    changed.push({ id: row.id, listed: signals.listed_dub ?? null, score: scoreDubSignals(row.media_type === 'tv' ? { ...signals, media_type: 'tv' } : signals) })
+  }
+  for (let i = 0; i < changed.length; i += 1000) {
+    await db.execute(sql`UPDATE dub_detections AS d
+      SET score = v.score, signals = CASE WHEN v.listed IS NULL THEN d.signals - 'listed_dub' ELSE d.signals || jsonb_build_object('listed_dub', v.listed) END
+      FROM jsonb_to_recordset(${JSON.stringify(changed.slice(i, i + 1000))}::jsonb) AS v(id text, score real, listed boolean)
+      WHERE d.id = v.id`)
+  }
+  return changed.length
+}
+
+// The titles of one kind that the list names whose check is stored but which are not in the
+// library yet: they scored too low before the list named them
+async function addListedTitles({ mediaType, limit, syncTitle, log }) {
+  const rows = await db.select({ id: dubDetections.id, tmdb_id: dubDetections.tmdb_id }).from(dubDetections)
+    .where(and(
+      eq(dubDetections.media_type, mediaType),
+      gte(dubDetections.score, dubLevels(mediaType).more),
+      sql`${dubDetections.signals}->>'listed_dub' = 'true'`,
+      sql`NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = ${dubDetections.id})`,
+    ))
+    .limit(limit)
+  let added = 0
+  let failsInARow = 0
+  for (const row of rows) {
+    try {
+      if (await syncTitle(row.tmdb_id)) added++
+      failsInARow = 0
+    } catch (error) {
+      log.warn?.(`[dubs] adding ${row.id} failed: ${errorMessage(error)}`)
+      if (++failsInARow >= FAILS_BEFORE_STOP) break
+    }
+  }
+  return added
 }
 
 function remakeCheckEnabled() {
@@ -380,6 +429,7 @@ export async function detectTitleDub(mediaType, tmdbId, { client = tmdbClient, f
   const details = mediaType === 'tv' ? await client.getSeriesDubDetails(tmdbId) : await client.getMovieDubDetails(tmdbId)
   if (!details || details.original_language === 'ta') return null
   let signals = mediaType === 'tv' ? extractTvDubSignals(details) : extractDubSignals(details)
+  signals = { ...signals, ...await storedListedSignal(mediaType, tmdbId) }
   // Both checks at once: the page that opened the title is waiting
   const reading = readWikipedia(signals)
   const remake = findRemake === undefined ? (remakeCheckEnabled() ? (film) => findTamilRemake(film, { client }) : null) : findRemake
@@ -490,6 +540,9 @@ export async function detectTamilDubs({
   findRemake = remakeCheckEnabled() ? (film) => findTamilRemake(film, { client }) : null,
   wikipediaPerRun = wikipediaCheckEnabled() ? envInt('DUB_WIKIPEDIA_PER_RUN', 100, 0, 5000) : 0,
   wikipediaOptions = {},
+  dubList = dubListEnabled(),
+  listLookups = envInt('DUB_LIST_LOOKUPS', 1000, 0, 10000),
+  readList,
   log = console,
 } = {}) {
   const rescored = await rescoreStaleDetections()
@@ -502,38 +555,48 @@ export async function detectTamilDubs({
     ? (details, signals, score) => (needsRemakeCheck(signals, score) ? withRemakeCheck(details, signals, findRemake, log, remakeStats, guard) : signals)
     : null
   const noDiscovery = { ids: [], lists: 0, incomplete: 0, failed: 0, unread: 0 }
-  const movieDiscovery = await discoverDubCandidates(client, { log })
-
-  const movies = await checkCandidates({
-    ...shared,
+  // The list of Tamil dubs comes first: the titles are scored with what it says. When it was
+  // never read (list null, though it is on), what is stored stays as it is.
+  const { list, stats: listStats } = dubList
+    ? await updateDubList({ client, readList, limit: listLookups, log })
+    : { list: null, stats: { list_problem: null } }
+  if (list || !dubList) listStats.list_changed = await applyDubList(list)
+  const film = {
     mediaType: 'movie',
-    candidates: movieDiscovery.ids,
     fetchDetails: (id) => client.getMovieDubDetails(id),
-    extractSignals: extractDubSignals,
+    extractSignals: (details, tmdbId) => ({ ...extractDubSignals(details), ...listedSignal(list, 'movie', tmdbId) }),
     refineSignals: refineFilm,
     syncTitle,
-    maxChecks,
-  })
+  }
+  const show = {
+    mediaType: 'tv',
+    fetchDetails: (id) => client.getSeriesDubDetails(id),
+    extractSignals: (details, tmdbId) => ({ ...extractTvDubSignals(details), ...listedSignal(list, 'tv', tmdbId) }),
+    syncTitle: syncSeries,
+  }
+  // The titles of one kind that the list names, with a budget of their own: those never checked
+  // are checked, and those checked before are added to the library when they are not in it
+  const checkListed = async (kind, candidates, limit, stats) => {
+    if (!candidates?.length) return
+    const listed = await checkCandidates({ ...shared, ...kind, candidates, maxChecks: limit, recheckDays: REFRESH_AFTER_DAYS })
+    for (const key of ['due', 'checked', 'added_titles', 'likely_dubs', 'failed', 'stopped']) stats[key] += listed[key]
+    if (!outage.stopped) stats.added_titles += await addListedTitles({ mediaType: kind.mediaType, limit, syncTitle: kind.syncTitle, log })
+  }
+
+  const movieDiscovery = await discoverDubCandidates(client, { log })
+
+  const movies = await checkCandidates({ ...shared, ...film, candidates: movieDiscovery.ids, maxChecks })
+  await checkListed(film, list?.knownFilms, maxChecks, movies)
   if (findRemake) await backfillRemakeChecks({ findRemake, limit: remakeBackfill, log, stats: remakeStats, guard })
   const seriesDiscovery = maxSeriesChecks > 0 ? await discoverSeriesDubCandidates(client, { log }) : noDiscovery
   const series = maxSeriesChecks > 0
-    ? await checkCandidates({
-      ...shared,
-      mediaType: 'tv',
-      candidates: seriesDiscovery.ids,
-      fetchDetails: (id) => client.getSeriesDubDetails(id),
-      extractSignals: extractTvDubSignals,
-      syncTitle: syncSeries,
-      maxChecks: maxSeriesChecks,
-    })
+    ? await checkCandidates({ ...shared, ...show, candidates: seriesDiscovery.ids, maxChecks: maxSeriesChecks })
     : { discovered: 0, due: 0, checked: 0, added_titles: 0, likely_dubs: 0, failed: 0, stopped: 0 }
+  if (maxSeriesChecks > 0) await checkListed(show, list && [...list.series], maxSeriesChecks, series)
 
   // Checks no discovery brought back, made again before they get too old to keep
   const rechecks = { checked: 0, failed: 0, stopped: 0 }
-  for (const kind of [
-    { mediaType: 'movie', fetchDetails: (id) => client.getMovieDubDetails(id), extractSignals: extractDubSignals, refineSignals: refineFilm, syncTitle },
-    { mediaType: 'tv', fetchDetails: (id) => client.getSeriesDubDetails(id), extractSignals: extractTvDubSignals, syncTitle: syncSeries },
-  ]) {
+  for (const kind of [film, show]) {
     const candidates = await oldDetectionIds(kind.mediaType)
     if (candidates.length === 0) continue
     const result = await checkCandidates({ ...kind, candidates, maxChecks: candidates.length, recheckDays: REFRESH_AFTER_DAYS, log, outage })
@@ -564,6 +627,7 @@ export async function detectTamilDubs({
     discovery_unread: movieDiscovery.unread + seriesDiscovery.unread,
     ...remakeStats,
     remake_stopped: guard.stopped,
+    ...listStats,
     ...wikipedia,
     movies,
     series,
@@ -574,6 +638,6 @@ export async function detectTamilDubs({
   }
   if (outage.stopped && stats.checked === 0) throw new Error(`dub checks stopped: ${FAILS_BEFORE_STOP} in a row failed and none succeeded (${stats.failed} failed)`)
   const line = (label, s) => `${label}: ${s.discovered} candidates, ${s.checked} checked, ${s.likely_dubs} likely dubs, ${s.added_titles} added, ${s.failed} failed${s.stopped ? `, ${s.stopped} left after failures in a row` : ''}`
-  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
+  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed${list ? ` | list of Tamil dubs: ${list.films.size} films and ${list.series.size} series, ${listStats.list_lookups} titles looked up, ${listStats.list_left} left, ${listStats.list_changed} checks changed` : ''} | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
   return stats
 }

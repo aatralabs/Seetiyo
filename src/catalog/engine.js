@@ -508,8 +508,8 @@ async function optionalDubDetection(id, onIncomplete) {
 
 // How sure the Tamil dub of a title shown as one is, as a line for its details page, or null
 // when the title isn't shown as a dub (same rules as applyDetectedDubs). Wikipedia stating
-// the dub (wiki-dub.js) confirms it; otherwise the detection score says very likely (the
-// strict level) or likely. Pure; title needs media_type, tmdb_language, is_adult, release_date.
+// the dub (wiki-dub.js) confirms it, or a public list names it (dub-list.js); otherwise the
+// detection score says very likely (the strict level) or likely. Pure; title needs media_type, tmdb_language, is_adult, release_date.
 export function dubLabel(title, detection, thresholds = dubThresholds()) {
   if (!title || !detection || title.tmdb_language === 'ta' || title.is_adult) return null
   const tv = title.media_type === 'tv'
@@ -517,6 +517,7 @@ export function dubLabel(title, detection, thresholds = dubThresholds()) {
   if (!(score >= (tv ? thresholds.tv : thresholds.movie))) return null
   if (!title.release_date || title.release_date > isoDate()) return null
   if (detection.signals?.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
+  if (detection.signals?.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
   return score >= dubLevels(title.media_type).strict
     ? 'Tamil dub: very likely (detected automatically).'
     : 'Tamil dub: likely (detected automatically).'

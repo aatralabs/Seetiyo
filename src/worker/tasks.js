@@ -339,6 +339,7 @@ export async function runDubDetection({ regenerate = true } = {}) {
       const left = stats.remake_stopped ? `, stopped after failures in a row: ${stats.remake_skipped} wait for the next run` : ''
       problems.push(`${stats.remake_failures} remake checks failed${left}`)
     }
+    if (stats.list_problem) problems.push(stats.list_problem)
     // Once a day, after the rows are rebuilt (a title in a row is never removed)
     if (regenerate && failedCatalogs.length === 0) {
       try {

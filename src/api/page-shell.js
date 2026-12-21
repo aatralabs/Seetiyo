@@ -50,7 +50,7 @@ export function siteFooter({ attribution, statusPage = null }) {
 <p class="foot-title">Credits</p>
 <img class="tmdb-logo" src="/brand/tmdb.svg" alt="TMDB" width="154" height="20">
 <p>${escapeHtml(attribution)}</p>
-<p>Dub clues and film remakes also come from Wikipedia and Wikidata.</p>
+<p>Dub clues and film remakes also come from Wikipedia and Wikidata, and dubs from abroad from <a href="https://github.com/Tetrax-10/Tamil-dubbed-Movies-and-TV-shows-database" rel="noreferrer">Tetrax-10&rsquo;s list</a>.</p>
 </div>
 </div>
 <div class="wrap foot-base">

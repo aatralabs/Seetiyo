@@ -31,6 +31,10 @@ export const DUB_LEVELS = Object.freeze({ ...model.thresholds })
 export const DUB_TV_LEVELS = Object.freeze({ ...tvModel.thresholds })
 // Score of a title whose Wikipedia article states a Tamil dub: above every level's cut-off
 export const WIKIPEDIA_DUB_SCORE = 0.95
+// Score of a title named in the list of Tamil dubs (dub-list.js), also above every cut-off,
+// and the most a series without any evidence of a dub gets: below every one
+export const LISTED_DUB_SCORE = 0.9
+export const NO_EVIDENCE_SCORE = 0.3
 
 // Score thresholds of each detection level, by media type
 export function dubLevels(mediaType) {
@@ -168,6 +172,19 @@ export function extractTvDubSignals(details) {
   }
 }
 
+// A series from abroad that the list of Tamil dubs doesn't name (listed_dub false; missing means
+// the list can't tell yet) and that has no Tamil sign of its own on TMDB or Wikipedia. What is
+// left is only the kind of show it is, which says little: most streaming originals are never
+// dubbed into Tamil. The list hardly covers anime, cartoons, kids' shows and Indian series, so
+// those keep the model's estimate.
+export function lacksDubEvidence(signals) {
+  if (signals.media_type !== 'tv' || signals.listed_dub !== false) return false
+  if (INDIAN_LANGUAGES.has(signals.original_language)) return false
+  const genres = signals.genres || []
+  if (signals.kids_channel || genres.includes('Kids') || genres.includes('Animation')) return false
+  return !(signals.tamil_title || signals.tamil_overview || signals.tamil_alt_title || signals.spoken_tamil || signals.wikipedia_tamil_dub)
+}
+
 // Feature vector for the series model; the order must match TV_FEATURE_NAMES
 export function tvDubFeatures(signals) {
   const genres = signals.genres || []
@@ -214,7 +231,9 @@ export function scoreWithWeights(signals, weights) {
   const estimate = 1 / (1 + Math.exp(-z))
   // Wikipedia states a Tamil dub (wiki-dub.js): a stated fact outranks the estimate. Its
   // silence is no evidence (most articles never mention dubs), so false changes nothing.
-  return signals.wikipedia_tamil_dub === true ? Math.max(estimate, WIKIPEDIA_DUB_SCORE) : estimate
+  if (signals.wikipedia_tamil_dub === true) return Math.max(estimate, WIKIPEDIA_DUB_SCORE)
+  if (signals.listed_dub === true) return Math.max(estimate, LISTED_DUB_SCORE)
+  return lacksDubEvidence(signals) ? Math.min(estimate, NO_EVIDENCE_SCORE) : estimate
 }
 
 export function scoreDubSignals(signals) {

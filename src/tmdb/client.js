@@ -734,11 +734,11 @@ class TMDBClient {
     return this.request(ENDPOINTS.seriesDetails(tmdbId), { language: 'en-US', append_to_response: 'translations,alternative_titles,content_ratings,keywords' }, { missing: null })
   }
 
-  // The TMDB ids behind an IMDb id: { movie, tv } (each a TMDB id or null). Apps ask for
-  // details by IMDb id, also for titles we don't store yet (the meta route).
+  // The TMDB ids behind an IMDb id: { movie, tv } (each a TMDB id or null), and a film's votes.
+  // Apps ask for details by IMDb id, also for titles we don't store yet (the meta route).
   async findByImdbId(imdbId) {
     const data = await this.request(`/find/${encodeURIComponent(imdbId)}`, { external_source: 'imdb_id' }, { missing: {} })
-    return { movie: data.movie_results?.[0]?.id ?? null, tv: data.tv_results?.[0]?.id ?? null }
+    return { movie: data.movie_results?.[0]?.id ?? null, tv: data.tv_results?.[0]?.id ?? null, votes: data.movie_results?.[0]?.vote_count ?? 0 }
   }
 
   // A movie's raw crew list (job, department, id, name), for the Tamil remake check

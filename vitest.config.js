@@ -21,6 +21,8 @@ export default defineConfig({
       // Advertise every row even though test databases start with no catalog results;
       // tests that cover hiding enable it
       HIDE_EMPTY_CATALOGS: 'false',
+      // No test reads the list of Tamil dubs from GitHub; its own tests hand one in
+      DUB_LIST: 'off',
       // Fixtures rarely set posters; the poster rule has its own test
       ROW_REQUIRE_POSTER: 'false',
       // Dub runs never read the real Wikipedia; the Wikipedia check's tests pass fakes

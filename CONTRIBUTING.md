@@ -37,9 +37,11 @@ checked by the Test workflow the same way.
 
 ## What Seetiyo will not do
 
-- **No piracy sources.** Tamil dubs are found from TMDB data and Wikipedia only
-  ([docs/dub-detection.md](docs/dub-detection.md)); never from torrent sites or by scraping
-  streaming services. Seetiyo lists titles; it never plays them.
+- **No streams, torrents or links to them.** Seetiyo lists titles; it never plays them or says
+  where to get them other than the streaming services that have them. Its server never contacts a
+  piracy site and never scrapes a streaming service. Tamil dubs are found from TMDB data,
+  Wikipedia and one public list on GitHub; [docs/dub-detection.md](docs/dub-detection.md) says
+  where that list comes from.
 - **No paid services.** Anyone can run it at no cost, on free data (TMDB's free API is for
   non-commercial use: [docs/provider-register.md](docs/provider-register.md)).
 - **The home rows and ids stay.** Apps remember rows by the addon's id and each row's id, so
