@@ -741,7 +741,9 @@
         db.tables.slice(0, 10).map((table) => [table.name, table.rows == null ? '–' : number(table.rows), bytes(table.bytes)]))
 
       $('stats-made').textContent = ''
-      $('stats-made').append('as of ', timeEl(s.made_at))
+      // The server's clock can run a little ahead of the visitor's: never "as of in a moment"
+      const madeAt = Math.min(new Date(s.made_at).getTime(), Date.now() - 1000)
+      $('stats-made').append('as of ', timeEl(new Date(madeAt).toISOString()))
     }
 
     async function loadStats() {
