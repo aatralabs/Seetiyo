@@ -15,6 +15,7 @@ import { languageName } from '../language/remake-links.js'
 import { detectTitleDub } from '../language/dub-detector.js'
 import { onlyInCinemas, titleStreamingLine } from './streaming.js'
 import { peopleNamed } from './people-search.js'
+import { TV_SERIAL } from './tv-serials.js'
 import { withinAgeLimit, genresHiddenUnder, hasHiddenGenre } from './age-rating.js'
 import { errorMessage } from '../db/health.js'
 import { background } from '../runtime.js'
@@ -354,7 +355,9 @@ function applyCatalogFilters(rows, filter = {}) {
     // unscripted 'only' (the reality row) or 'include'; every other row leaves it out. The search
     // rows use 'search': reality shows are found by search text but kept out of the plain list
     // apps show when the search row is browsed without text (Nuvio's series page)
+    // A TV channel's serial is in no row at all, only in a search by name (tv-serials.js)
     if (filter.unscripted !== 'include') {
+      if (row.series_type === TV_SERIAL) return false
       const unscripted = UNSCRIPTED_SERIES_TYPES.has(row.series_type) || UNSCRIPTED_TOKENS.some((t) => genreTokens().has(t))
       if (filter.unscripted === 'only' ? !unscripted : unscripted) return false
     }

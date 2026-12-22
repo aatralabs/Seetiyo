@@ -22,6 +22,7 @@ import { LanguageState } from '../language/index.js'
 import { dubThresholds } from '../language/dub-signals.js'
 import { TMDB_IMAGE_BASE_URL } from '../tmdb/client.js'
 import { CatalogEngine, PREVIEW_COLUMNS, previewMeta, userFilterConditions, searchFold, rowsNeedPosters, notShortCondition } from './engine.js'
+import { notTvSerialCondition } from './tv-serials.js'
 import { peopleNamed } from './people-search.js'
 import { streamingCountry, serviceGroups, serviceKey, serviceName, serviceRank, streamingListDaySql } from './streaming.js'
 import { FESTIVALS, festivalNamed, movingFestivalDates } from './festivals.js'
@@ -131,8 +132,9 @@ export function yearRange(label, thisYear = new Date().getUTCFullYear()) {
 }
 
 // The titles a list can hold: a language's own titles of the kind asked for. The same rule
-// as the home rows: a verified classification, no short film (engine.js), and a poster (a title
-// without one is a blank tile on a TV; ROW_REQUIRE_POSTER=false turns that off).
+// as the home rows: a verified classification, no short film (engine.js), no TV channel's serial
+// (tv-serials.js), and a poster (a title without one is a blank tile on a TV;
+// ROW_REQUIRE_POSTER=false turns that off).
 export function eligibleConditions({ language, media, audio }) {
   if (audio === 'dubbed') return dubbedConditions({ language, media })
   const conditions = [
@@ -141,6 +143,7 @@ export function eligibleConditions({ language, media, audio }) {
     eq(languageClassifications.tamil_audio, LanguageState.ORIGINAL),
     eq(languageClassifications.is_verified, true),
     notShortCondition(),
+    notTvSerialCondition(),
   ]
   if (rowsNeedPosters()) conditions.push(sql`COALESCE(${titles.poster_path}, '') <> ''`)
   return conditions
@@ -587,6 +590,7 @@ export async function rankedPeople({ language, media, facet }, { limit, minTitle
       AND t.media_type IN (${sql.join(MEDIA[media].map((type) => sql`${type}`), sql`, `)})
       AND c.tamil_audio = ${LanguageState.ORIGINAL} AND c.is_verified
       AND ${notShortCondition('t')}
+      AND ${notTvSerialCondition('t')}
       ${poster} ${named} ${only}
     GROUP BY p.id, p.name, p.profile_path
     HAVING count(DISTINCT t.id) >= ${minTitles}

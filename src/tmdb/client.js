@@ -5,6 +5,7 @@
 // TMDB API base URLs
 import { currentTmdbKey } from './key-context.js'
 import { isAdultTitle } from '../language/adult.js'
+import { isTvSerial, TV_SERIAL } from '../catalog/tv-serials.js'
 import { ageRating, CERTIFICATE_COUNTRIES } from '../catalog/age-rating.js'
 import { isoDate } from '../helpers.js'
 
@@ -644,8 +645,9 @@ class TMDBClient {
       popularity: tmdbData.popularity,
       last_air_date: tmdbData.last_air_date,
       last_aired: lastAiredDate(tmdbData),
-      // '' when TMDB gives no type, so the title is not refetched for it again
-      series_type: tmdbData.type || '',
+      // TV_SERIAL for a TV channel's serial, else TMDB's; '' when TMDB gives no type, so the
+      // title is not refetched for it again
+      series_type: isTvSerial(tmdbData) ? TV_SERIAL : tmdbData.type || '',
       is_adult: tmdbData.keywords ? isAdultTitle(tmdbData) : undefined,
       // undefined when the response had no images block (list results): leaves the stored value
       logo_path: tmdbData.images ? pickLogo(tmdbData.images.logos, tmdbData.original_language) : undefined,

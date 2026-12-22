@@ -82,7 +82,7 @@ Nuvio keeps an order of its own for rows and collections, and puts a row it has 
 
 ## Browsing the library
 
-The home rows show the newest and best-known titles. The whole library (every Tamil film and series TMDB lists with a poster) can be browsed in two ways. Short films (under an hour) stay out of the rows, lists and collections unless at least ten people voted for them on TMDB, as The Elephant Whisperers; a search by name finds them. A film whose running time TMDB does not have is not taken for short.
+The home rows show the newest and best-known titles. The whole library (every Tamil film and series TMDB lists with a poster) can be browsed in two ways. Short films (under an hour) stay out of the rows, lists and collections unless at least ten people voted for them on TMDB, as The Elephant Whisperers; a search by name finds them. A film whose running time TMDB does not have is not taken for short. The daily serials of TV channels (Sun TV, STAR Vijay, Zee Tamil, Sony VIZHA) stay out too, and a search by name finds them; series made for a streaming service stay in, however many episodes they have (Heart Beat). What decides is the channel TMDB names for the series: comedies, miniseries and channel series from before 2000 (Marmadesam) are not taken for serials.
 
 **On the app's Discover screen.** Seetiyo adds up to thirteen lists there, each with one drop-down:
 

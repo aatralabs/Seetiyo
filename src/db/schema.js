@@ -26,6 +26,7 @@ export const titles = pgTable('titles', {
   last_aired: text('last_aired'),
   // Series only: TMDB's show type (Scripted, Miniseries, Reality, Talk Show, News, Documentary,
   // Video); '' when TMDB has none. Reality, Talk Show and News go to the reality row only.
+  // 'TV Serial' is ours: a TV channel's serial, in no row or list (src/catalog/tv-serials.js)
   series_type: text('series_type'),
   // Erotic/adult title (src/language/adult.js); null until synced with TMDB keywords
   is_adult: boolean('is_adult'),
