@@ -23,6 +23,8 @@ export default defineConfig({
       HIDE_EMPTY_CATALOGS: 'false',
       // No test reads the list of Tamil dubs from GitHub; its own tests hand one in
       DUB_LIST: 'off',
+      // Nor asks which titles have Tamil audio on a streaming service
+      STREAMING_AVAILABILITY_KEY: '',
       // Fixtures rarely set posters; the poster rule has its own test
       ROW_REQUIRE_POSTER: 'false',
       // Dub runs never read the real Wikipedia; the Wikipedia check's tests pass fakes

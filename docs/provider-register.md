@@ -14,6 +14,7 @@ The terms below are what was understood on the date shown. Terms change: check t
 | Wikipedia (English) | Whether a title's article states a Tamil dub; whether a film is a remake, and of what | None | `DUB_WIKIPEDIA=off`, `DUB_REMAKE_CHECK=off`, `REMAKE_LINKS=off` |
 | Tetrax-10's list of Tamil dubs (GitHub) | Which titles from abroad have Tamil audio | None | `DUB_LIST=off` |
 | AniLumi's list of anime dubs (GitHub) | Which anime have an official Tamil dub | None | `DUB_LIST=off` |
+| Streaming Availability API (Movie of the Night) | Which titles have Tamil audio on a streaming service in India | The server's `STREAMING_AVAILABILITY_KEY` | Off without a key |
 | Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on" | None | With the Wikipedia settings above |
 | MDBList | Lists a user adds as home rows | Each user's own key, from the configure page. The server has none. | Used only by users who add a key |
 
@@ -76,6 +77,18 @@ The addon's logo, icons and background are files on the server itself (`public/`
 | Requests | None: the file is part of Seetiyo, and none of these pages is read by it. |
 | Shown | "Tamil dub: stated by DubDB" (or whoever states it) on details pages, and a credit to DubDB in the footer of every page |
 | Terms | Only the fact that a dub exists is kept, with its link. DubDB's and Wikipedia's text is CC BY-SA; none of it is stored or shown. |
+
+## Streaming Availability API (Movie of the Night)
+
+| | |
+|---|---|
+| Requests | `GET /shows/{type}/{TMDB id}?country=in` for up to `STREAMING_AUDIO_PER_RUN` titles a dub run (25), each again after 90 days. Nothing about your server's users is sent. |
+| Read for | Whether a title that rests on the estimate alone has Tamil audio on a streaming service in India (`src/language/streaming-audio.js`) |
+| Kept | In `dub_detections.signals`: the name of the service with Tamil audio, or that it streams without it, and the date. Nothing else of the answer. |
+| Shown | "Tamil dub: Tamil audio on JioHotstar in India" on details pages |
+| Terms | [Terms](https://developers.movieofthenight.com/terms-and-conditions) as of 2026-12-07: use in applications and storing are allowed, commercial use too. **Not allowed:** training or improving models with the data, and publishing or passing it on as data. The key must stay private. |
+| Attribution | "Streaming availability information … is provided by Streaming Availability API by Movie of the Night", with a link to https://www.movieofthenight.com/about/api: in the footer of every page |
+| Limits | 1,000 requests a month on the smallest plan. A used-up month ends the step for that run, and the update is reported partly done. |
 
 ## MDBList
 

@@ -519,9 +519,10 @@ async function optionalDubDetection(id, onIncomplete) {
 
 // How sure the Tamil dub of a title shown as one is, as a line for its details page, or null
 // when the title isn't shown as a dub (same rules as applyDetectedDubs). Wikipedia stating
-// the dub (wiki-dub.js) confirms it, a public list names it (dub-list.js), or another source
-// states it (stated-dubs.js); otherwise the
-// detection score says very likely (the strict level) or likely. Pure; title needs media_type, tmdb_language, is_adult, release_date.
+// the dub (wiki-dub.js) confirms it, a public list names it (dub-list.js), another source states
+// it (stated-dubs.js), or a streaming service has the Tamil audio (streaming-audio.js); otherwise
+// it says how likely the estimate is. Pure; title needs media_type, tmdb_language, is_adult,
+// release_date.
 export function dubLabel(title, detection, thresholds = dubThresholds()) {
   if (!title || !detection || title.tmdb_language === 'ta' || title.is_adult) return null
   const tv = title.media_type === 'tv'
@@ -533,6 +534,7 @@ export function dubLabel(title, detection, thresholds = dubThresholds()) {
   if (signals.owner_dub === true) return 'Tamil dub: confirmed by hand.'
   if (signals.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
   if (signals.stated_dub) return `Tamil dub: stated by ${signals.stated_dub}.`
+  if (signals.audio_tamil) return `Tamil dub: Tamil audio on ${signals.audio_tamil} in India.`
   if (signals.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
   const sign = tmdbTamilSign(signals)
   if (sign) return `Tamil dub: ${sign}.`

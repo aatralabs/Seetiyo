@@ -30,7 +30,7 @@ const REMAKE_KIND = sql`(CASE WHEN t.media_type <> 'movie' THEN NULL
 // The evidence a dub can rest on, strongest first (scoreWithWeights in dub-signals.js)
 const said = (key) => sql`d.signals->>${key} = 'true'`
 const tmdbSign = sql`(${sql.join(['tamil_release', 'spoken_tamil', 'tamil_overview'].map(said), sql` OR `)})`
-const EVIDENCE = [said('owner_dub'), said('listed_dub'), sql`d.signals ? 'stated_dub'`, said('wikipedia_tamil_dub'), tmdbSign]
+const EVIDENCE = [said('owner_dub'), said('listed_dub'), sql`d.signals ?| ARRAY['stated_dub', 'audio_tamil']`, said('wikipedia_tamil_dub'), tmdbSign]
 // Shown, on this evidence and none stronger (none at all for the estimate alone)
 const restsOn = (shown, n) => sql`(${shown} AND ${sql.join([...EVIDENCE.slice(0, n).map((one) => sql`(${one}) IS NOT TRUE`), ...(n < EVIDENCE.length ? [EVIDENCE[n]] : [])], sql` AND `)})`
 // The kinds of titles the list can show. A dub counts under the strongest thing that says so.
@@ -61,7 +61,8 @@ function inShort(row, answer) {
   if (answer.unreleased) return 'A dub once it is out'
   if (!answer.shown) return row.signals ? 'Not a dub' : 'Not checked'
   const estimate = () => Math.round(dubEstimate(row.media_type === 'tv' ? { ...row.signals, media_type: 'tv' } : row.signals).estimate * 100)
-  return { You: 'Dub, by you', 'Public list': 'Dub, in the list', Wikipedia: 'Dub, on Wikipedia', TMDB: 'Dub, Tamil on TMDB', [row.signals.stated_dub]: `Dub, by ${row.signals.stated_dub}` }[answer.source] || `Dub, estimated ${estimate()}%`
+  const named = { [row.signals.audio_tamil]: `Dub, on ${row.signals.audio_tamil}`, [row.signals.stated_dub]: `Dub, by ${row.signals.stated_dub}` }
+  return { ...named, You: 'Dub, by you', 'Public list': 'Dub, in the list', Wikipedia: 'Dub, on Wikipedia', TMDB: 'Dub, Tamil on TMDB' }[answer.source] || `Dub, estimated ${estimate()}%`
 }
 
 // { titles: [{ id, title, year, media_type, language, poster, kind, remake, added }], total, more,

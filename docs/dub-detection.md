@@ -15,9 +15,10 @@ So the detector goes by evidence first and estimates last. A title counts as a T
 1. **The owner's correction** on the owner page (see "Rules that always apply").
 2. **The public list of Tamil dubs** (see "The list of Tamil dubs" below).
 3. **A named source** that states the dub: AniLumi's list of official anime dubs, or one of the titles checked one by one (see "Named sources").
-4. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
-5. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
-6. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
+4. **Tamil audio on a streaming service in India** (see "Audio on streaming services"; only with a key for it).
+5. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
+6. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
+7. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
 
 One exception: cartoons, anime and kids' shows, and Indian series. No source covers all of them: the list names few, their Wikipedia articles rarely say, and the named sources know the anime and a part of the rest. Asking 0.9 of the estimate there would drop the shows Tamil families watch most, so for them the estimate keeps the model's own levels (0.55 for series and 0.65 for films by default). Their details page still says "estimated, not confirmed", and the person running the server can correct any of them on the owner page.
 
@@ -111,6 +112,16 @@ The checked file can also say that a title has **no** Tamil audio (`"dub": false
 
 A title no source names keeps its estimate: being absent from them proves nothing. To add a title, add a line with a link that states the dub. `DUB_LIST=off` turns these off together with the public list.
 
+## Audio on streaming services
+
+The [Streaming Availability API](https://www.movieofthenight.com/about/api) by Movie of the Night lists the audio languages of a title on each streaming service, by country and TMDB id. With a key of your own in `STREAMING_AVAILABILITY_KEY` ([get one](https://developers.movieofthenight.com)), each dub run asks it about titles that only the estimate calls a dub (`src/language/streaming-audio.js`): `STREAMING_AUDIO_PER_RUN` of them (25), those never asked about first, and each again after 90 days. Without a key nothing is asked.
+
+- **Tamil audio found** is evidence. The title scores at least 0.975, and its details page says where: "Tamil dub: Tamil audio on JioHotstar in India." It stays a dub if it leaves the service later.
+- **None found** proves little. Measured on 2026-12-22 with titles known to have a Tamil dub: of 97 that stream in India, 28 have no Tamil audio there, mostly cartoons and films dubbed for TV or cinemas. So those, and Indian series, keep their estimate.
+- **Anime series are the exception.** Their Tamil dubs are made for the streaming services, and the API had the Tamil audio of all 25 dubbed anime tried. One that streams in India without it, and that no other source names, is not shown as a dub.
+
+The API's terms forbid training models with its data: never use these signals, or labels made from them, for the dub models. They forbid passing the data on too, so its answers don't belong in `checked-dubs.json`.
+
 ## Tamil remakes
 
 Tamil cinema remakes many Telugu, Hindi, Malayalam and Kannada hits. A remade film has every signal the model looks for, but it was almost never released dubbed. TMDB has no "remake of" link, so the detector checks in two steps. It does this only for Indian-language films that would otherwise be shown:
@@ -135,6 +146,7 @@ A title shown as a dub says what it rests on, the strongest evidence first, in a
 - "Tamil dub: confirmed by hand." The person running the server said so on the owner page.
 - "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
 - "Tamil dub: stated by AniLumi." (or DubDB, Netflix and others) See "Named sources" above.
+- "Tamil dub: Tamil audio on JioHotstar in India." See "Audio on streaming services" above.
 - "Tamil dub: confirmed by Wikipedia." The article states it.
 - "Tamil dub: a Tamil release on TMDB." Or "Tamil among its languages on TMDB", or "a Tamil description on TMDB".
 - "Tamil dub: estimated, 92% likely, not confirmed." Nothing above says so; the estimate alone reaches the level in use.

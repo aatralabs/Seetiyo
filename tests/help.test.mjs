@@ -65,6 +65,14 @@ describe('/help', () => {
   })
 })
 
+describe('the other sources', () => {
+  it('are credited in the footer, each with its link, as their terms ask', async () => {
+    const { html } = await page('/help')
+    expect(html).toContain('<a href="https://anilumi.in/hindi-dub" rel="noreferrer">AniLumi (anilumi.in)</a>')
+    expect(html).toContain('is provided by <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>')
+  })
+})
+
 describe('TMDB\u2019s logo and notice, as its terms require', () => {
   it('are in every page\u2019s footer, the logo served from here unmodified', async () => {
     const notice = 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.'

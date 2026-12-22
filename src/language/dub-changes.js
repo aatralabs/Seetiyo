@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { allCorrections, hideKey } from '../db/corrections.js'
 import { isoDate } from '../helpers.js'
-import { dubbedGenres, dubEstimate, dubThresholds, estimateBar, isIndianDailySoap, isUnscripted, lacksDubEvidence, tmdbTamilSign } from './dub-signals.js'
+import { animeWithoutTamil, dubbedGenres, dubEstimate, dubThresholds, estimateBar, isIndianDailySoap, isUnscripted, lacksDubEvidence, tmdbTamilSign } from './dub-signals.js'
 
 const SETTING_KEY = 'dub_changes_since'
 const KEEP_DAYS = 90
@@ -69,7 +69,8 @@ function ruledOut(signals, tv, no) {
 }
 
 // { shown, source, reason }: source is where the answer comes from: Public list, the name of
-// a source that states the dub (AniLumi, DubDB; stated-dubs.js), Wikipedia,
+// a source that states the dub (AniLumi, DubDB; stated-dubs.js) or of a streaming service that
+// has it with Tamil audio (streaming-audio.js), Streaming services, Wikipedia,
 // TMDB, Estimate, You (the owner's correction), Rule (one of Seetiyo's own) or Not checked yet.
 // unreleased: true for one that is shown from its release on.
 // title: { tmdb_language, is_adult, release_date }, or null when it is not in the library;
@@ -96,6 +97,7 @@ export function explainDub(mediaType, title, detection, thresholds = dubThreshol
   const why = clues.length ? ` What speaks for it: ${clues.join('; ')}.` : ''
   if (!(score >= threshold)) {
     if (signals.no_tamil_audio) return no(signals.no_tamil_audio, 'It lists the audio languages of this title, and Tamil is not one of them.')
+    if (animeWithoutTamil(signals)) return no('Streaming services', 'It streams in India without Tamil audio, and no list of anime dubs names it.')
     return lacksDubEvidence(signals)
       ? no('Public list', 'The list does not name it, and it has no Tamil sign of its own on TMDB or Wikipedia.')
       : no('Estimate', `${estimate} likely, and nothing confirms it: the estimate alone needs ${percent(estimateBar(signals, threshold))}.`)
@@ -107,6 +109,7 @@ export function explainDub(mediaType, title, detection, thresholds = dubThreshol
   // strongest first, as the score ranks them (scoreWithWeights in dub-signals.js)
   if (signals.listed_dub === true) return yes('Public list', `The list names it. The estimate alone: ${estimate}.`)
   if (signals.stated_dub) return yes(signals.stated_dub, `It states a Tamil dub. The estimate alone: ${estimate}.`)
+  if (signals.audio_tamil) return yes(signals.audio_tamil, `It has this with Tamil audio in India. The estimate alone: ${estimate}.`)
   if (signals.wikipedia_tamil_dub === true) return yes('Wikipedia', `Its article states a Tamil dub. The estimate alone: ${estimate}.`)
   const sign = tmdbTamilSign(signals)
   if (sign) return yes('TMDB', `It has ${sign}. The estimate alone: ${estimate}.`)

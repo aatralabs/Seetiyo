@@ -9,6 +9,7 @@
 # The repository's settings (Settings > Secrets and variables > Actions) it needs:
 #   secret   DATABASE_URL       the database
 #   secret   TMDB_API_KEY       the server's TMDB key
+#   secret   STREAMING_AVAILABILITY_KEY  optional: Tamil audio on streaming services
 #   variable WIKIMEDIA_CONTACT  a web or email address, for Wikipedia and Wikidata
 name: Update
 
@@ -64,6 +65,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          STREAMING_AVAILABILITY_KEY: ${{ secrets.STREAMING_AVAILABILITY_KEY }}
           WIKIMEDIA_CONTACT: ${{ vars.WIKIMEDIA_CONTACT }}
         run: |
           case "$JOB" in

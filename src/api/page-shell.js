@@ -51,6 +51,7 @@ export function siteFooter({ attribution, statusPage = null }) {
 <img class="tmdb-logo" src="/brand/tmdb.svg" alt="TMDB" width="154" height="20">
 <p>${escapeHtml(attribution)}</p>
 <p>Dub clues and film remakes also come from Wikipedia and Wikidata, and more dubs from <a href="https://github.com/Tetrax-10/Tamil-dubbed-Movies-and-TV-shows-database" rel="noreferrer">Tetrax-10&rsquo;s list</a>, <a href="https://anilumi.in/hindi-dub" rel="noreferrer">AniLumi (anilumi.in)</a> and <a href="https://dubdb.fandom.com" rel="noreferrer">DubDB</a>.</p>
+<p>Streaming availability information about Tamil audio is provided by <a href="https://www.movieofthenight.com/about/api" rel="noreferrer">Streaming Availability API by Movie of the Night</a>.</p>
 </div>
 </div>
 <div class="wrap foot-base">

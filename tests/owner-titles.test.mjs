@@ -71,6 +71,14 @@ describe('the library on the owner page', () => {
     for (const path of ['titles', 'corrections']) expect((await post(path, { code: 'not-the-code-at-all' })).status).toBe(403)
   })
 
+  it('a dub a named source states, or with Tamil audio on a service, is one of its own kind', async () => {
+    await db.delete(dubDetections).where(inArray(dubDetections.id, all))
+    await db.insert(dubDetections).values([check(DUB, { ...WEAK, stated_dub: 'DubDB' }), check(LOW, { ...WEAK, audio_tamil: 'JioHotstar' })])
+    const { titles: found } = (await post('titles', { q: 'vy film 99500', kind: 'stated' })).data
+    expect(Object.fromEntries(found.map((one) => [one.id, one.kind]))).toEqual({ [id(DUB)]: 'Dub, by DubDB', [id(LOW)]: 'Dub, on JioHotstar' })
+    expect((await post('titles', { q: 'vy film 99500', kind: 'estimated' })).data.titles).toEqual([])
+  })
+
   it('finds titles by name, kind, language and year, and says what each is', async () => {
     const find = async (body) => Object.fromEntries((await post('titles', { q: 'vy film 99500', ...body })).data.titles.map((one) => [one.id, one.kind]))
     const everything = await find({})

@@ -27,8 +27,9 @@ const TAMIL_SCRIPT = /[஀-௿]/
 
 // Evidence first, the estimate last. A title counts as a Tamil dub on the strongest of: the
 // owner's correction, the list of Tamil dubs (dub-list.js), a source that states the dub
-// (stated-dubs.js), its Wikipedia article, a Tamil sign of its own on TMDB; and only without any
-// of them on the estimate, when that alone reaches the level's cut-off (SHOWN_LEVELS). Measured on the live library (2026-12-22): of titles from abroad
+// (stated-dubs.js), Tamil audio on a streaming service (streaming-audio.js), its Wikipedia
+// article, a Tamil sign of its own on TMDB; and only without any of them on the estimate, when
+// that alone reaches the level's cut-off (SHOWN_LEVELS). Measured on the live library (2026-12-22): of titles from abroad
 // with a Tamil description on TMDB, the list named 84 of 85; of those the estimate put at 0.8 or
 // more, 76%. A Tamil title alone is weaker (people translate titles of films never dubbed:
 // Barbie, Breaking Bad), so it is only one of the estimate's clues.
@@ -46,7 +47,7 @@ export const STATED_DUB_SCORE = 0.975
 export const WIKIPEDIA_DUB_SCORE = 0.97
 export const TMDB_SIGN_SCORE = 0.96
 // The most a series from abroad without any evidence of a dub gets, or a title whose own service
-// has it without Tamil audio (no_tamil_audio, stated-dubs.js): below every level
+// has it without Tamil audio (no_tamil_audio, stated-dubs.js; animeWithoutTamil): below every level
 export const NO_EVIDENCE_SCORE = 0.3
 // How likely the estimate alone must be for a title to be shown, at each DUB_DETECTION_LEVEL
 export const SHOWN_LEVELS = Object.freeze({ strict: 0.95, balanced: 0.9, more: 0.8 })
@@ -237,7 +238,14 @@ export function lacksDubEvidence(signals) {
   if (INDIAN_LANGUAGES.has(signals.original_language)) return false
   const genres = signals.genres || []
   if (signals.kids_channel || genres.includes('Kids') || genres.includes('Animation')) return false
-  return !(signals.tamil_title || signals.tamil_overview || signals.tamil_alt_title || signals.spoken_tamil || signals.stated_dub || signals.wikipedia_tamil_dub)
+  return !(signals.tamil_title || signals.tamil_overview || signals.tamil_alt_title || signals.spoken_tamil || signals.stated_dub || signals.audio_tamil || signals.wikipedia_tamil_dub)
+}
+
+// An anime series that streams in India without Tamil audio (streaming-audio.js). Only anime: its
+// Tamil dubs are made for the streaming services, while many cartoons, films and Indian series
+// were dubbed for TV or cinemas and stream without that dub.
+export function animeWithoutTamil(signals) {
+  return Boolean(signals.audio_without_tamil) && signals.media_type === 'tv' && signals.original_language === 'ja' && (signals.genres || []).includes('Animation')
 }
 
 // Feature vector for the series model; the order must match TV_FEATURE_NAMES
@@ -302,10 +310,10 @@ export function scoreWithWeights(signals, weights) {
   // Evidence, strongest first, outranks the estimate. Wikipedia's silence is no evidence (most
   // articles never mention dubs), so false changes nothing (wiki-dub.js).
   if (signals.listed_dub === true) return Math.max(estimate, LISTED_DUB_SCORE)
-  if (signals.stated_dub) return Math.max(estimate, STATED_DUB_SCORE)
+  if (signals.stated_dub || signals.audio_tamil) return Math.max(estimate, STATED_DUB_SCORE)
   if (signals.wikipedia_tamil_dub === true) return Math.max(estimate, WIKIPEDIA_DUB_SCORE)
   if (tmdbTamilSign(signals)) return Math.max(estimate, TMDB_SIGN_SCORE)
-  if (signals.no_tamil_audio || lacksDubEvidence(signals)) return Math.min(estimate, NO_EVIDENCE_SCORE)
+  if (signals.no_tamil_audio || animeWithoutTamil(signals) || lacksDubEvidence(signals)) return Math.min(estimate, NO_EVIDENCE_SCORE)
   return fewSourcesFor(signals) ? onShownScale(estimate, tv ? tvModel.thresholds : model.thresholds) : estimate
 }
 

@@ -358,6 +358,7 @@ export async function runDubDetection({ regenerate = true } = {}) {
     }
     if (stats.list_problem) problems.push(stats.list_problem)
     if (stats.anime_problem) problems.push(stats.anime_problem)
+    if (stats.audio_problem) problems.push(stats.audio_problem)
     problems.push(...(unwritten.length ? unwritten : await noteDubChanges()))
     // Once a day, after the rows are rebuilt (a title in a row is never removed)
     if (regenerate && failedCatalogs.length === 0) {

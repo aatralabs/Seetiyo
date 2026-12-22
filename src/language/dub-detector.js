@@ -22,6 +22,8 @@
 // titles it names are checked and shown as dubs, and a series from abroad it doesn't name needs
 // a Tamil sign of its own. It also reads AniLumi's list of anime dubs, and knows some titles
 // checked one by one (stated-dubs.js). DUB_LIST=off turns all of these off.
+// Last, with a key for it, the run asks which titles that rest on the estimate alone have Tamil
+// audio on a streaming service in India (streaming-audio.js).
 // Scoring lives in dub-signals.js. DUB_REMAKE_CHECK=off turns the remake check off,
 // DUB_WIKIPEDIA=off the Wikipedia check.
 // When FAILS_BEFORE_STOP checks in a row fail (TMDB refusing or out of reach, or the database
@@ -36,6 +38,7 @@ import { dubLevels, dubModelVersion, extractDubSignals, extractTvDubSignals, sco
 import { allCorrections, dubKey, remakeKey } from '../db/corrections.js'
 import { dubListEnabled, listedSignal, storedListedSignal, updateDubList } from './dub-list.js'
 import { statedSignal, storedStatedSignal, updateStatedDubs } from './stated-dubs.js'
+import { AUDIO_SIGNALS, checkStreamingAudio } from './streaming-audio.js'
 import { findTamilRemake } from './remake-check.js'
 import { wikipediaArticles, wikipediaTamilDub } from './wiki-dub.js'
 import { busyRetries, WikimediaBusyError, wikimediaForOpening } from './remake-links.js'
@@ -58,8 +61,8 @@ const WIKIPEDIA_RECHECK_DAYS = 180
 // Wikimedia asks for gentle use: a pause between articles (shorter with WIKIMEDIA_CONTACT
 // set), a minute's wait after a 429, and the batch stops after three 429s in a row (busyRetries)
 const WIKIPEDIA_PAUSE_MS = { withContact: 500, withoutContact: 3000 }
-// Signals that come from Wikipedia, not TMDB: kept when a title's TMDB data is fetched again
-const WIKIPEDIA_SIGNALS = ['wikipedia_tamil_dub', 'wikipedia_checked']
+// Signals that don't come from TMDB: kept when a title's TMDB data is fetched again
+const KEPT_SIGNALS = ['wikipedia_tamil_dub', 'wikipedia_checked', ...AUDIO_SIGNALS]
 // Old checks made again per run: at least this many, and enough that every one due is made
 // within RECHECK_CATCH_UP_RUNS runs (most checks were made in the same few days)
 const MIN_OLD_RECHECKS = 200
@@ -294,7 +297,7 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
   const fresh = new Set(known.filter((row) => row.checked_at && row.checked_at.getTime() >= cutoff).map((row) => row.tmdb_id))
   const due = candidates.filter((id) => !fresh.has(id)).slice(0, maxChecks)
   const previous = new Map(known.map((row) => [row.tmdb_id, row.signals || {}]))
-  const wikipediaSignals = (tmdbId) => Object.fromEntries(WIKIPEDIA_SIGNALS.filter((key) => key in (previous.get(tmdbId) || {})).map((key) => [key, previous.get(tmdbId)[key]]))
+  const keptSignals = (tmdbId) => Object.fromEntries(KEPT_SIGNALS.filter((key) => key in (previous.get(tmdbId) || {})).map((key) => [key, previous.get(tmdbId)[key]]))
 
   const levels = dubLevels(mediaType)
   const stats = { discovered: candidates.length, due: due.length, checked: 0, added_titles: 0, likely_dubs: 0, failed: 0, stopped: 0 }
@@ -308,7 +311,7 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
       const details = await fetchDetails(tmdbId)
       failsInARow = 0
       if (!details || details.original_language === 'ta') continue
-      let signals = { ...extractSignals(details, tmdbId), ...wikipediaSignals(tmdbId) }
+      let signals = { ...extractSignals(details, tmdbId), ...keptSignals(tmdbId) }
       if (refineSignals) signals = await refineSignals(details, signals, scoreDubSignals(signals))
       const score = await saveDetection(mediaType, tmdbId, signals)
       stats.checked++
@@ -599,6 +602,7 @@ export async function detectTamilDubs({
   readList,
   readAnime,
   checked,
+  audio = {},
   log = console,
 } = {}) {
   const rescored = await rescoreStaleDetections()
@@ -671,6 +675,7 @@ export async function detectTamilDubs({
   }
 
   const wikipedia = await checkWikipediaDubs({ limit: wikipediaPerRun, syncTitle, syncSeries, log, ...wikipediaOptions })
+  const streamingAudio = await checkStreamingAudio({ log, ...audio })
   await applyDubCorrections()
 
   const due = movies.due + series.due
@@ -696,6 +701,7 @@ export async function detectTamilDubs({
     ...listStats,
     ...statedStats,
     ...wikipedia,
+    ...streamingAudio,
     movies,
     series,
   }
@@ -705,6 +711,6 @@ export async function detectTamilDubs({
   }
   if (outage.stopped && stats.checked === 0) throw new Error(`dub checks stopped: ${FAILS_BEFORE_STOP} in a row failed and none succeeded (${stats.failed} failed)`)
   const line = (label, s) => `${label}: ${s.discovered} candidates, ${s.checked} checked, ${s.likely_dubs} likely dubs, ${s.added_titles} added, ${s.failed} failed${s.stopped ? `, ${s.stopped} left after failures in a row` : ''}`
-  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed${list ? ` | list of Tamil dubs: ${list.films.size} films and ${list.series.size} series, ${listStats.list_lookups} titles looked up, ${listStats.list_left} left, ${listStats.list_changed} checks changed` : ''}${stated ? ` | ${statedIds('movie').length + statedIds('tv').length} dubs stated by other sources, ${statedStats.anime_found} of AniLumi's ${statedStats.anime_dubs} anime found` : ''} | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
+  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed${list ? ` | list of Tamil dubs: ${list.films.size} films and ${list.series.size} series, ${listStats.list_lookups} titles looked up, ${listStats.list_left} left, ${listStats.list_changed} checks changed` : ''}${stated ? ` | ${statedIds('movie').length + statedIds('tv').length} dubs stated by other sources, ${statedStats.anime_found} of AniLumi's ${statedStats.anime_dubs} anime found` : ''}${streamingAudio.audio_checks ? ` | streaming audio: ${streamingAudio.audio_checks} titles asked about, ${streamingAudio.audio_dubs} with Tamil` : ''} | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
   return stats
 }
