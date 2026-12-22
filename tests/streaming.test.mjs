@@ -433,6 +433,7 @@ describe('the daily check of recent releases', () => {
     const done = { succeeded: 0, failed: 0, total: 0, errors: [] }
     const lists = vi.spyOn(TMDBService, 'syncList').mockResolvedValue(done)
     const recent = vi.spyOn(TMDBService, 'syncRecentTamilReleases').mockResolvedValue(done)
+    vi.spyOn(TMDBService, 'syncFilmsInCinemas').mockResolvedValue(done)
     await SYNC_TASKS.latest.run()
     expect(lists.mock.calls.map(([key]) => key)).toEqual(['latest_movies', 'latest_series', 'airing_series'])
     expect(recent.mock.calls.map(([mediaType]) => mediaType)).toEqual(['movie', 'tv'])

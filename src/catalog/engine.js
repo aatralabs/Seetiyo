@@ -13,7 +13,7 @@ import { TMDB_IMAGE_BASE_URL, DEFAULT_IMAGE_SIZES } from '../tmdb/client.js'
 import { dubEstimate, dubThresholds, tmdbTamilSign, INDIAN_LANGUAGES } from '../language/dub-signals.js'
 import { languageName } from '../language/remake-links.js'
 import { detectTitleDub } from '../language/dub-detector.js'
-import { titleStreamingLine } from './streaming.js'
+import { onlyInCinemas, titleStreamingLine } from './streaming.js'
 import { peopleNamed } from './people-search.js'
 import { withinAgeLimit, genresHiddenUnder, hasHiddenGenre } from './age-rating.js'
 import { errorMessage } from '../db/health.js'
@@ -270,6 +270,7 @@ function userFilterConditions(catalogId, prefs = {}) {
   const conditions = []
   const ageLimit = ageLimitOf(prefs)
   if (prefs.hide_upcoming && catalogId !== 'ta_upcoming') conditions.push(releasedCondition())
+  if (prefs.hide_in_cinemas && catalogId !== 'ta_upcoming') conditions.push(sql`NOT ${onlyInCinemas()}`)
   if (prefs.min_rating) conditions.push(gte(titles.vote_average, prefs.min_rating))
   if (prefs.min_year) conditions.push(gte(titles.release_date, `${prefs.min_year}-01-01`))
   // an age limit hides adult titles too, whatever the other setting says
@@ -282,11 +283,16 @@ function userFilterConditions(catalogId, prefs = {}) {
   return conditions
 }
 
-// The same preferences for one row (it needs the columns of PREVIEW_COLUMNS). A title that
-// is not stored has no age_rating, so an age limit leaves it out.
+// What passesUserFilters reads beyond the title's own columns: where a film is online is in
+// another table, so a query for rows it judges selects this too, when the setting is on
+const filterColumns = (prefs = {}) => (prefs.hide_in_cinemas ? { only_in_cinemas: onlyInCinemas().mapWith(Boolean) } : {})
+
+// The same preferences for one row (it needs the columns of PREVIEW_COLUMNS and
+// filterColumns). A title that is not stored has no age_rating, so an age limit leaves it out.
 function passesUserFilters(row, catalogId, prefs = {}) {
   const ageLimit = ageLimitOf(prefs)
   if (prefs.hide_upcoming && catalogId !== 'ta_upcoming' && !isReleased(row)) return false
+  if (prefs.hide_in_cinemas && catalogId !== 'ta_upcoming' && row.only_in_cinemas) return false
   if (prefs.min_rating && !((row.vote_average ?? 0) >= prefs.min_rating)) return false
   if (prefs.min_year && !(row.release_date && row.release_date >= `${prefs.min_year}-01-01`)) return false
   if ((prefs.hide_adult || ageLimit !== null) && row.is_adult === true) return false
@@ -294,6 +300,10 @@ function passesUserFilters(row, catalogId, prefs = {}) {
   if (hasHiddenGenre(row.genres, ageLimit)) return false
   return true
 }
+
+// The preferences as a search applies them: a film someone looks for by name is found, also
+// while it is only in cinemas
+export const searchPrefs = (prefs = {}) => ({ ...prefs, hide_in_cinemas: false })
 
 const UNSCRIPTED_TOKENS = ['reality', 'talk', 'news']
 // TMDB show types of unscripted series (some have no genres at all, only the type)
@@ -898,9 +908,10 @@ const CatalogEngine = {
   async rowPosters(catalogIds, prefs = {}, perRow = 4) {
     const ids = catalogIds.filter((id) => catalogById(id))
     if (ids.length === 0) return new Map()
-    const conditions = [inArray(catalogResults.catalog_id, ids), sql`${titles.poster_path} IS NOT NULL`, ...userFilterConditions(null, { ...prefs, hide_upcoming: false })]
-    // Upcoming titles stay in the Upcoming row, whatever the setting (userFilterConditions)
+    const conditions = [inArray(catalogResults.catalog_id, ids), sql`${titles.poster_path} IS NOT NULL`, ...userFilterConditions(null, { ...prefs, hide_upcoming: false, hide_in_cinemas: false })]
+    // Upcoming titles stay in the Upcoming row, whatever the settings (userFilterConditions)
     if (prefs.hide_upcoming) conditions.push(sql`(${catalogResults.catalog_id} = 'ta_upcoming' OR ${releasedCondition()})`)
+    if (prefs.hide_in_cinemas) conditions.push(sql`(${catalogResults.catalog_id} = 'ta_upcoming' OR NOT ${onlyInCinemas()})`)
     const ranked = db.select({
       catalog_id: catalogResults.catalog_id,
       poster_path: titles.poster_path,
@@ -920,7 +931,7 @@ const CatalogEngine = {
   // link's preferences, passesUserFilters) }
   async getPreviewsByIds(titleIds, prefs = {}) {
     if (titleIds.length === 0) return new Map()
-    const rows = await db.select(PREVIEW_COLUMNS).from(titles)
+    const rows = await db.select({ ...PREVIEW_COLUMNS, ...filterColumns(prefs) }).from(titles)
       .where(inArray(titles.id, titleIds))
     return new Map(rows.map((row) => [row.id, { meta: previewMeta(row), passes: passesUserFilters(row, null, prefs) }]))
   },
@@ -954,6 +965,7 @@ const CatalogEngine = {
     // Nothing left to match with ("!!!"): no results, instead of every title
     if (!searchFold(trimmedQuery)) return { matches: [], complete: true }
 
+    prefs = searchPrefs(prefs)
     const mediaType = catalog.type === 'series' ? 'tv' : 'movie'
     // The row's rules (language, genre, release window, votes), verified titles only, and the
     // install link's preferences

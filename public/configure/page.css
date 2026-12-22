@@ -536,13 +536,16 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 }
 /* Discover: Filters, and Search beside them, under the lists */
 .discover-more { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
+.filter-switches { display: flex; flex-direction: column; gap: 8px 28px; min-width: 0; }
 /* Create: the check, and where the settings are kept beside it, over the Create button */
 .create-step { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
 @container flow (min-width: 56.25rem) {
   .discover-more { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); column-gap: clamp(28px, 3vw, 48px); align-items: start; }
-  #part-filters { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; column-gap: 28px; row-gap: 12px; align-items: start; }
-  #part-filters > .part-h, #part-filters > .part-h-line { grid-column: 1 / -1; }
-  #part-filters .switch-line { max-width: 22rem; }
+  #part-filters { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 28px; row-gap: 12px; align-items: start; }
+  /* the two switches side by side, over the rating and the year */
+  #part-filters > .part-h-line, #part-filters > .filter-switches { grid-column: 1 / -1; }
+  .filter-switches { flex-direction: row; }
+  .filter-switches > :first-child { flex: none; }
   .create-step:has(> #part-storage:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); column-gap: clamp(28px, 3vw, 48px); align-items: start; }
 }
 .part { display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-margin-top: calc(var(--head-h) + 16px); }
@@ -574,12 +577,6 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .discover-holds { font-weight: 500; color: var(--muted); font-size: var(--fs-xs); }
 .discover-holds:not(:empty)::before { content: "\00B7\00A0"; }
 @container flow (min-width: 65rem) { .discover-holds:not(:empty)::before { content: none; } }
-/* Filters short of room for three columns: Hide titles not released yet on a line of its own,
-   the rating and the year side by side under it */
-@container flow (min-width: 56.25rem) and (max-width: 77.4375rem) {
-  #part-filters > .switch-line { grid-column: 1 / -1; max-width: none; }
-  #part-filters { grid-template-columns: max-content minmax(0, 1fr); }
-}
 /* a heading with its words beside it, on one line when they fit */
 .part-h-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 4px; }
 .part-h-line > p { margin: 0; }

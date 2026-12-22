@@ -54,6 +54,7 @@ export const SYNC_TASKS = {
       // the daily check of recent releases for new streaming services (what is new on OTT)
       () => TMDBService.syncRecentTamilReleases('movie'),
       () => TMDBService.syncRecentTamilReleases('tv'),
+      () => TMDBService.syncFilmsInCinemas(),
     ]),
   },
   upcoming: { label: 'upcoming', run: () => runSteps([() => TMDBService.syncList('upcoming_movies')]) },

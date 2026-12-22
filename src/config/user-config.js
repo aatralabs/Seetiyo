@@ -95,8 +95,9 @@ export const PRESETS = {
 // is clutter in a row (the Upcoming row, which exists to show them, is not affected)
 // discover: the lists on the apps' Discover screens, by genre, year, person, streaming
 // service… (DISCOVER_LISTS in src/catalog/browse.js); browse: whether there is any
+// hide_in_cinemas: new films that are not online anywhere yet (onlyInCinemas in src/catalog/streaming.js)
 // age_limit: a kids profile, null for none (src/catalog/age-rating.js)
-export const DEFAULT_PREFS = Object.freeze({ hide_upcoming: true, hide_adult: true, age_limit: null, min_rating: null, min_year: null, search: true, browse: true, discover: Object.freeze([...DEFAULT_DISCOVER]) })
+export const DEFAULT_PREFS = Object.freeze({ hide_upcoming: true, hide_in_cinemas: false, hide_adult: true, age_limit: null, min_rating: null, min_year: null, search: true, browse: true, discover: Object.freeze([...DEFAULT_DISCOVER]) })
 
 // The Discover lists asked for, in the order of DISCOVER_LISTS. browse false is none at all,
 // and no choice at all is the default lists (a link's token then says nothing, to stay short).
@@ -149,7 +150,7 @@ function cleanName(name) {
 }
 
 // Validates settings from the configure page into the canonical shape:
-// { keys: { tmdb, mdblist }, rows: [{ id, name }], prefs: { hide_upcoming, hide_adult, age_limit, min_rating, min_year, search, browse, discover }, collections }
+// { keys: { tmdb, mdblist }, rows: [{ id, name }], prefs: { hide_upcoming, hide_in_cinemas, hide_adult, age_limit, min_rating, min_year, search, browse, discover }, collections }
 // collections: the Nuvio collections chosen (normalizeCollections in src/catalog/collections.js),
 // null for the ready-made ones as they come. Kept here so the configure page shows them again;
 // the collections file is made from its own link, and the manifest does not use them.
@@ -230,6 +231,7 @@ export function normalizeConfig(input, { requireTmdbKey = false, stored = false 
   const discover = discoverLists(prefsIn, stored)
   const prefs = {
     hide_upcoming: prefsIn.hide_upcoming === undefined ? DEFAULT_PREFS.hide_upcoming : Boolean(prefsIn.hide_upcoming),
+    hide_in_cinemas: Boolean(prefsIn.hide_in_cinemas),
     // Adult (erotic) titles left out of every row (src/language/adult.js); an age limit
     // leaves them out too
     hide_adult: (prefsIn.hide_adult === undefined ? DEFAULT_PREFS.hide_adult : Boolean(prefsIn.hide_adult)) || ageLimit !== null,
@@ -255,9 +257,10 @@ export function normalizeConfig(input, { requireTmdbKey = false, stored = false 
 }
 
 // Compact form inside the token (short keys keep install links short). A setting is written
-// only when it is not the default: u 0 and a 0 for unreleased and adult titles shown, s 0 for no
-// search rows, b 0 for no Discover lists and d for a choice of them; c the collections, when
-// not the ready-made ones as they come (packCollections).
+// only when it is not the default: u 0 and a 0 for unreleased and adult titles shown, c 1 for
+// films still only in cinemas hidden, s 0 for no search rows, b 0 for no Discover lists and d for a
+// choice of them. Beside p, c is the collections, when not the ready-made ones as they come
+// (packCollections).
 function toCompact(config) {
   const discover = config.prefs.browse === false ? [] : config.prefs.discover ?? DEFAULT_DISCOVER
   const asDefault = discover.length === DEFAULT_DISCOVER.length && DEFAULT_DISCOVER.every((key) => discover.includes(key))
@@ -267,6 +270,7 @@ function toCompact(config) {
     r: config.rows.map((row) => (row.name ? [row.id, row.name] : row.id)),
     p: {
       u: config.prefs.hide_upcoming ? undefined : 0,
+      c: config.prefs.hide_in_cinemas ? 1 : undefined,
       a: config.prefs.hide_adult ? undefined : 0,
       g: config.prefs.age_limit ?? undefined,
       m: config.prefs.min_rating ?? undefined,
@@ -284,7 +288,7 @@ function fromCompact(compact) {
   return normalizeConfig({
     keys: { tmdb: compact.k?.t, mdblist: compact.k?.m },
     rows: (compact.r || []).map((entry) => (Array.isArray(entry) ? { id: entry[0], name: entry[1] } : entry)),
-    prefs: { hide_upcoming: compact.p?.u !== 0, hide_adult: compact.p?.a !== 0, age_limit: compact.p?.g, min_rating: compact.p?.m, min_year: compact.p?.y, search: compact.p?.s !== 0, browse: compact.p?.b !== 0, discover: Array.isArray(compact.p?.d) ? compact.p.d : undefined },
+    prefs: { hide_upcoming: compact.p?.u !== 0, hide_in_cinemas: compact.p?.c === 1, hide_adult: compact.p?.a !== 0, age_limit: compact.p?.g, min_rating: compact.p?.m, min_year: compact.p?.y, search: compact.p?.s !== 0, browse: compact.p?.b !== 0, discover: Array.isArray(compact.p?.d) ? compact.p.d : undefined },
     collections: unpackCollections(compact.c),
   }, { stored: true })
 }

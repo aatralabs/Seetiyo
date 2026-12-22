@@ -6,8 +6,8 @@
 
 import { eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
-import { streamingProviders, titleStreaming } from '../db/schema.js'
-import { isoDate } from '../helpers.js'
+import { streamingProviders, titles, titleStreaming } from '../db/schema.js'
+import { isoDate, isoDateInDays } from '../helpers.js'
 
 export const JUSTWATCH_ATTRIBUTION = 'Streaming availability data: JustWatch.'
 
@@ -16,6 +16,23 @@ export const JUSTWATCH_ATTRIBUTION = 'Streaming availability data: JustWatch.'
 export function streamingCountry(env = process.env) {
   const code = String(env.STREAMING_COUNTRY || '').trim().toUpperCase()
   return /^[A-Z]{2}$/.test(code) ? code : 'IN'
+}
+
+// Films still only in cinemas, for the setting that hides them. A new film is taken for one
+// until it is online in any country: on a streaming service there, or its digital release date
+// there has come (a film first shown online has that date from its first day). After CINEMA_DAYS
+// it is one no longer, whatever is known: by then nearly every film people know is online (the
+// better known Tamil films after about 30 days, other Indian ones after 50), and a film on no
+// service says nothing about cinemas (many good old films are on none). Series never are.
+export const CINEMA_DAYS = 60
+
+// The rule as a condition on titles. A film whose services were never looked up counts as one
+// too.
+export function onlyInCinemas() {
+  return sql`(${titles.media_type} = 'movie' AND COALESCE(${titles.release_date}, '') >= ${isoDateInDays(-CINEMA_DAYS)} AND NOT EXISTS (
+    SELECT 1 FROM title_streaming s WHERE s.title_id = ${titles.id} AND (
+      EXISTS (SELECT 1 FROM jsonb_each(s.providers) country WHERE country.value <> '{}'::jsonb)
+      OR EXISTS (SELECT 1 FROM jsonb_each_text(s.digital_dates) digital WHERE digital.value <= ${isoDate()}))))`
 }
 
 const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region' })

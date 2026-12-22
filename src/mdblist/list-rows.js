@@ -106,8 +106,8 @@ function fallbackPreview(item) {
 }
 
 // The install link's preferences for a title not in our database, from MDBList's data: only
-// the year is known, so the rating preference can't judge it and leaves it in (adult:
-// adultItems). An age limit leaves every such title out: its certificate is not known.
+// the year is known, so the rating and "only in cinemas" preferences can't judge it and leave
+// it in (adult: adultItems). An age limit leaves every such title out: its certificate is not known.
 function fallbackPasses(item, prefs) {
   if (Number.isInteger(prefs.age_limit)) return false
   const thisYear = new Date().getFullYear()

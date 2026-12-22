@@ -13,6 +13,7 @@
 //   change   Change an existing setup: the edit code or the link, to open a link's settings
 //   saved    a saved link's changes are saved
 
+import { CINEMA_DAYS } from '../catalog/streaming.js'
 import { scriptJson, pageHead, pageHeader, siteFooter } from './page-shell.js'
 
 const TICK = '<span class="ready-tick" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'
@@ -243,7 +244,10 @@ function make({ filterChoices, requireKey }) {
 <section class="part" id="part-filters" data-in="discover" aria-labelledby="filters-title">
 <div class="part-h-line"><h2 class="part-h" id="filters-title">Filters</h2>
 <p class="hint filters-about" id="filters-about">For your home rows, the Discover lists and search. By year still offers every year.</p></div>
+<div class="filter-switches">
 <label class="switch-line"><input type="checkbox" role="switch" class="sw" id="hide-upcoming"><span>Hide titles not released yet<small>The Upcoming row still shows them.</small></span></label>
+<label class="switch-line"><input type="checkbox" role="switch" class="sw" id="hide-in-cinemas"><span>Hide films still only in cinemas<small>A new film shows once it is online anywhere, or ${CINEMA_DAYS} days after its release. Search still finds it.</small></span></label>
+</div>
 <fieldset class="chips">
 <legend>Minimum TMDB rating</legend>
 <div class="chip-set" id="ratings"></div>

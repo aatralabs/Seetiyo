@@ -64,7 +64,7 @@ describe('Settings model', () => {
     expect(config).toEqual({
       keys: { tmdb: KEY.toUpperCase(), mdblist: null },
       rows: [{ id: 'ta_classics', name: null }, { id: 'ta_latest', name: 'New films' }, { id: 'en_popular', name: null }],
-      prefs: { hide_upcoming: true, hide_adult: true, age_limit: null, min_rating: 6.6, min_year: 2010, search: false, browse: true, discover: ['genre', 'ott', 'year', 'festival', 'birthday', 'cast', 'director', 'composer'] },
+      prefs: { hide_upcoming: true, hide_in_cinemas: false, hide_adult: true, age_limit: null, min_rating: 6.6, min_year: 2010, search: false, browse: true, discover: ['genre', 'ott', 'year', 'festival', 'birthday', 'cast', 'director', 'composer'] },
       // the ready-made Nuvio collections as they come (tests/collections.test.mjs)
       collections: null,
     })
@@ -286,7 +286,7 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('Both keys are optional on this server; with none, press Next.')
     expect(html).toMatch(/<p class="hint draft-note" id="draft-note" hidden>Your setup from before is back[^<]*<button type="button" class="link-btn" id="draft-fresh">Start afresh<\/button><\/p>/)
     expect(html).toContain('<button type="button" class="btn quiet" id="install-child">Make one for a child</button>')
-    for (const id of ['discover', 'hide-upcoming', 'ratings', 'min-year', 'search', 'tmdb-key', 'mdblist-key', 'keep-in-link', 'check-list']) expect(html.match(new RegExp(`id="${id}"`, 'g')), id).toHaveLength(1)
+    for (const id of ['discover', 'hide-upcoming', 'hide-in-cinemas', 'ratings', 'min-year', 'search', 'tmdb-key', 'mdblist-key', 'keep-in-link', 'check-list']) expect(html.match(new RegExp(`id="${id}"`, 'g')), id).toHaveLength(1)
     // Discover: the lists in two groups, by title and by person; the filters say where they apply,
     // and a year is a tap away, another one in the box beside
     for (const id of ['discover-titles', 'discover-people', 'filters-about', 'years']) expect(html.match(new RegExp(`id="${id}"`, 'g')), id).toHaveLength(1)

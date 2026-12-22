@@ -6,9 +6,10 @@ import { TMDBClient, serverTmdbKey, TMDB_IMAGE_BASE_URL } from './client.js'
 import { db } from '../db/index.js'
 import { isHidden } from '../db/corrections.js'
 import { titles, titleSourceRankings } from '../db/schema.js'
-import { eq, sql, inArray } from 'drizzle-orm'
+import { and, eq, sql, inArray, lt, lte } from 'drizzle-orm'
 import { TRENDING_SOURCES } from '../db/source-ids.js'
 import { TAMIL_GENRE_DISCOVERY, ENGLISH_ANIMATION_FAMILY, anyOfGenres } from './genres.js'
+import { onlyInCinemas } from '../catalog/streaming.js'
 import { classifyFromPrimaryLanguage } from '../language/classification-service.js'
 import { extrasTitleColumns, writeTitleExtras } from './extras-store.js'
 import { storedExtras, storedVideos, keepExtras, keepVideos, extrasFreshMs, videosFreshMs, OPENED_EXTRAS_MS, STALE_VIDEOS_MS } from './details-store.js'
@@ -46,6 +47,9 @@ const ARCHIVE_REFRESH_DAYS = envInt('ARCHIVE_REFRESH_DAYS', 30, 7, 365)
 const STREAMING_WATCH_DAYS = envInt('STREAMING_WATCH_DAYS', 120, 0, 365)
 const STREAMING_WATCH_PAGES = 15
 const STREAMING_RECHECK_HOURS = 20
+// Films still only in cinemas are fetched again at every update (12 hours apart, or more)
+const IN_CINEMAS_PER_RUN = 300
+const IN_CINEMAS_RECHECK_HOURS = 10
 // The archive is read a year at a time, newest first (TMDB serves at most 500 pages of a
 // list, which a big language passes); everything before this year is one list
 const ARCHIVE_FIRST_YEAR = 1950
@@ -428,6 +432,18 @@ const TMDBService = {
     return this.syncDiscovered(`recent Tamil ${mediaType === 'tv' ? 'series' : 'movies'} (streaming check)`,
       discoverPages(discover(mediaType, query), STREAMING_WATCH_PAGES),
       mediaType === 'tv' ? this.syncSeries : this.syncMovie, STREAMING_WATCH_PAGES * 20, { refreshHours: STREAMING_RECHECK_HOURS })
+  },
+
+  // New films in every language that are not online anywhere yet, looked up again at every
+  // update: a film hidden by "Hide films still only in cinemas" comes back soon after TMDB has it
+  // online. One the check above just fetched is left alone.
+  async syncFilmsInCinemas({ days = STREAMING_WATCH_DAYS } = {}) {
+    if (days <= 0) return { succeeded: 0, failed: 0, errors: [], total: 0, fetched: 0, deferred: 0 }
+    const waiting = await db.select({ id: titles.tmdb_id, popularity: titles.popularity, vote_average: titles.vote_average, vote_count: titles.vote_count }).from(titles)
+      .where(and(onlyInCinemas(), lte(titles.release_date, isoDate()), lt(titles.updated_at, new Date(Date.now() - IN_CINEMAS_RECHECK_HOURS * 3600000))))
+      .orderBy(sql`COALESCE(${titles.popularity}, 0) DESC`, titles.id)
+      .limit(IN_CINEMAS_PER_RUN)
+    return this.syncDiscovered('films still only in cinemas', Promise.resolve({ results: waiting }), this.syncMovie, waiting.length, { refreshHours: IN_CINEMAS_RECHECK_HOURS })
   },
 
   // ---- Genre discovery (feeds the genre and animation rows) ----

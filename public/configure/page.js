@@ -942,7 +942,7 @@
 
   let previewTimer = 0
   const previewKey = () => JSON.stringify(previewPrefs())
-  const previewPrefs = () => { const p = collect().prefs; return { hide_upcoming: p.hide_upcoming, hide_adult: p.hide_adult, age_limit: p.age_limit, min_rating: p.min_rating, min_year: p.min_year } }
+  const previewPrefs = () => { const p = collect().prefs; return { hide_upcoming: p.hide_upcoming, hide_in_cinemas: p.hide_in_cinemas, hide_adult: p.hide_adult, age_limit: p.age_limit, min_rating: p.min_rating, min_year: p.min_year } }
 
   // An answer for settings changed since is left: its posters may be ones an age limit now hides.
   // One that fails is asked for again, a few times, then those rows show none
@@ -1267,6 +1267,7 @@
 
   $('hide-adult').addEventListener('change', () => { chosenWho(); changed(); refreshPreviews() })
   $('hide-upcoming').addEventListener('change', () => { changed(); refreshPreviews() })
+  $('hide-in-cinemas').addEventListener('change', () => { changed(); refreshPreviews() })
   $('search').addEventListener('change', changed)
   $('min-year').addEventListener('change', () => { changed(); refreshPreviews() })
   // a year typed in the box is the one: no chip is on then (Any again once the box is empty)
@@ -1350,13 +1351,14 @@
   }
   // ---- Back to the defaults: the lists, the filters and search as a new setup has them
   // (DEFAULT_PREFS in src/config/user-config.js); Undo brings back what there was ----
-  const discoverNow = () => ({ lists: discoverChosen(), upcoming: $('hide-upcoming').checked, rating: ratingValue(), year: yearValue(), search: $('search').checked })
-  const DISCOVER_DEFAULTS = { lists: DATA.discoverLists.filter((list) => !list.optional).map((list) => list.key), upcoming: true, rating: '', year: '', search: true }
+  const discoverNow = () => ({ lists: discoverChosen(), upcoming: $('hide-upcoming').checked, cinemas: $('hide-in-cinemas').checked, rating: ratingValue(), year: yearValue(), search: $('search').checked })
+  const DISCOVER_DEFAULTS = { lists: DATA.discoverLists.filter((list) => !list.optional).map((list) => list.key), upcoming: true, cinemas: false, rating: '', year: '', search: true }
   const sameDiscover = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   let discoverUndo = null
   function setDiscoverAll(values) {
     setDiscover(values.lists)
     $('hide-upcoming').checked = values.upcoming
+    $('hide-in-cinemas').checked = values.cinemas
     setRating(values.rating)
     setYear(values.year)
     $('search').checked = values.search
@@ -2161,6 +2163,7 @@
       }),
       prefs: {
         hide_upcoming: $('hide-upcoming').checked,
+        hide_in_cinemas: $('hide-in-cinemas').checked,
         hide_adult: $('hide-adult').checked,
         age_limit: ageValue() || null,
         min_rating: ratingValue() || null,
@@ -2785,6 +2788,7 @@
     $('preset-undo').hidden = true
     setRows(ids.filter((id) => rowsById[id]), names)
     $('hide-upcoming').checked = Boolean(settings.prefs.hide_upcoming)
+    $('hide-in-cinemas').checked = Boolean(settings.prefs.hide_in_cinemas)
     $('hide-adult').checked = Boolean(settings.prefs.hide_adult)
     const age = settings.prefs.age_limit
     setAgeLimit(age === null || age === undefined || age === '' ? '' : String(age))
@@ -2901,10 +2905,10 @@
       start: state.preset ? DATA.presets[state.preset].name : 'Your own mix',
       rows: (on.length ? plural(on.length, 'row', 'rows') : 'No rows') + ($('search').checked ? ', and search' : ''),
       who: age.value ? 'Age limit ' + age.label : 'Everyone',
-      filters: [$('hide-adult').checked ? 'adult titles hidden' : 'adult titles shown', $('hide-upcoming').checked ? 'titles not out yet hidden' : 'titles not out yet shown'].join(' · '),
+      filters: [$('hide-adult').checked ? 'adult titles hidden' : 'adult titles shown', $('hide-upcoming').checked ? 'titles not out yet hidden' : 'titles not out yet shown'].concat($('hide-in-cinemas').checked ? ['films only in cinemas hidden'] : []).join(' · '),
       extras: [tmdbLine(), mdblist, discoverChosen().length + ' of ' + DATA.discoverLists.length + ' Discover lists', using ? plural(using, 'Nuvio collection', 'Nuvio collections') : 'No Nuvio collections'].join(' · '),
       discover: [discoverChosen().length + ' of ' + DATA.discoverLists.length + ' Discover lists']
-        .concat($('hide-upcoming').checked ? ['titles not out yet hidden'] : [], ratingValue() ? ['rating ' + ratingValue() + ' or more'] : [], yearValue() ? ['from ' + yearValue()] : [])
+        .concat($('hide-upcoming').checked ? ['titles not out yet hidden'] : [], $('hide-in-cinemas').checked ? ['films only in cinemas hidden'] : [], ratingValue() ? ['rating ' + ratingValue() + ' or more'] : [], yearValue() ? ['from ' + yearValue()] : [])
         .join(' · '),
       keys: [tmdbLine(), mdblist].join(' · '),
       collections: using ? plural(using, 'Nuvio collection', 'Nuvio collections') : 'No Nuvio collections',
