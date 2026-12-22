@@ -21,9 +21,9 @@ const id = (n) => `movie_tmdb_${n}`
 const all = [DUB, LOW, NEW, TAMIL].map(id)
 const FILM = {
   original_language: 'te', release_year: 2021, vote_count: 900, revenue_usd: 40_000_000, genres: ['Action'], translation_count: 20,
-  release_country_count: 12, india_theatrical: true, india_other_language_release: true, tamil_title: true, adult: false, wikipedia_checked: '2026-01-01',
+  release_country_count: 12, india_theatrical: true, india_other_language_release: true, tamil_title: true, tamil_overview: true, adult: false, wikipedia_checked: '2026-01-01',
 }
-const WEAK = { ...FILM, vote_count: 0, revenue_usd: 0, genres: ['Drama'], tamil_title: false, release_country_count: 1, translation_count: 1 }
+const WEAK = { ...FILM, vote_count: 0, revenue_usd: 0, genres: ['Drama'], tamil_title: false, tamil_overview: false, release_country_count: 1, translation_count: 1 }
 
 const post = async (path, body) => {
   const res = await app.request(`/api/owner/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: OWNER, ...body }) })
@@ -74,11 +74,11 @@ describe('the library on the owner page', () => {
   it('finds titles by name, kind, language and year, and says what each is', async () => {
     const find = async (body) => Object.fromEntries((await post('titles', { q: 'vy film 99500', ...body })).data.titles.map((one) => [one.id, one.kind]))
     const everything = await find({})
-    expect(everything[id(DUB)]).toMatch(/^Dub, predicted \d+%$/)
+    expect(everything[id(DUB)]).toBe('Dub, Tamil on TMDB')
     expect(everything).toMatchObject({ [id(LOW)]: 'Not a dub', [id(NEW)]: 'Not checked', [id(TAMIL)]: 'Tamil original' })
     expect(Object.keys(await find({ kind: 'dubs' }))).toEqual([id(DUB)])
-    expect(Object.keys(await find({ kind: 'predicted' }))).toEqual([id(DUB)])
-    expect(await find({ kind: 'confirmed' })).toEqual({})
+    expect(Object.keys(await find({ kind: 'tmdb' }))).toEqual([id(DUB)])
+    for (const kind of ['mine', 'listed', 'wikipedia', 'estimated']) expect(await find({ kind })).toEqual({})
     expect(Object.keys(await find({ kind: 'tamil' }))).toEqual([id(TAMIL)])
     expect(Object.keys(await find({ kind: 'other', sort: 'name' }))).toEqual([id(LOW), id(NEW)])
     expect(Object.keys(await find({ language: 'hi' }))).toEqual([id(NEW)])
@@ -91,7 +91,7 @@ describe('the library on the owner page', () => {
 
   it('shows everything stored about one', async () => {
     const one = await open(DUB)
-    expect(one).toMatchObject({ title: { title: `Vyfilm ${DUB}`, genres: ['Action'] }, dub: { shown: true, source: 'Estimate' }, corrections: [], stored: { dub_detections: { signals: { vote_count: 900 } } } })
+    expect(one).toMatchObject({ title: { title: `Vyfilm ${DUB}`, genres: ['Action'] }, dub: { shown: true, source: 'TMDB' }, corrections: [], stored: { dub_detections: { signals: { vote_count: 900 } } } })
     expect(one.dub.line).toMatch(/^Tamil dub: /)
     expect((await post('titles', { id: id(1) })).status).toBe(404)
     expect((await post('titles', { id: "x' OR 1=1" })).status).toBe(404)

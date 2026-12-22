@@ -25,18 +25,71 @@ const NICHE_GENRES = new Set(['Drama', 'Romance', 'Music', 'History', 'Documenta
 // Tamil script (U+0B80 to U+0BFF)
 const TAMIL_SCRIPT = /[஀-௿]/
 
-export const DUB_MODEL_VERSION = model.version
-export const DUB_TV_MODEL_VERSION = tvModel.version
+// Evidence first, the estimate last. A title counts as a Tamil dub on the strongest of: the
+// owner's correction, the list of Tamil dubs (dub-list.js), its Wikipedia article, a Tamil sign of
+// its own on TMDB; and only without any of them on the estimate, when that alone reaches the
+// level's cut-off (SHOWN_LEVELS). Measured on the live library (2026-12-22): of titles from abroad
+// with a Tamil description on TMDB, the list named 84 of 85; of those the estimate put at 0.8 or
+// more, 76%. A Tamil title alone is weaker (people translate titles of films never dubbed:
+// Barbie, Breaking Bad), so it is only one of the estimate's clues.
+// The rules' name is part of the model version, so stored scores are made again when they change.
+const RULES = 'evidence-first'
+export const DUB_MODEL_VERSION = `${model.version}+${RULES}`
+export const DUB_TV_MODEL_VERSION = `${tvModel.version}+${RULES}`
+// The model's own levels: how likely a title must look to be worth checking further (its
+// Wikipedia article, its remakes) and to be kept in the library
 export const DUB_LEVELS = Object.freeze({ ...model.thresholds })
 export const DUB_TV_LEVELS = Object.freeze({ ...tvModel.thresholds })
-// Score of a title whose Wikipedia article states a Tamil dub: above every level's cut-off
-export const WIKIPEDIA_DUB_SCORE = 0.95
-// Score of a title named in the list of Tamil dubs (dub-list.js), also above every cut-off,
-// and the most a series without any evidence of a dub gets: below every one
-export const LISTED_DUB_SCORE = 0.9
+// The scores of evidence, strongest first, each above every level of SHOWN_LEVELS
+export const LISTED_DUB_SCORE = 0.98
+export const WIKIPEDIA_DUB_SCORE = 0.97
+export const TMDB_SIGN_SCORE = 0.96
+// The most a series from abroad without any evidence of a dub gets: below every level
 export const NO_EVIDENCE_SCORE = 0.3
+// How likely the estimate alone must be for a title to be shown, at each DUB_DETECTION_LEVEL
+export const SHOWN_LEVELS = Object.freeze({ strict: 0.95, balanced: 0.9, more: 0.8 })
 
-// Score thresholds of each detection level, by media type
+// Titles that no source of evidence covers: cartoons, anime and kids' shows, and Indian series.
+// The list names few of them and their Wikipedia articles rarely say (Doraemon, Pokémon, Panchayat
+// and Scam 1992 have nothing that confirms a Tamil dub), so there the estimate alone keeps the
+// model's own levels instead of SHOWN_LEVELS, and the details page says it is not confirmed.
+export function fewSourcesFor(signals) {
+  const genres = signals.genres || []
+  if (genres.includes('Animation') || genres.includes('Kids') || signals.kids_channel) return true
+  return signals.media_type === 'tv' && INDIAN_LANGUAGES.has(signals.original_language)
+}
+
+// How likely the estimate alone must be at a shown cut-off: that cut-off, or for a title no
+// source covers, the model's own level of the same name
+export function estimateBar(signals, shownThreshold) {
+  const level = Object.keys(SHOWN_LEVELS).find((name) => SHOWN_LEVELS[name] === shownThreshold)
+  return fewSourcesFor(signals) && level ? dubLevels(signals.media_type)[level] : shownThreshold
+}
+
+// The estimate of a title no source covers, put on the shown scale: each of the model's levels
+// lands on the shown level of the same name, and below the model's lowest nothing changes (so the
+// titles worth checking further stay the same). Always below any evidence.
+function onShownScale(estimate, levels) {
+  if (estimate < levels.more) return estimate
+  const steps = [[levels.more, SHOWN_LEVELS.more], [levels.balanced, SHOWN_LEVELS.balanced], [levels.strict, SHOWN_LEVELS.strict], [1, 0.955]]
+  for (let i = 1; i < steps.length; i++) {
+    const [[from, low], [to, high]] = [steps[i - 1], steps[i]]
+    if (estimate <= to) return low + ((high - low) * (estimate - from)) / (to - from)
+  }
+  return 0.955
+}
+
+// A Tamil sign of a title's own on TMDB that counts as evidence, in words, or null: a Tamil
+// release, Tamil among a series' spoken languages, or a Tamil description. Right in all the hand-
+// labelled titles that have one, and in 95 of 97 on the live library (docs/dub-detection.md).
+export function tmdbTamilSign(signals) {
+  if (signals.tamil_release) return 'a Tamil release on TMDB'
+  if (signals.spoken_tamil) return 'Tamil among its languages on TMDB'
+  if (signals.tamil_overview) return 'a Tamil description on TMDB'
+  return null
+}
+
+// The model's score thresholds of each level, by media type (not what is shown: SHOWN_LEVELS)
 export function dubLevels(mediaType) {
   return mediaType === 'tv' ? DUB_TV_LEVELS : DUB_LEVELS
 }
@@ -244,11 +297,13 @@ export function scoreWithWeights(signals, weights) {
   if (tv && isUnscripted(signals)) return 0
   if (tv && isIndianDailySoap(signals)) return 0
   const { estimate } = dubEstimate(signals, weights)
-  // Wikipedia states a Tamil dub (wiki-dub.js): a stated fact outranks the estimate. Its
-  // silence is no evidence (most articles never mention dubs), so false changes nothing.
-  if (signals.wikipedia_tamil_dub === true) return Math.max(estimate, WIKIPEDIA_DUB_SCORE)
+  // Evidence, strongest first, outranks the estimate. Wikipedia's silence is no evidence (most
+  // articles never mention dubs), so false changes nothing (wiki-dub.js).
   if (signals.listed_dub === true) return Math.max(estimate, LISTED_DUB_SCORE)
-  return lacksDubEvidence(signals) ? Math.min(estimate, NO_EVIDENCE_SCORE) : estimate
+  if (signals.wikipedia_tamil_dub === true) return Math.max(estimate, WIKIPEDIA_DUB_SCORE)
+  if (tmdbTamilSign(signals)) return Math.max(estimate, TMDB_SIGN_SCORE)
+  if (lacksDubEvidence(signals)) return Math.min(estimate, NO_EVIDENCE_SCORE)
+  return fewSourcesFor(signals) ? onShownScale(estimate, tv ? tvModel.thresholds : model.thresholds) : estimate
 }
 
 export function scoreDubSignals(signals) {
@@ -262,9 +317,10 @@ export function dubDetectionLevel(env = process.env) {
   return 'balanced'
 }
 
-// Minimum score a title needs to be shown as a Tamil dub (Infinity when detection is off)
-export function dubThreshold(level = dubDetectionLevel(), mediaType = 'movie') {
-  return level === 'off' ? Infinity : dubLevels(mediaType)[level]
+// Minimum score a title needs to be shown as a Tamil dub (Infinity when detection is off), the
+// same for films and series: any evidence is above it, the estimate alone must reach it
+export function dubThreshold(level = dubDetectionLevel()) {
+  return level === 'off' ? Infinity : SHOWN_LEVELS[level]
 }
 
 // The minimum scores for films and series at one level

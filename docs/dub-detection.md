@@ -10,7 +10,21 @@ No official source lists which films have a Tamil audio track:
 - JustWatch has audio data, but only through paid partner feeds.
 - Streaming services publish no API.
 
-One public list on GitHub does name titles with Tamil audio, and the detector uses it (see "The list of Tamil dubs" below). For the titles it doesn't name, the detector estimates. It looks at what TMDB does record about a film:
+So the detector goes by evidence first and estimates last. A title counts as a Tamil dub on the first of these that says so:
+
+1. **The owner's correction** on the owner page (see "Rules that always apply").
+2. **The public list of Tamil dubs** (see "The list of Tamil dubs" below).
+3. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
+4. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
+5. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
+
+One exception: cartoons, anime and kids' shows, and Indian series. No source covers them: the list names few, and their Wikipedia articles rarely say (Doraemon, Pokémon, Naruto, Panchayat and Scam 1992 have nothing that confirms a Tamil dub, though most such shows are dubbed). Asking 0.9 of the estimate there would drop the shows Tamil families watch most, so for them the estimate keeps the model's own levels (0.55 for series and 0.65 for films by default). Their details page still says "estimated, not confirmed", and the person running the server can correct any of them on the owner page.
+
+A Tamil title on TMDB is not enough on its own: people translate the titles of films that were never dubbed (Barbie, Breaking Bad and The Office have Tamil titles on TMDB). It stays one of the estimate's clues.
+
+Why this order (measured 2026-12-22): on the live library, for titles from abroad that the list covers well, the list named 84 of the 85 with a Tamil description on TMDB, but only 76% of those the estimate put at 0.8 or more. On Indian films, which the list hardly covers, every one with a Tamil release on TMDB (11 of 11) was confirmed by Wikipedia or the list. On the hand-labelled titles (below), these rules were right about every title they showed (10 of 10 films and 13 of 13 series at the default level); the list and Wikipedia find most of the rest.
+
+The estimate looks at what TMDB does record about a film:
 
 - how big the release was (votes, box office, number of countries);
 - how widely it was localised (number of translations, other Indian-language releases in India);
@@ -46,18 +60,20 @@ New releases are picked up automatically, and scores are refreshed as TMDB data 
 
 ## Choosing how strict it is
 
-Set `DUB_DETECTION_LEVEL`:
+Set `DUB_DETECTION_LEVEL`. It decides only how sure the estimate alone must be: a title with evidence (the list, Wikipedia, a Tamil sign on TMDB, or the owner) is shown at every level.
 
-| Level | Films: right | Films: dubs found | Series: right | Series: dubs found |
-|---|---|---|---|---|
-| `strict` | about 95% | about 50% | about 93% | about 57% |
-| `balanced` (default) | about 97% | about 93% | about 94% | about 94% |
-| `more` | about 87% | about 98% | about 94% | about 96% |
-| `off` | n/a | no dubs shown | n/a | no dubs shown |
+| Level | The estimate alone must reach | For cartoons, anime, kids' shows and Indian series |
+|---|---|---|
+| `strict` | 0.95 | the model's strict level (0.8 films, 0.7 series) |
+| `balanced` (default) | 0.9 | the model's balanced level (0.65 films, 0.55 series) |
+| `more` | 0.8 | the model's more level (0.5) |
+| `off` | no dubs shown | no dubs shown |
 
-The figures come from leave-one-out tests on 76 hand-labelled films and 99 hand-labelled series (each title is scored by a model that never saw it). The labelled sets have many clear-cut cases, so expect somewhat lower accuracy in practice. Series especially: the labels contrast streaming originals with US network shows, and real candidates are less tidy. Films and series have their own score thresholds for each level.
+In scores: the list gives 0.98, Wikipedia 0.97 and a Tamil sign on TMDB 0.96, all above every level. The same cut-off applies to films and series.
 
-Known gaps for series: shows from outside India and the US with few signals (Money Heist scores low), and some new streaming originals from abroad that were never dubbed.
+The models also have levels of their own (0.5 to 0.8 in `src/language/dub-model.json` and `dub-model-tv.json`). Those decide which titles are worth checking further (their Wikipedia article, their remakes) and kept in the library, not what is shown. On the hand-labelled titles the estimate is right about 97% of the time for films and 94% for series at the models' own default level, in leave-one-out tests. The labelled sets have many clear-cut cases, so expect lower accuracy in practice; that is why the estimate alone needs 0.9.
+
+Known gaps for series: shows from outside India and the US with few signals (Money Heist scores low; the list names it), and some new streaming originals from abroad that were never dubbed.
 
 ## Rules that always apply
 
@@ -71,7 +87,7 @@ Known gaps for series: shows from outside India and the US with few signals (Mon
 
 For a series from abroad, TMDB says only what kind of show it is, and that says little: the series model took nearly every recent streaming original for a dub. The film model is mostly right about the films it shows, but only a few hundred from abroad were ever checked. So the run also reads [Tamil-dubbed-Movies-and-TV-shows-database](https://github.com/Tetrax-10/Tamil-dubbed-Movies-and-TV-shows-database) by Tetrax-10 (MIT licence), about 4,200 films and series with their IMDb ids.
 
-- **A title it names** scores at least 0.9, above every level's cut-off.
+- **A title it names** scores at least 0.98, above every level's cut-off.
 - **Added to the catalog** are all its series, and the films people know: with at least 500 TMDB votes, or 50 for a film of this year or the last. Its other films count as dubs too once someone opens them.
 - **A series from abroad it does not name** is shown only with a Tamil sign of its own: a Tamil title, description or spoken language on TMDB, or a dub stated on Wikipedia.
 - **Indian series, anime, cartoons and kids' shows** keep the model's estimate when it does not name them, because it hardly covers them.
@@ -94,7 +110,7 @@ On 14 well-known films it made no wrong matches. It found 7 of 9 known remakes; 
 
 ## Wikipedia
 
-Wikipedia often states a dub outright for Indian films: "It was released in Telugu along with dubbed versions in Tamil, Malayalam and Hindi", "The Tamil dubbed version was released on 15 October". Each run reads the articles of a batch of checked titles (Wikidata maps the TMDB id to the article) and looks for such a sentence (src/language/wiki-dub.js). A title whose article states a Tamil dub scores at least 0.95, above every level's cut-off, and is added to the catalog if it wasn't there. An article that says nothing changes nothing: Hollywood articles rarely mention Tamil even for films that were dubbed, so silence is no evidence. Such articles are read again after 180 days; a stated dub is kept, also when the title's TMDB data is fetched again.
+Wikipedia often states a dub outright for Indian films: "It was released in Telugu along with dubbed versions in Tamil, Malayalam and Hindi", "The Tamil dubbed version was released on 15 October". Each run reads the articles of a batch of checked titles (Wikidata maps the TMDB id to the article) and looks for such a sentence (src/language/wiki-dub.js). A title whose article states a Tamil dub scores at least 0.97, above every level's cut-off, and is added to the catalog if it wasn't there. An article that says nothing changes nothing: Hollywood articles rarely mention Tamil even for films that were dubbed, so silence is no evidence. Such articles are read again after 180 days; a stated dub is kept, also when the title's TMDB data is fetched again.
 
 On the 76 hand-labelled films it found a Tamil dub for every dubbed Indian film (21 of 21) and for 1 of 19 dubbed Hollywood films, and for none of the films labelled "not dubbed" except Manjummel Boys, whose article does say it streams dubbed in Tamil. On a live database (2026-12-07) it matched 52 of the 80 highest-scoring Indian films, and 10 of 25 randomly picked Indian films scoring 0.2 to 0.5, below every cut-off: Mahanati (released in Tamil as Nadigaiyar Thilagam), Rebel (Veerabali), Radhe Shyam, Pailwaan, Manam and others, all real Tamil dubs the model had missed. Sentences about remakes ("the Tamil version Papanasam"), the soundtrack, Tamil Nadu and the reference list don't count. A Tamil remake (above) is never shown as a dub, whatever its article says. `DUB_WIKIPEDIA=off` turns the check off. Only the yes/no result is kept.
 
@@ -102,13 +118,13 @@ On the 76 hand-labelled films it found a Tamil dub for every dubbed Indian film 
 
 The owner page (`/owner`, What changed) lists each day's dubs that came and went with the reason for each: Wikipedia, the list, or the estimate with the clues that lifted it most. Under Titles you can open any title in the library to see why it is shown as a dub, or not. The changes are written down after each dub run (`dub_changes`, kept 90 days; src/language/dub-changes.js).
 
-A title shown as a dub says how sure the detector is, in a line under its description on the details page:
+A title shown as a dub says what it rests on, the strongest evidence first, in a line under its description on the details page:
 
 - "Tamil dub: confirmed by hand." The person running the server said so on the owner page.
-- "Tamil dub: confirmed by Wikipedia." The article states it.
 - "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
-- "Tamil dub: very likely (detected automatically)." The score reaches the `strict` level.
-- "Tamil dub: likely (detected automatically)." The score reaches the level in use, but not `strict`.
+- "Tamil dub: confirmed by Wikipedia." The article states it.
+- "Tamil dub: a Tamil release on TMDB." Or "Tamil among its languages on TMDB", or "a Tamil description on TMDB".
+- "Tamil dub: estimated, 92% likely, not confirmed." Nothing above says so; the estimate alone reaches the level in use.
 
 ## Improving the model
 

@@ -173,14 +173,17 @@ describe('Wikipedia step of the dub run', () => {
 
 describe('Dub label on details pages', () => {
   const film = { media_type: 'movie', tmdb_language: 'te', is_adult: false, release_date: '2022-03-24' }
-  const levels = { movie: DUB_LEVELS.balanced, tv: 0.55 }
+  const levels = { movie: 0.9, tv: 0.9 }
 
-  it('says confirmed, very likely or likely, and nothing for titles not shown as dubs', () => {
-    expect(dubLabel(film, { score: 0.95, signals: { wikipedia_tamil_dub: true } }, levels)).toBe('Tamil dub: confirmed by Wikipedia.')
-    expect(dubLabel(film, { score: DUB_LEVELS.strict, signals: {} }, levels)).toBe('Tamil dub: very likely (detected automatically).')
-    expect(dubLabel(film, { score: DUB_LEVELS.balanced, signals: { wikipedia_tamil_dub: false } }, levels)).toBe('Tamil dub: likely (detected automatically).')
+  it('says what a dub rests on, strongest first, and nothing for titles not shown as dubs', () => {
+    expect(dubLabel(film, { score: 0.97, signals: { wikipedia_tamil_dub: true } }, levels)).toBe('Tamil dub: confirmed by Wikipedia.')
+    expect(dubLabel(film, { score: 0.96, signals: { tamil_release: true, tamil_overview: true } }, levels)).toBe('Tamil dub: a Tamil release on TMDB.')
+    expect(dubLabel(film, { score: 0.96, signals: { tamil_overview: true } }, levels)).toBe('Tamil dub: a Tamil description on TMDB.')
+    // a Tamil title alone is no evidence: the estimate decides
+    // the share is the estimate's own, from the stored signals
+    expect(dubLabel(film, { score: 0.92, signals: { wikipedia_tamil_dub: false, tamil_title: true } }, levels)).toMatch(/^Tamil dub: estimated, \d+% likely, not confirmed\.$/)
     // below the level in use, Tamil originals, adult, unreleased, never detected
-    expect(dubLabel(film, { score: DUB_LEVELS.balanced - 0.01, signals: {} }, levels)).toBe(null)
+    expect(dubLabel(film, { score: 0.89, signals: {} }, levels)).toBe(null)
     expect(dubLabel({ ...film, tmdb_language: 'ta' }, { score: 0.95, signals: {} }, levels)).toBe(null)
     expect(dubLabel({ ...film, is_adult: true }, { score: 0.95, signals: {} }, levels)).toBe(null)
     expect(dubLabel({ ...film, release_date: '2999-01-01' }, { score: 0.95, signals: {} }, levels)).toBe(null)

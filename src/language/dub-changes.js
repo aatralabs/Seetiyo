@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { allCorrections, hideKey } from '../db/corrections.js'
 import { isoDate } from '../helpers.js'
-import { dubbedGenres, dubEstimate, dubThresholds, isIndianDailySoap, isUnscripted, lacksDubEvidence } from './dub-signals.js'
+import { dubbedGenres, dubEstimate, dubThresholds, estimateBar, isIndianDailySoap, isUnscripted, lacksDubEvidence, tmdbTamilSign } from './dub-signals.js'
 
 const SETTING_KEY = 'dub_changes_since'
 const KEEP_DAYS = 90
@@ -69,7 +69,7 @@ function ruledOut(signals, tv, no) {
 }
 
 // { shown, source, reason }: source is where the answer comes from: Public list, Wikipedia,
-// Estimate, You (the owner's correction), Rule (one of Seetiyo's own) or Not checked yet.
+// TMDB, Estimate, You (the owner's correction), Rule (one of Seetiyo's own) or Not checked yet.
 // unreleased: true for one that is shown from its release on.
 // title: { tmdb_language, is_adult, release_date }, or null when it is not in the library;
 // detection: { score, signals }, or null when never checked.
@@ -96,15 +96,18 @@ export function explainDub(mediaType, title, detection, thresholds = dubThreshol
   if (!(score >= threshold)) {
     return lacksDubEvidence(signals)
       ? no('Public list', 'The list does not name it, and it has no Tamil sign of its own on TMDB or Wikipedia.')
-      : no('Estimate', `${percent(score)}, below the ${percent(threshold)} a ${tv ? 'series' : 'film'} needs.`)
+      : no('Estimate', `${estimate} likely, and nothing confirms it: the estimate alone needs ${percent(estimateBar(signals, threshold))}.`)
   }
   if (!title) return no('Rule', 'Not in the library.')
   if (!title.release_date || title.release_date > isoDate()) return { ...no('Rule', 'Not released yet: it counts as a dub from its release.'), unreleased: true }
   const yes = (source, reason) => ({ shown: true, source, reason })
   if (signals.owner_dub === true) return yes('You', 'You said it is a dub.')
-  if (signals.wikipedia_tamil_dub === true) return yes('Wikipedia', `Its article states a Tamil dub. The estimate alone: ${estimate}.`)
+  // strongest first, as the score ranks them (scoreWithWeights in dub-signals.js)
   if (signals.listed_dub === true) return yes('Public list', `The list names it. The estimate alone: ${estimate}.`)
-  return yes('Estimate', `${percent(score)} likely.${why}`)
+  if (signals.wikipedia_tamil_dub === true) return yes('Wikipedia', `Its article states a Tamil dub. The estimate alone: ${estimate}.`)
+  const sign = tmdbTamilSign(signals)
+  if (sign) return yes('TMDB', `It has ${sign}. The estimate alone: ${estimate}.`)
+  return yes('Estimate', `${estimate} likely, not confirmed by anything else.${why}`)
 }
 
 // Whether a detection d with its title t is shown as a dub, in SQL (t's columns null: not in the library)

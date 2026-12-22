@@ -100,7 +100,7 @@ The server sets up its database and starts its first sync a minute later. The fi
 
 ## How Tamil dubs are found
 
-No official source lists which films or series have Tamil audio. Seetiyo estimates it from TMDB data with small models trained on hand-checked titles; on those titles, the one for films is right about 97% of the time at the default setting. You can make it stricter or looser with `DUB_DETECTION_LEVEL`. Wikipedia often states a dub outright for Indian films ("released along with dubbed versions in Tamil…"), so the detector also reads those articles: a stated dub counts as confirmed. For titles from abroad it also reads a public list of those with Tamil audio, and a series from abroad needs to be named there or have a Tamil sign of its own. Details pages say what each dub goes by ("Tamil dub: confirmed by Wikipedia", "named in a public list of Tamil dubs", "very likely" or "likely"). Details: [docs/dub-detection.md](docs/dub-detection.md).
+No official source lists which films or series have Tamil audio, so Seetiyo goes by evidence first: a public list of titles with Tamil audio, Wikipedia articles that state a Tamil dub ("released along with dubbed versions in Tamil…"), and a Tamil release, spoken language or description on TMDB. Only when none of them says so does an estimate from TMDB data decide, and then only when it is at least 90% sure (`DUB_DETECTION_LEVEL` makes that stricter or looser). Details pages say what each dub rests on ("Tamil dub: named in a public list of Tamil dubs", "confirmed by Wikipedia", "a Tamil release on TMDB", or "estimated, 92% likely, not confirmed"). Details: [docs/dub-detection.md](docs/dub-detection.md).
 
 ## Development
 

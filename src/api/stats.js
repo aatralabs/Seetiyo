@@ -7,7 +7,7 @@ import { db } from '../db/index.js'
 import { ALL_CATALOGS } from '../catalog/engine.js'
 import { BROWSE_CATALOGS } from '../catalog/browse.js'
 import { streamingCountry } from '../catalog/streaming.js'
-import { dubLevels, dubThresholds } from '../language/dub-signals.js'
+import { dubThresholds } from '../language/dub-signals.js'
 import { savedLinkCounts } from '../config/saved-links.js'
 import { ON_CLOUDFLARE } from '../runtime.js'
 import { isoDate, todayInIndia } from '../helpers.js'
@@ -45,10 +45,9 @@ async function library() {
 }
 
 async function dubs() {
-  const movie = dubLevels('movie')
-  const tv = dubLevels('tv')
   const shown = dubThresholds()
-  const atLevel = (level) => sql`count(*) FILTER (WHERE d.score >= CASE WHEN d.media_type = 'tv' THEN ${tv[level]}::real ELSE ${movie[level]}::real END)::int`
+  // how many titles each level would show (the same cut-off for films and series)
+  const atLevel = (level) => sql`count(*) FILTER (WHERE d.score >= ${dubThresholds(level).movie}::real)::int`
   const [row] = rowsOf(await db.execute(sql`
     SELECT count(*)::int AS scored,
       count(*) FILTER (WHERE d.media_type = 'tv')::int AS scored_tv,

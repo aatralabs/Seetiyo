@@ -27,14 +27,22 @@ const REMADE = sql`(t.media_type = 'movie' AND EXISTS (SELECT 1 FROM remake_link
 const REMAKE_KIND = sql`(CASE WHEN t.media_type <> 'movie' THEN NULL
   WHEN EXISTS (SELECT 1 FROM remake_links r WHERE r.remake_tmdb_id = t.tmdb_id) THEN 'Remake'
   WHEN EXISTS (SELECT 1 FROM remake_links r WHERE r.original_tmdb_id = t.tmdb_id) THEN 'Remade' END)`
+// The evidence a dub can rest on, strongest first (scoreWithWeights in dub-signals.js)
+const said = (key) => sql`d.signals->>${key} = 'true'`
+const tmdbSign = sql`(${sql.join(['tamil_release', 'spoken_tamil', 'tamil_overview'].map(said), sql` OR `)})`
+const EVIDENCE = [said('owner_dub'), said('listed_dub'), said('wikipedia_tamil_dub'), tmdbSign]
+// Shown, on this evidence and none stronger (none at all for the estimate alone)
+const restsOn = (shown, n) => sql`(${shown} AND ${sql.join([...EVIDENCE.slice(0, n).map((one) => sql`(${one}) IS NOT TRUE`), ...(n < EVIDENCE.length ? [EVIDENCE[n]] : [])], sql` AND `)})`
 // The kinds of titles the list can show. A dub counts under the strongest thing that says so.
 const KINDS = {
   all: () => sql`true`,
   tamil: () => sql`t.tmdb_language = 'ta'`,
   dubs: (shown) => shown,
-  confirmed: (shown) => sql`(${shown} AND (d.signals->>'owner_dub' = 'true' OR d.signals->>'wikipedia_tamil_dub' = 'true'))`,
-  listed: (shown) => sql`(${shown} AND d.signals->>'listed_dub' = 'true' AND COALESCE(d.signals->>'owner_dub', d.signals->>'wikipedia_tamil_dub', 'false') <> 'true')`,
-  predicted: (shown) => sql`(${shown} AND COALESCE(d.signals->>'owner_dub', 'false') <> 'true' AND COALESCE(d.signals->>'wikipedia_tamil_dub', 'false') <> 'true' AND COALESCE(d.signals->>'listed_dub', 'false') <> 'true')`,
+  mine: (shown) => restsOn(shown, 0),
+  listed: (shown) => restsOn(shown, 1),
+  wikipedia: (shown) => restsOn(shown, 2),
+  tmdb: (shown) => restsOn(shown, 3),
+  estimated: (shown) => restsOn(shown, 4),
   remakes: () => REMADE,
   other: (shown) => sql`(t.tmdb_language IS DISTINCT FROM 'ta' AND ${shown} IS NOT TRUE)`,
 }
@@ -51,7 +59,8 @@ function inShort(row, answer) {
   if (row.tmdb_language === 'ta') return 'Tamil original'
   if (answer.unreleased) return 'A dub once it is out'
   if (!answer.shown) return row.signals ? 'Not a dub' : 'Not checked'
-  return { You: 'Dub, by you', Wikipedia: 'Dub, confirmed', 'Public list': 'Dub, in the list' }[answer.source] || `Dub, predicted ${Math.round(row.score * 100)}%`
+  const estimate = () => Math.round(dubEstimate(row.media_type === 'tv' ? { ...row.signals, media_type: 'tv' } : row.signals).estimate * 100)
+  return { You: 'Dub, by you', 'Public list': 'Dub, in the list', Wikipedia: 'Dub, on Wikipedia', TMDB: 'Dub, Tamil on TMDB' }[answer.source] || `Dub, estimated ${estimate()}%`
 }
 
 // { titles: [{ id, title, year, media_type, language, poster, kind, remake, added }], total, more,

@@ -31,8 +31,8 @@ const TITLES = [
   [996004, 'movie', 'Tamil Film Scored', '2022-05-01', 'ta', [NETFLIX], 'original', 0.95],
   // dubs found by the dub model
   [996010, 'movie', 'Dub Hit', '2025-01-01', 'en', [NETFLIX, PRIME], 'unverified', 0.9],
-  ...Array.from({ length: 18 }, (_, i) => [996020 + i, 'movie', `Dub Film ${i + 1}`, `2010-01-${String(28 - i).padStart(2, '0')}`, 'en', [NETFLIX], 'english_fallback', 0.8]),
-  [996011, 'tv', 'Dub Show', '2024-03-01', 'ko', [NETFLIX], 'unverified', 0.6],
+  ...Array.from({ length: 18 }, (_, i) => [996020 + i, 'movie', `Dub Film ${i + 1}`, `2010-01-${String(28 - i).padStart(2, '0')}`, 'en', [NETFLIX], 'english_fallback', 0.9]),
+  [996011, 'tv', 'Dub Show', '2024-03-01', 'ko', [NETFLIX], 'unverified', 0.9],
   // a title whose stored state is dubbed, with no score: shown as the home rows show it
   [996012, 'movie', 'Marked Dub', '2024-06-01', 'te', [NETFLIX], 'dubbed', null, { is_verified: true }],
   // not dubs: a score under the threshold, an adult film, one not out yet
@@ -40,7 +40,7 @@ const TITLES = [
   [996014, 'movie', 'Dub Adult', '2024-01-01', 'en', [NETFLIX], 'unverified', 0.9, { is_adult: true }],
   [996015, 'movie', 'Dub Future', '2099-01-01', 'en', [NETFLIX], 'unverified', 0.9],
   // anime dubs on a service with no Tamil originals
-  ...Array.from({ length: 20 }, (_, i) => [996100 + i, 'tv', `Anime ${i + 1}`, `2015-03-${String(28 - i).padStart(2, '0')}`, 'ja', [CRUNCHYROLL], 'unverified', 0.7]),
+  ...Array.from({ length: 20 }, (_, i) => [996100 + i, 'tv', `Anime ${i + 1}`, `2015-03-${String(28 - i).padStart(2, '0')}`, 'ja', [CRUNCHYROLL], 'unverified', 0.9]),
 ]
 
 async function cleanup() {

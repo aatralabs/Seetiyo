@@ -139,9 +139,11 @@ const OWNER_TOPICS = [
 <option value="all">Everything</option>
 <option value="tamil">Tamil originals</option>
 <option value="dubs">All dubs</option>
-<option value="confirmed">Dubs: confirmed</option>
+<option value="mine">Dubs: by you</option>
 <option value="listed">Dubs: in the public list</option>
-<option value="predicted">Dubs: predicted</option>
+<option value="wikipedia">Dubs: on Wikipedia</option>
+<option value="tmdb">Dubs: Tamil on TMDB</option>
+<option value="estimated">Dubs: estimated</option>
 <option value="remakes">Remakes and their originals</option>
 <option value="other">Neither Tamil nor a dub</option>
 </select></label>
@@ -213,8 +215,8 @@ ${figure('b-english', 'English')}
 <h3>Tamil dubs found</h3>
 <dl class="figures few">
 ${figure('d-scored', 'Titles scored')}
-${figure('d-strict', 'Sure (strict)')}
-${figure('d-more', 'Possible (more)')}
+${figure('d-strict', 'Shown at strict')}
+${figure('d-more', 'Shown at more')}
 ${figure('d-wiki', 'Confirmed on Wikipedia')}
 </dl>
 <p class="hint" id="d-note"></p>

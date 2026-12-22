@@ -44,9 +44,9 @@ try {
   }
 
   const [dubs] = await q(`SELECT count(*)::int AS checked,
-    count(*) FILTER (WHERE score >= 0.8)::int AS strict,
-    count(*) FILTER (WHERE score >= 0.65)::int AS balanced,
-    count(*) FILTER (WHERE score >= 0.5)::int AS more
+    count(*) FILTER (WHERE score >= 0.95)::int AS strict,
+    count(*) FILTER (WHERE score >= 0.9)::int AS balanced,
+    count(*) FILTER (WHERE score >= 0.8)::int AS more
     FROM dub_detections`)
   console.log(`\nDub detection: ${dubs.checked} checked; likely dubs: strict ${dubs.strict}, balanced ${dubs.balanced}, more ${dubs.more}`)
 

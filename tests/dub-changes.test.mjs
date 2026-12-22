@@ -26,10 +26,13 @@ const explain = (type, signals, title = OUT, levels = LEVELS) => explainDub(type
 describe('why a title is shown as a dub', () => {
   it('names the source, and for an estimate its strongest clues', () => {
     expect(explain('tv', { ...SERIES, listed_dub: true })).toMatchObject({ shown: true, source: 'Public list', reason: expect.stringMatching(/^The list names it\. The estimate alone: \d+%\.$/) })
-    expect(explain('movie', { ...FILM, wikipedia_tamil_dub: true, listed_dub: true })).toMatchObject({ shown: true, source: 'Wikipedia' })
+    // strongest first: the list, Wikipedia, a Tamil sign on TMDB, the estimate
+    expect(explain('movie', { ...FILM, wikipedia_tamil_dub: true, listed_dub: true, tamil_release: true })).toMatchObject({ shown: true, source: 'Public list' })
+    expect(explain('movie', { ...FILM, wikipedia_tamil_dub: true, tamil_release: true })).toMatchObject({ shown: true, source: 'Wikipedia' })
+    expect(explain('movie', { ...FILM, tamil_release: true })).toMatchObject({ shown: true, source: 'TMDB', reason: expect.stringMatching(/^It has a Tamil release on TMDB\. The estimate alone: \d+%\.$/) })
     const guess = explain('movie', FILM)
     expect(guess).toMatchObject({ shown: true, source: 'Estimate' })
-    expect(guess.reason).toMatch(/^\d+% likely\. What speaks for it: /)
+    expect(guess.reason).toMatch(/^\d+% likely, not confirmed by anything else\. What speaks for it: /)
     expect(guess.reason).toContain('a kind often dubbed (Action)')
     expect(dubClues(FILM, 'movie')).toHaveLength(3)
     expect(dubClues(SERIES, 'tv')).toEqual(['on a service that dubs its shows (netflix)', 'a kind often dubbed (Mystery)', 'from 2024, when services dub widely'])
@@ -43,7 +46,7 @@ describe('why a title is shown as a dub', () => {
     }
     expect(no('tv', { ...SERIES, listed_dub: false })).toMatch(/Public list: The list does not name it/)
     expect(no('movie', { ...FILM, tamil_remake: { tmdb_id: 1, title: 'Vedhalam' } })).toMatch(/Remade in Tamil as Vedhalam/)
-    expect(no('movie', { ...FILM, vote_count: 0, revenue_usd: 0, genres: ['Drama'], tamil_title: false, release_country_count: 1 })).toMatch(/Estimate: \d+%, below the 65% a film needs/)
+    expect(no('movie', { ...FILM, vote_count: 0, revenue_usd: 0, genres: ['Drama'], tamil_title: false, release_country_count: 1 })).toMatch(/Estimate: \d+% likely, and nothing confirms it: the estimate alone needs 65%/)
     expect(no('tv', { ...SERIES, genres: ['Reality'] })).toMatch(/reality/)
     expect(no('tv', { ...SERIES, original_language: 'hi', genres: ['Soap'] })).toMatch(/daily soap/)
     expect(no('movie', FILM, { ...OUT, is_adult: true })).toMatch(/adult/)
@@ -135,7 +138,7 @@ describe('the record of dubs that came and went', () => {
     expect(status).toBe(200)
     expect(data).toMatchObject({ day: today, kind: 'removed' })
     expect(data.days.find((one) => one.day === today)).toMatchObject({ removed: expect.any(Number), tamil: expect.any(Number) })
-    expect(data.items.find((one) => one.tmdb_id === GOES)).toMatchObject({ source: 'Estimate', reason: '20%, below the 65% a film needs.' })
+    expect(data.items.find((one) => one.tmdb_id === GOES)).toMatchObject({ source: 'Estimate', reason: expect.stringMatching(/^\d+% likely, and nothing confirms it: the estimate alone needs 65%\.$/) })
     const tamil = await ask({ day: today, kind: 'tamil' })
     expect(tamil.data.items.find((one) => one.tmdb_id === TAMIL)).toMatchObject({ source: 'TMDB', reason: 'Listed as Tamil. Released on 1 May 2021.' })
     // nonsense asks for the newest day, not an error

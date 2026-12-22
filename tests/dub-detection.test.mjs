@@ -9,7 +9,7 @@ const haveSignals = (name) => existsSync(signalsFile(name))
 import { eq, inArray, sql } from 'drizzle-orm'
 import {
   extractDubSignals, scoreDubSignals, dubDetectionLevel, dubThreshold, DUB_LEVELS, DUB_MODEL_VERSION,
-  extractTvDubSignals, dubThresholds, dubModelVersion, DUB_TV_LEVELS, DUB_TV_MODEL_VERSION, isIndianDailySoap,
+  extractTvDubSignals, dubThresholds, dubModelVersion, DUB_TV_LEVELS, DUB_TV_MODEL_VERSION, isIndianDailySoap, SHOWN_LEVELS, dubEstimate, estimateBar, fewSourcesFor,
 } from '../src/language/dub-signals.js'
 import { interleave, discoveryQueries, seriesDiscoveryQueries, detectTamilDubs, rescoreStaleDetections } from '../src/language/dub-detector.js'
 import { applyDetectedDubs, applyCatalogFilters, blendDubs, CatalogEngine, catalogById } from '../src/catalog/engine.js'
@@ -130,6 +130,42 @@ const NETWORK_SITCOM = {
   content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-14' }] },
 }
 
+describe('what a dub rests on', () => {
+  const FILM = { original_language: 'te', vote_count: 5, genres: ['Drama'] }
+  it('evidence first, strongest first, and the estimate alone last', () => {
+    const estimate = scoreDubSignals(FILM)
+    expect(estimate).toBeLessThan(SHOWN_LEVELS.more)
+    expect(scoreDubSignals({ ...FILM, tamil_overview: true })).toBe(0.96)
+    expect(scoreDubSignals({ ...FILM, tamil_overview: true, wikipedia_tamil_dub: true })).toBe(0.97)
+    expect(scoreDubSignals({ ...FILM, tamil_overview: true, wikipedia_tamil_dub: true, listed_dub: true })).toBe(0.98)
+    expect(scoreDubSignals({ ...FILM, listed_dub: true, owner_dub: false })).toBe(0)
+    // a Tamil title alone is one of the estimate's clues, not evidence
+    expect(scoreDubSignals({ ...FILM, tamil_title: true })).toBeLessThan(SHOWN_LEVELS.more)
+    // Wikipedia's silence is no evidence
+    expect(scoreDubSignals({ ...FILM, wikipedia_tamil_dub: false })).toBe(estimate)
+  })
+
+  it('keeps the model’s own levels where no source covers: cartoons, anime, kids’ shows and Indian series', () => {
+    const CARTOON = { media_type: 'tv', original_language: 'ja', first_air_year: 2015, episode_count: 50, genres: ['Animation', 'Action & Adventure'], listed_dub: false }
+    const show = (signals) => scoreDubSignals(signals) >= dubThreshold('balanced')
+    const cartoon = dubEstimate(CARTOON).estimate
+    expect(cartoon).toBeGreaterThanOrEqual(DUB_TV_LEVELS.balanced)
+    expect(cartoon).toBeLessThan(SHOWN_LEVELS.balanced)
+    // shown: the list does not cover it, so the estimate keeps the model's level
+    expect(show(CARTOON)).toBe(true)
+    expect(estimateBar(CARTOON, SHOWN_LEVELS.balanced)).toBe(DUB_TV_LEVELS.balanced)
+    // the same estimate on a live-action film is not enough
+    expect(estimateBar({ original_language: 'en', genres: ['Action'] }, SHOWN_LEVELS.balanced)).toBe(SHOWN_LEVELS.balanced)
+    // an Indian series, too
+    expect(fewSourcesFor({ media_type: 'tv', original_language: 'hi', genres: ['Drama'] })).toBe(true)
+    expect(fewSourcesFor({ media_type: 'movie', original_language: 'hi', genres: ['Drama'] })).toBe(false)
+    // each model level lands on the shown level of its name, below every evidence, and lower
+    // estimates are left as they are (the titles worth checking further stay the same)
+    expect(scoreDubSignals({ ...CARTOON, tamil_overview: true })).toBe(0.96)
+    expect(scoreDubSignals({ ...CARTOON, genres: ['Reality'] })).toBe(0)
+  })
+})
+
 describe('Series dub signals', () => {
   it('extracts network, genre and Tamil signals from TMDB series details', () => {
     expect(extractTvDubSignals(STREAMING_SERIES)).toMatchObject({
@@ -167,10 +203,12 @@ describe('Series dub signals', () => {
     expect(isIndianDailySoap({ ...longDrama, original_language: 'en' })).toBe(false)
   })
 
-  it('films and series have their own models and thresholds', () => {
+  it('films and series have their own models, and one cut-off for what is shown', () => {
     expect(dubModelVersion('tv')).toBe(DUB_TV_MODEL_VERSION)
     expect(dubModelVersion('movie')).toBe(DUB_MODEL_VERSION)
-    expect(dubThresholds('balanced')).toEqual({ movie: DUB_LEVELS.balanced, tv: DUB_TV_LEVELS.balanced })
+    expect(dubThresholds('balanced')).toEqual({ movie: SHOWN_LEVELS.balanced, tv: SHOWN_LEVELS.balanced })
+    // any evidence is above every cut-off; the estimate alone must reach it
+    expect(SHOWN_LEVELS).toEqual({ strict: 0.95, balanced: 0.9, more: 0.8 })
     expect(dubThresholds('off')).toEqual({ movie: Infinity, tv: Infinity })
   })
 

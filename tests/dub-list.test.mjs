@@ -75,7 +75,9 @@ describe('the list in the score of a series', () => {
   it('is named as the reason on the details page', () => {
     const series = { media_type: 'tv', tmdb_language: 'en', is_adult: false, release_date: '2024-01-01' }
     expect(dubLabel(series, { score: 0.9, signals: { listed_dub: true } }, { movie: 0.5, tv: 0.55 })).toBe('Tamil dub: named in a public list of Tamil dubs.')
-    expect(dubLabel(series, { score: 0.95, signals: { listed_dub: true, wikipedia_tamil_dub: true } }, { movie: 0.5, tv: 0.55 })).toBe('Tamil dub: confirmed by Wikipedia.')
+    // the list comes first, then Wikipedia
+    expect(dubLabel(series, { score: 0.98, signals: { listed_dub: true, wikipedia_tamil_dub: true } }, { movie: 0.5, tv: 0.55 })).toBe('Tamil dub: named in a public list of Tamil dubs.')
+    expect(dubLabel(series, { score: 0.97, signals: { listed_dub: false, wikipedia_tamil_dub: true } }, { movie: 0.5, tv: 0.55 })).toBe('Tamil dub: confirmed by Wikipedia.')
   })
 })
 

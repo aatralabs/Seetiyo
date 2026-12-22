@@ -10,7 +10,7 @@ import { LanguageClassifier, LanguageState } from '../language/index.js'
 import TMDBService from '../tmdb/service.js'
 import { TRENDING_SOURCES } from '../db/source-ids.js'
 import { TMDB_IMAGE_BASE_URL, DEFAULT_IMAGE_SIZES } from '../tmdb/client.js'
-import { dubThresholds, dubLevels, INDIAN_LANGUAGES } from '../language/dub-signals.js'
+import { dubEstimate, dubThresholds, tmdbTamilSign, INDIAN_LANGUAGES } from '../language/dub-signals.js'
 import { languageName } from '../language/remake-links.js'
 import { detectTitleDub } from '../language/dub-detector.js'
 import { titleStreamingLine } from './streaming.js'
@@ -517,12 +517,15 @@ export function dubLabel(title, detection, thresholds = dubThresholds()) {
   const score = detection.score
   if (!(score >= (tv ? thresholds.tv : thresholds.movie))) return null
   if (!title.release_date || title.release_date > isoDate()) return null
-  if (detection.signals?.owner_dub === true) return 'Tamil dub: confirmed by hand.'
-  if (detection.signals?.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
-  if (detection.signals?.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
-  return score >= dubLevels(title.media_type).strict
-    ? 'Tamil dub: very likely (detected automatically).'
-    : 'Tamil dub: likely (detected automatically).'
+  // what it rests on, strongest first, as the score ranks it (scoreWithWeights in dub-signals.js)
+  const signals = detection.signals || {}
+  if (signals.owner_dub === true) return 'Tamil dub: confirmed by hand.'
+  if (signals.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
+  if (signals.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
+  const sign = tmdbTamilSign(signals)
+  if (sign) return `Tamil dub: ${sign}.`
+  const { estimate } = dubEstimate(tv ? { ...signals, media_type: 'tv' } : signals)
+  return `Tamil dub: estimated, ${Math.round(estimate * 100)}% likely, not confirmed.`
 }
 
 // What TMDB calls the stage a title is at, in the words of the notice below
