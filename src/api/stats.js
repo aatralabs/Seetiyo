@@ -57,6 +57,7 @@ async function dubs() {
       count(*) FILTER (WHERE d.signals ? 'wikipedia_checked')::int AS wikipedia_checked,
       count(*) FILTER (WHERE d.signals->>'wikipedia_tamil_dub' = 'true')::int AS wikipedia_dubs,
       count(*) FILTER (WHERE d.signals->>'listed_dub' = 'true')::int AS listed_dubs,
+      count(*) FILTER (WHERE d.signals ? 'stated_dub')::int AS stated_dubs,
       (SELECT value::jsonb ->> 'changed' FROM app_settings WHERE key = 'dub_list') AS list_changed,
       max(d.checked_at) AS last_checked
     FROM dub_detections d LEFT JOIN titles t ON t.id = d.id`))

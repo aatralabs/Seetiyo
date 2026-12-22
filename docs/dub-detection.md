@@ -14,11 +14,12 @@ So the detector goes by evidence first and estimates last. A title counts as a T
 
 1. **The owner's correction** on the owner page (see "Rules that always apply").
 2. **The public list of Tamil dubs** (see "The list of Tamil dubs" below).
-3. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
-4. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
-5. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
+3. **A named source** that states the dub: AniLumi's list of official anime dubs, or one of the titles checked one by one (see "Named sources").
+4. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
+5. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
+6. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
 
-One exception: cartoons, anime and kids' shows, and Indian series. No source covers them: the list names few, and their Wikipedia articles rarely say (Doraemon, Pokémon, Naruto, Panchayat and Scam 1992 have nothing that confirms a Tamil dub, though most such shows are dubbed). Asking 0.9 of the estimate there would drop the shows Tamil families watch most, so for them the estimate keeps the model's own levels (0.55 for series and 0.65 for films by default). Their details page still says "estimated, not confirmed", and the person running the server can correct any of them on the owner page.
+One exception: cartoons, anime and kids' shows, and Indian series. No source covers all of them: the list names few, their Wikipedia articles rarely say, and the named sources know the anime and a part of the rest. Asking 0.9 of the estimate there would drop the shows Tamil families watch most, so for them the estimate keeps the model's own levels (0.55 for series and 0.65 for films by default). Their details page still says "estimated, not confirmed", and the person running the server can correct any of them on the owner page.
 
 A Tamil title on TMDB is not enough on its own: people translate the titles of films that were never dubbed (Barbie, Breaking Bad and The Office have Tamil titles on TMDB). It stays one of the estimate's clues.
 
@@ -99,6 +100,17 @@ The list does not say which titles are series, so each id is looked up on TMDB o
 
 Measured on a live database on 2026-12-21: of 103 live-action series from abroad shown as dubs, the list named 41. With it, 61 went (Dark, Black Mirror, Severance), one stayed on a Tamil sign of its own, and 260 the model had missed or never checked came in. Of 125 films from abroad shown, it named 104; it brings in about 1,900 more.
 
+## Named sources
+
+The list above hardly covers anime, cartoons and Indian series. For those there are two more sources (`src/language/stated-dubs.js`). A title they state scores at least 0.975, and its details page names who says so ("Tamil dub: stated by AniLumi").
+
+- **AniLumi's list of official anime dubs** ([indian-anime-dubs](https://github.com/lariyaharsh88/indian-anime-dubs), CC BY 4.0, credit [AniLumi (anilumi.in)](https://anilumi.in/hindi-dub)), about 105 anime with the platform that has each Tamil dub. It is read at every dub run. It gives names, not TMDB ids, so each anime is searched on TMDB until it is found. Only a certain match counts: exactly the same name, and the only such anime or by far the better known. A row whose dub is only of another series than the one it is named after is left out.
+- **Titles checked one by one** (`src/language/checked-dubs.json`), each with who states the dub and a link to it: the streaming services' own pages and announcements, [DubDB](https://dubdb.fandom.com) (a wiki of dubs), Wikipedia's list of what Chutti TV, a channel in Tamil only, has shown, and a few more. The file is changed by hand only, so an edit on a wiki never reaches anyone's home screen by itself.
+
+The checked file can also say that a title has **no** Tamil audio (`"dub": false`). That is used only for a streaming service's own shows, when its page in India lists the audio languages and Tamil is not one of them (BoJack Horseman, Castlevania). It outweighs the estimate, never evidence.
+
+A title no source names keeps its estimate: being absent from them proves nothing. To add a title, add a line with a link that states the dub. `DUB_LIST=off` turns these off together with the public list.
+
 ## Tamil remakes
 
 Tamil cinema remakes many Telugu, Hindi, Malayalam and Kannada hits. A remade film has every signal the model looks for, but it was almost never released dubbed. TMDB has no "remake of" link, so the detector checks in two steps. It does this only for Indian-language films that would otherwise be shown:
@@ -122,6 +134,7 @@ A title shown as a dub says what it rests on, the strongest evidence first, in a
 
 - "Tamil dub: confirmed by hand." The person running the server said so on the owner page.
 - "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
+- "Tamil dub: stated by AniLumi." (or DubDB, Netflix and others) See "Named sources" above.
 - "Tamil dub: confirmed by Wikipedia." The article states it.
 - "Tamil dub: a Tamil release on TMDB." Or "Tamil among its languages on TMDB", or "a Tamil description on TMDB".
 - "Tamil dub: estimated, 92% likely, not confirmed." Nothing above says so; the estimate alone reaches the level in use.

@@ -125,7 +125,7 @@ describe('the list in the dub run', () => {
     }
   }
   const run = (tmdb, options = {}) => detectTamilDubs({
-    client: tmdb, findRemake: null, wikipediaPerRun: 0, dubList: true, readList: async () => file, listLookups: 5000,
+    client: tmdb, findRemake: null, wikipediaPerRun: 0, dubList: true, readList: async () => file, readAnime: async () => [], checked: new Map(), listLookups: 5000,
     syncTitle: async () => true, syncSeries: async () => true, log: quiet, ...options,
   })
   const seed = () => db.insert(dubDetections).values([LISTED_LOW, UNNAMED].map((id) => {

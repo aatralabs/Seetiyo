@@ -141,6 +141,7 @@ const OWNER_TOPICS = [
 <option value="dubs">All dubs</option>
 <option value="mine">Dubs: by you</option>
 <option value="listed">Dubs: in the public list</option>
+<option value="stated">Dubs: stated by AniLumi, DubDB and others</option>
 <option value="wikipedia">Dubs: on Wikipedia</option>
 <option value="tmdb">Dubs: Tamil on TMDB</option>
 <option value="estimated">Dubs: estimated</option>

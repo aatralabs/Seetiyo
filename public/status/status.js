@@ -707,7 +707,7 @@
       $('d-strict').textContent = number(d.strict)
       $('d-more').textContent = number(d.more)
       $('d-wiki').textContent = number(d.wikipedia_dubs)
-      $('d-note').textContent = `Every title in another language that might have a Tamil dub gets a score. ${number(d.balanced)} pass the balanced level (the usual one), and ${number(d.shown)} of those are in the library and shown as Tamil dubs. Wikipedia has been read for ${number(d.wikipedia_checked)}.${d.list_changed ? ` The public list of Tamil dubs names ${number(d.listed_dubs)} of them; it last changed on ${d.list_changed}.` : ''}${d.last_checked ? ` Last scored ${relative(d.last_checked)}.` : ''}`
+      $('d-note').textContent = `Every title in another language that might have a Tamil dub gets a score. ${number(d.balanced)} pass the balanced level (the usual one), and ${number(d.shown)} of those are in the library and shown as Tamil dubs. Wikipedia has been read for ${number(d.wikipedia_checked)}.${d.list_changed ? ` The public list of Tamil dubs names ${number(d.listed_dubs)} of them; it last changed on ${d.list_changed}.` : ''}${d.stated_dubs ? ` AniLumi, DubDB and other named sources state ${number(d.stated_dubs)}.` : ''}${d.last_checked ? ` Last scored ${relative(d.last_checked)}.` : ''}`
       const share = (n) => b.total ? ` (${Math.round((n / b.total) * 100)}%)` : ''
       const x = s.extras
       factsList($('b-facts'), [

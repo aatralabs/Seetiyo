@@ -68,7 +68,8 @@ function ruledOut(signals, tv, no) {
   return null
 }
 
-// { shown, source, reason }: source is where the answer comes from: Public list, Wikipedia,
+// { shown, source, reason }: source is where the answer comes from: Public list, the name of
+// a source that states the dub (AniLumi, DubDB; stated-dubs.js), Wikipedia,
 // TMDB, Estimate, You (the owner's correction), Rule (one of Seetiyo's own) or Not checked yet.
 // unreleased: true for one that is shown from its release on.
 // title: { tmdb_language, is_adult, release_date }, or null when it is not in the library;
@@ -94,6 +95,7 @@ export function explainDub(mediaType, title, detection, thresholds = dubThreshol
   const clues = dubClues(signals, mediaType)
   const why = clues.length ? ` What speaks for it: ${clues.join('; ')}.` : ''
   if (!(score >= threshold)) {
+    if (signals.no_tamil_audio) return no(signals.no_tamil_audio, 'It lists the audio languages of this title, and Tamil is not one of them.')
     return lacksDubEvidence(signals)
       ? no('Public list', 'The list does not name it, and it has no Tamil sign of its own on TMDB or Wikipedia.')
       : no('Estimate', `${estimate} likely, and nothing confirms it: the estimate alone needs ${percent(estimateBar(signals, threshold))}.`)
@@ -104,6 +106,7 @@ export function explainDub(mediaType, title, detection, thresholds = dubThreshol
   if (signals.owner_dub === true) return yes('You', 'You said it is a dub.')
   // strongest first, as the score ranks them (scoreWithWeights in dub-signals.js)
   if (signals.listed_dub === true) return yes('Public list', `The list names it. The estimate alone: ${estimate}.`)
+  if (signals.stated_dub) return yes(signals.stated_dub, `It states a Tamil dub. The estimate alone: ${estimate}.`)
   if (signals.wikipedia_tamil_dub === true) return yes('Wikipedia', `Its article states a Tamil dub. The estimate alone: ${estimate}.`)
   const sign = tmdbTamilSign(signals)
   if (sign) return yes('TMDB', `It has ${sign}. The estimate alone: ${estimate}.`)

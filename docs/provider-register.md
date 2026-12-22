@@ -4,7 +4,7 @@ This page lists every outside service the server talks to: what is asked for, wh
 
 The terms below are what was understood on the date shown. Terms change: check the service's own pages before relying on them, above all before any use that earns money.
 
-**Last reviewed:** 2026-12-12
+**Last reviewed:** 2026-12-22
 
 ## Summary
 
@@ -13,6 +13,7 @@ The terms below are what was understood on the date shown. Terms change: check t
 | TMDB | Everything about a title: names, dates, genres, artwork, seasons, cast, search, and the clues for dub detection | The server's `TMDB_API_KEY`, or each user's own key from the configure page | No (the addon needs it) |
 | Wikipedia (English) | Whether a title's article states a Tamil dub; whether a film is a remake, and of what | None | `DUB_WIKIPEDIA=off`, `DUB_REMAKE_CHECK=off`, `REMAKE_LINKS=off` |
 | Tetrax-10's list of Tamil dubs (GitHub) | Which titles from abroad have Tamil audio | None | `DUB_LIST=off` |
+| AniLumi's list of anime dubs (GitHub) | Which anime have an official Tamil dub | None | `DUB_LIST=off` |
 | Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on" | None | With the Wikipedia settings above |
 | MDBList | Lists a user adds as home rows | Each user's own key, from the configure page. The server has none. | Used only by users who add a key |
 
@@ -56,6 +57,26 @@ The addon's logo, icons and background are files on the server itself (`public/`
 | Shown | "Tamil dub: named in a public list of Tamil dubs" on details pages, and a credit in the footer of every page |
 | Terms | MIT licence, copyright Tetrax-10 |
 
+## AniLumi
+
+| | |
+|---|---|
+| Source | [indian-anime-dubs](https://github.com/lariyaharsh88/indian-anime-dubs) by AniLumi, one JSON file read from GitHub (`raw.githubusercontent.com`) |
+| Requests | The whole file once a dub run. No key, and nothing about your server or its users is sent. |
+| Read for | Which anime have an official Tamil dub (`src/language/stated-dubs.js`). Each is searched on TMDB until it is found. |
+| Kept | AniLumi's name for each anime with its TMDB id (one row in `app_settings`), and the source's name in `dub_detections.signals` |
+| Shown | "Tamil dub: stated by AniLumi" on details pages, and a credit with a link in the footer of every page |
+| Terms | CC BY 4.0: credit "AniLumi (anilumi.in)" with a link to https://anilumi.in/hindi-dub |
+
+## Titles checked by hand
+
+| | |
+|---|---|
+| Source | `src/language/checked-dubs.json`: TMDB ids, each with who states the dub (or that there is none) and a link to the page. Most come from [DubDB](https://dubdb.fandom.com). |
+| Requests | None: the file is part of Seetiyo, and none of these pages is read by it. |
+| Shown | "Tamil dub: stated by DubDB" (or whoever states it) on details pages, and a credit to DubDB in the footer of every page |
+| Terms | Only the fact that a dub exists is kept, with its link. DubDB's and Wikipedia's text is CC BY-SA; none of it is stored or shown. |
+
 ## MDBList
 
 | | |
@@ -74,5 +95,6 @@ Looked at earlier and left out. Each would need its terms checked first.
 |---|---|
 | IMDb | No scraping, and its free datasets may not be republished. IMDb ids (from TMDB) are stored as identifiers only. |
 | TheTVDB, Fanart.tv | Permission to use the API is separate from permission to show the images. |
+| Digit | Its terms forbid automated reading, and it mixes audio languages with subtitles. |
 | TVmaze | Data is CC BY-SA (share-alike); its language field says nothing about Tamil dubs. |
 | Watchmode, JustWatch | "Where to watch" data: non-commercial plans or partner contracts. Being available somewhere is not evidence of Tamil audio. |

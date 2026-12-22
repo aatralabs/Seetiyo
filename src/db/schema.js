@@ -217,7 +217,7 @@ export const dubChanges = pgTable('dub_changes', {
   year: smallint('year'),
   language: text('language'),
   shown: boolean('shown').notNull(),
-  source: text('source').notNull(), // Public list, Wikipedia, Estimate, You or Rule
+  source: text('source').notNull(), // Public list, a source's name (AniLumi), Wikipedia, TMDB, Estimate, You or Rule
   reason: text('reason').notNull(),
   changed_at: timestamp('changed_at', tz).defaultNow().notNull(),
 }, (t) => [
