@@ -86,8 +86,18 @@ describe('the setting', () => {
     expect(decryptConfig(await link(on), secret).prefs.hide_in_cinemas).toBe(true)
   })
 
-  it('has a switch on the setup page', async () => {
-    expect((await (await app.request('/configure')).text()).match(/id="hide-in-cinemas"/g)).toHaveLength(1)
+  it('has a switch on the setup page, in both ways to set up', async () => {
+    const html = await (await app.request('/configure')).text()
+    const part = (id) => html.match(new RegExp(`<section class="[^"]*"(?: id="[^"]*")? data-in="[a-z ]+" aria-labelledby="${id}">[\\s\\S]*?</section>`))[0]
+    const words = (section, id) => section.match(new RegExp(`<label class="switch-line[^"]*"><input type="checkbox" role="switch" class="sw" id="${id}">([\\s\\S]*?)</label>`))?.[1]
+    // Quick setup has only this one of the filters, in the same words
+    const quick = part('start-title')
+    expect(quick).toContain('data-in="quick"')
+    expect(words(quick, 'quick-in-cinemas')).toContain('Hide films still only in cinemas')
+    expect(words(quick, 'quick-in-cinemas')).toBe(words(part('filters-title'), 'hide-in-cinemas'))
+    expect(quick.match(/type="checkbox"/g)).toHaveLength(1)
+    // the step that holds the filters says so
+    expect(html).toContain('<button type="button" class="step" data-step="discover"><span class="step-name">Discover &amp; filters</span>')
   })
 })
 

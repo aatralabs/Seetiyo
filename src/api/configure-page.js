@@ -141,10 +141,15 @@ ${COLLECTIONS_NOTES}
 // in data-in, the way or the steps it belongs to; public/configure/page.js shows the parts of
 // the one chosen. The same screen changes a link's settings. Collections have a screen of
 // their own.
+
+// Hide films still only in cinemas: one setting with a switch in each way to set up, Quick setup
+// (quick-in-cinemas) and the filters of Build your own (hide-in-cinemas)
+const cinemasSwitch = (id) => `<label class="switch-line"><input type="checkbox" role="switch" class="sw" id="${id}"><span>Hide films still only in cinemas<small>A new film shows once it is online anywhere, or ${CINEMA_DAYS} days after its release. Search still finds it.</small></span></label>`
+
 const STEPS = [
   { key: 'keys', name: 'Keys' },
   { key: 'rows', name: 'Rows' },
-  { key: 'discover', name: 'Discover' },
+  { key: 'discover', name: 'Discover &amp; filters' },
   { key: 'create', name: 'Create' },
 ]
 
@@ -199,6 +204,7 @@ function make({ filterChoices, requireKey }) {
 <div class="starts" id="presets" role="radiogroup" aria-labelledby="start-title"></div>
 <p class="hint" id="preset-about"></p>
 <p class="status ok" id="preset-undo" role="status" hidden><span id="preset-undo-words"></span> <button type="button" class="link-btn" id="preset-undo-btn">Undo</button></p>
+${cinemasSwitch('quick-in-cinemas')}
 </section>
 
 <div class="rows-step" data-in="rows">
@@ -246,7 +252,7 @@ function make({ filterChoices, requireKey }) {
 <p class="hint filters-about" id="filters-about">For your home rows, the Discover lists and search. By year still offers every year.</p></div>
 <div class="filter-switches">
 <label class="switch-line"><input type="checkbox" role="switch" class="sw" id="hide-upcoming"><span>Hide titles not released yet<small>The Upcoming row still shows them.</small></span></label>
-<label class="switch-line"><input type="checkbox" role="switch" class="sw" id="hide-in-cinemas"><span>Hide films still only in cinemas<small>A new film shows once it is online anywhere, or ${CINEMA_DAYS} days after its release. Search still finds it.</small></span></label>
+${cinemasSwitch('hide-in-cinemas')}
 </div>
 <fieldset class="chips">
 <legend>Minimum TMDB rating</legend>

@@ -988,10 +988,11 @@
 
 
   // Settings with nothing in them that Quick setup does not show: a starting point as it is, the
-  // lists, filters and search as a new setup has them, and no keys (unless Quick setup asks for one)
+  // lists, filters and search as a new setup has them (films only in cinemas hidden or not: its
+  // switch is there too), and no keys (unless Quick setup asks for one)
   function quickHoldsAll() {
     const keys = $('tmdb-key').value.trim() || $('mdblist-key').value.trim()
-    return Boolean(state.preset) && !rowsOn().some((id) => state.names[id]) && sameDiscover(discoverNow(), DISCOVER_DEFAULTS) && (DATA.requireKey || !keys)
+    return Boolean(state.preset) && !rowsOn().some((id) => state.names[id]) && sameDiscover({ ...discoverNow(), cinemas: DISCOVER_DEFAULTS.cinemas }, DISCOVER_DEFAULTS) && (DATA.requireKey || !keys)
   }
 
   function renderMode() {
@@ -1268,6 +1269,8 @@
   $('hide-adult').addEventListener('change', () => { chosenWho(); changed(); refreshPreviews() })
   $('hide-upcoming').addEventListener('change', () => { changed(); refreshPreviews() })
   $('hide-in-cinemas').addEventListener('change', () => { changed(); refreshPreviews() })
+  // the same setting in Quick setup; renderSummaries keeps this switch as that one is
+  $('quick-in-cinemas').addEventListener('change', () => { $('hide-in-cinemas').checked = $('quick-in-cinemas').checked; changed(); refreshPreviews() })
   $('search').addEventListener('change', changed)
   $('min-year').addEventListener('change', () => { changed(); refreshPreviews() })
   // a year typed in the box is the one: no chip is on then (Any again once the box is empty)
@@ -2918,6 +2921,7 @@
   const fillList = (list, items) => list.replaceChildren(...items.map(([term, value]) => el('div', {}, el('dt', { text: term }), el('dd', { text: value }))))
 
   function renderSummaries() {
+    $('quick-in-cinemas').checked = $('hide-in-cinemas').checked
     const o = overview()
     $('create-summary').textContent = o.rows + ' · ' + o.who
     $('who-now').textContent = ageValue() ? o.who : 'For everyone · ' + ($('hide-adult').checked ? 'adult titles hidden' : 'adult titles shown')

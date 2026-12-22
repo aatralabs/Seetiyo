@@ -669,6 +669,8 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
   .step-tabs .step { padding: 0 4px; gap: 5px; }
   .step-count { padding: 3px 5px; }
 }
+/* the longest name goes without its count on a phone, so that the four fit */
+@media (max-width: 479px) { #step-count-discover { display: none; } }
 @media (max-width: 359px) { .step-count { display: none; } .modes { gap: 2px; } .mode { padding-left: 8px; padding-right: 8px; } }
 
 @media (min-width: 960px) {
