@@ -435,25 +435,25 @@ async function serveMeta(c, { userKey, ageLimit = null }) {
   }
 
   let meta
+  let page // what we store for it, read once
   try {
     // Titles are served under their IMDb id when known (tt…), else tmdb:<id>. Apps ask by IMDb
     // id for titles we don't store too (a search result, a recommendation, a film from an
     // actor's page): TMDB says which title it is, and it is then fetched like any new title.
     if (IMDB_ID_PATTERN.test(id)) {
-      let tmdbId
       try {
-        tmdbId = await CatalogEngine.tmdbIdForImdbId(id, type)
+        page = await CatalogEngine.storedPage(id, type)
       } catch {
         return c.json({ error: 'Internal server error' }, 500)
       }
-      if (!tmdbId) tmdbId = await tmdbIdForUnknownImdbId(id, type, userKey, beforeCacheFill)
+      const tmdbId = page?.title.tmdb_id ?? await tmdbIdForUnknownImdbId(id, type, userKey, beforeCacheFill)
       if (!tmdbId) return c.json({ meta: null }, 404)
       id = `tmdb:${tmdbId}`
     }
     if (!/^tmdb:\d+$/.test(id)) {
       return c.json({ error: 'Invalid ID format' }, 400)
     }
-    meta = await withTmdbKey(userKey, () => CatalogEngine.getTitleMeta(id, type, { beforeCacheFill, onIncomplete: incomplete(c) }))
+    meta = await withTmdbKey(userKey, () => CatalogEngine.getTitleMeta(id, type, { beforeCacheFill, onIncomplete: incomplete(c), page }))
   } catch (error) {
     if (error.isRateLimited) {
       return tooManyRequests(c, error.retryAfterSec, error.message)

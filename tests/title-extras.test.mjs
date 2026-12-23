@@ -252,19 +252,20 @@ describe('stored with the title', () => {
 
   // Update jobs may run far from the database, where each
   // statement waits a fifth of a second: a title is its row, its extras and its language
-  // in 11 statements here, the transaction's BEGIN and COMMIT included (14 before they were merged)
-  it('a title fetched in full is stored in 11 database statements, new or already stored', async () => {
+  // in 11 statements here, the transaction's BEGIN and COMMIT included (14 before they were
+  // merged); a new one in 8, having nothing to clear or compare with
+  it('a title fetched in full is stored in 8 database statements when it is new, in 11 when it is stored already', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ ...FILM, runtime: 142 }), { status: 200, headers: { 'content-type': 'application/json' } }))
     const original = tmdbClient.serverApiKey
     tmdbClient.serverApiKey = '0123456789abcdef0123456789abcdef'
     const statements = vi.spyOn(pg.Client.prototype, 'query')
     try {
-      for (const round of ['new', 'stored']) {
+      for (const [round, count] of [['new', 8], ['stored', 11]]) {
         titleCache.clear()
         statements.mockClear()
         await TMDBService.syncMovie(997001)
-        expect(statements.mock.calls.length, round).toBe(11)
+        expect(statements.mock.calls.length, round).toBe(count)
       }
     } finally {
       tmdbClient.serverApiKey = original

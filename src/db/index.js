@@ -14,6 +14,10 @@ export function setDatabase(source) {
   requestDatabase = source
 }
 
+// The one database a request on Cloudflare has, the same object for as long as the request lasts
+// (what is kept for that request alone hangs on it)
+export const requestScope = () => requestDatabase()
+
 export function databaseOver(pool) {
   return drizzle(pool, { schema })
 }

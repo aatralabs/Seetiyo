@@ -57,7 +57,9 @@ export function extrasTitleColumns(extras) {
 // title's row in the same one). People and services are shared by many titles and written by
 // concurrent syncs: always in id order, so two transactions never wait on each other in a circle
 // mediaType and releaseDate: the title's, for how long its details page's extras stay fresh
-export async function writeTitleExtras(tx, titleId, extras, { today = isoDate(), mediaType = 'movie', releaseDate = null } = {}) {
+// isNew: the title's row was made in this same transaction, so nothing is stored for it yet and
+// there is nothing to clear or compare with
+export async function writeTitleExtras(tx, titleId, extras, { today = isoDate(), mediaType = 'movie', releaseDate = null, isNew = false } = {}) {
   const persons = [...new Map(extras.people.map((entry) => [entry.person.id, entry.person])).values()].sort(byId)
   if (persons.length) {
     await tx.insert(people).values(persons).onConflictDoUpdate({
@@ -71,7 +73,7 @@ export async function writeTitleExtras(tx, titleId, extras, { today = isoDate(),
       },
     })
   }
-  await tx.delete(titlePeople).where(eq(titlePeople.title_id, titleId))
+  if (!isNew) await tx.delete(titlePeople).where(eq(titlePeople.title_id, titleId))
   if (extras.people.length) {
     await tx.insert(titlePeople).values(extras.people.map((entry) => ({
       id: `${titleId}:${entry.role}:${entry.person.id}`,
@@ -89,13 +91,14 @@ export async function writeTitleExtras(tx, titleId, extras, { today = isoDate(),
       set: { name: sql`excluded.name`, logo_path: sql`excluded.logo_path`, updated_at: sql`now()` },
     })
   }
-  const [stored] = await tx.select({ providers: titleStreaming.providers, streaming_since: titleStreaming.streaming_since }).from(titleStreaming).where(eq(titleStreaming.title_id, titleId))
+  const [stored] = isNew ? []
+    : await tx.select({ providers: titleStreaming.providers, streaming_since: titleStreaming.streaming_since }).from(titleStreaming).where(eq(titleStreaming.title_id, titleId))
   const providers = mergeStreaming(stored?.providers, extras.streaming, { today, firstCheck: !stored })
   const since = mergeStreamingSince(stored?.streaming_since, stored?.providers, extras.streaming, { today, firstCheck: !stored })
   await tx.insert(titleStreaming).values({ title_id: titleId, providers, digital_dates: extras.digitalDates, streaming_since: since })
     .onConflictDoUpdate({ target: titleStreaming.title_id, set: { providers, digital_dates: extras.digitalDates, streaming_since: since, checked_at: sql`now()` } })
 
-  await tx.delete(titleTranslations).where(eq(titleTranslations.title_id, titleId))
+  if (!isNew) await tx.delete(titleTranslations).where(eq(titleTranslations.title_id, titleId))
   if (extras.translations.length) {
     await tx.insert(titleTranslations).values(extras.translations.map((translation) => ({
       id: `${titleId}:${translation.language}`,

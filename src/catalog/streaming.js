@@ -4,7 +4,7 @@
 // (docs/provider-register.md). It says where a title can be watched and nothing about its
 // audio: it is never used to decide whether a Tamil dub exists.
 
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { streamingProviders, titles, titleStreaming } from '../db/schema.js'
 import { isoDate, isoDateInDays } from '../helpers.js'
@@ -222,16 +222,24 @@ export function streamingLine(services, names, country = streamingCountry()) {
   return `Streaming on ${nameList(listed)}. (${countryName(country)}; source: JustWatch)`
 }
 
-// The same line for a stored title (two small reads), or null
+// What that line needs, as columns of a read of title_streaming: the title's services in the
+// country, and TMDB's names for them ({ '8': 'Netflix' }); and the line such a row gives, or null
+export function streamingColumns(country = streamingCountry()) {
+  const services = sql`${titleStreaming.providers} -> ${country}::text`
+  return {
+    services,
+    service_names: sql`(SELECT jsonb_object_agg(p.id, p.name) FROM ${streamingProviders} p WHERE p.id = ANY(ARRAY(
+      SELECT key::integer FROM jsonb_object_keys(CASE WHEN jsonb_typeof(${services}) = 'object' THEN ${services} ELSE '{}'::jsonb END) AS key
+      WHERE key ~ '^[0-9]{1,9}$')))`,
+  }
+}
+export function streamingLineOf(row, country = streamingCountry()) {
+  if (!row?.service_names) return null
+  return streamingLine(row.services, new Map(Object.entries(row.service_names).map(([id, name]) => [Number(id), name])), country)
+}
+
+// The same line for a stored title, or null
 export async function titleStreamingLine(titleId, country = streamingCountry()) {
-  const [row] = await db.select({ services: sql`${titleStreaming.providers} -> ${country}::text` })
-    .from(titleStreaming)
-    .where(eq(titleStreaming.title_id, titleId))
-  const services = row?.services
-  const ids = Object.keys(services || {}).map(Number).filter(Number.isInteger)
-  if (ids.length === 0) return null
-  const providers = await db.select({ id: streamingProviders.id, name: streamingProviders.name })
-    .from(streamingProviders)
-    .where(inArray(streamingProviders.id, ids))
-  return streamingLine(services, new Map(providers.map((provider) => [provider.id, provider.name])), country)
+  const [row] = await db.select(streamingColumns(country)).from(titleStreaming).where(eq(titleStreaming.title_id, titleId))
+  return streamingLineOf(row, country)
 }

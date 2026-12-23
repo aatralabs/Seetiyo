@@ -6,7 +6,7 @@ import { TMDBClient, serverTmdbKey, TMDB_IMAGE_BASE_URL } from './client.js'
 import { db } from '../db/index.js'
 import { isHidden } from '../db/corrections.js'
 import { titles, titleSourceRankings } from '../db/schema.js'
-import { and, eq, sql, inArray, lt, lte } from 'drizzle-orm'
+import { and, eq, getTableColumns, sql, inArray, lt, lte } from 'drizzle-orm'
 import { TRENDING_SOURCES } from '../db/source-ids.js'
 import { TAMIL_GENRE_DISCOVERY, ENGLISH_ANIMATION_FAMILY, anyOfGenres } from './genres.js'
 import { onlyInCinemas } from '../catalog/streaming.js'
@@ -239,15 +239,20 @@ const TMDBService = {
       ...(data.extras ? extrasTitleColumns(data.extras) : {}),
       updated_at: sql`now()`,
     }
-    const upsert = (runner) => runner.insert(titles).values({ id, ...columns, created_at: sql`now()` })
-      .onConflictDoUpdate({ target: titles.id, set: columns })
-      .returning()
+    // isNew: this statement made the row (created_at is never changed afterwards, and now() is
+    // the time its transaction began)
+    const upsert = async (runner) => {
+      const [{ is_new: isNew, ...row }] = await runner.insert(titles).values({ id, ...columns, created_at: sql`now()` })
+        .onConflictDoUpdate({ target: titles.id, set: columns })
+        .returning({ ...getTableColumns(titles), is_new: sql`${titles.created_at} = LOCALTIMESTAMP` })
+      return { row, isNew }
+    }
 
     try {
-      const [row] = data.extras
+      const { row } = data.extras
         ? await db.transaction(async (tx) => {
           const written = await upsert(tx)
-          await writeTitleExtras(tx, id, data.extras, { mediaType, releaseDate: columns.release_date })
+          await writeTitleExtras(tx, id, data.extras, { mediaType, releaseDate: columns.release_date, isNew: written.isNew })
           return written
         })
         : await upsert(db)
@@ -598,8 +603,10 @@ const TMDBService = {
   // stale are given at once and asked for again in the background, so a running series' status and
   // new trailers show up at the next opening; onStale() is then called, for the caller not to
   // keep this answer. releaseDate: the stored title's (how long a film's extras stay fresh).
+  // kept: what the database keeps of them, when the caller has just read it (keptDetails; null
+  // for nothing); without it they are read here.
   // null without a TMDB key or when TMDB has no such title.
-  async getDetailsExtras(tmdbId, mediaType, { releaseDate = null, onStale = () => {} } = {}) {
+  async getDetailsExtras(tmdbId, mediaType, { releaseDate = null, onStale = () => {}, kept: read } = {}) {
     if (!tmdbClient.apiKey) return null
     const cacheKey = `extras_${mediaType}_${tmdbId}`
     const ask = () => dedupe(`fetch-extras:${mediaType}:${tmdbId}`, async () => {
@@ -611,7 +618,7 @@ const TMDBService = {
     const { value, stale } = await dedupe(`extras:${mediaType}:${tmdbId}`, async () => {
       const cached = await cache.get(cacheKey)
       if (cached) return { value: cached }
-      const kept = await storedExtras(mediaType, tmdbId).catch(() => null)
+      const kept = read !== undefined ? read : await storedExtras(mediaType, tmdbId).catch(() => null)
       if (!kept) return { value: await ask() }
       if (kept.fresh) await cache.set(cacheKey, kept.value, 6 * 3600)
       else this.refreshLater(`extras of ${mediaType}/${tmdbId}`, ask)
@@ -645,9 +652,9 @@ const TMDBService = {
 
   // The Stremio `videos` list of a series, one entry per episode (specials, season 0, are
   // skipped). Kept in the database for every process (src/tmdb/details-store.js); one gone stale
-  // is given at once and asked for again in the background (onStale, as for getDetailsExtras),
-  // unless it is days old
-  async getSeriesVideos(tmdbId, { onStale = () => {} } = {}) {
+  // is given at once and asked for again in the background (onStale and kept, as for
+  // getDetailsExtras), unless it is days old
+  async getSeriesVideos(tmdbId, { onStale = () => {}, kept: read } = {}) {
     if (!tmdbClient.apiKey) return []
     const cacheKey = `videos_tv_${tmdbId}`
     const ask = () => dedupe(`fetch-videos:${tmdbId}`, async () => {
@@ -659,7 +666,7 @@ const TMDBService = {
     const { value, stale } = await dedupe(`videos:${tmdbId}`, async () => {
       const cached = await cache.get(cacheKey)
       if (cached) return { value: cached }
-      const kept = await storedVideos(tmdbId).catch(() => null)
+      const kept = read !== undefined ? read : await storedVideos(tmdbId).catch(() => null)
       if (!kept || (!kept.fresh && !(Date.now() - kept.fetchedAt?.getTime() < STALE_VIDEOS_MS))) return { value: await ask() }
       if (kept.fresh) await cache.set(cacheKey, kept.value, 3600)
       else this.refreshLater(`episodes of tv/${tmdbId}`, ask)

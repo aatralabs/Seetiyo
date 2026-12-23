@@ -3,9 +3,9 @@
 // Handles genre filtering, ranking, sorting, deduplication, and pagination
 
 import { db } from '../db/index.js'
-import { isHidden } from '../db/corrections.js'
-import { titles, languageClassifications, catalogResults, titleSourceRankings, dubDetections, remakeLinks, titlePeople } from '../db/schema.js'
-import { and, or, eq, sql, inArray, gte } from 'drizzle-orm'
+import { hiddenKeys, isHidden } from '../db/corrections.js'
+import { titles, languageClassifications, catalogResults, titleSourceRankings, dubDetections, titlePeople } from '../db/schema.js'
+import { and, eq, sql, inArray, gte } from 'drizzle-orm'
 import { LanguageClassifier, LanguageState } from '../language/index.js'
 import TMDBService from '../tmdb/service.js'
 import { TRENDING_SOURCES } from '../db/source-ids.js'
@@ -13,7 +13,8 @@ import { TMDB_IMAGE_BASE_URL, DEFAULT_IMAGE_SIZES } from '../tmdb/client.js'
 import { dubEstimate, dubThresholds, tmdbTamilSign, INDIAN_LANGUAGES } from '../language/dub-signals.js'
 import { languageName } from '../language/remake-links.js'
 import { detectTitleDub } from '../language/dub-detector.js'
-import { onlyInCinemas, titleStreamingLine } from './streaming.js'
+import { onlyInCinemas } from './streaming.js'
+import { readTitlePage } from './title-page.js'
 import { peopleNamed } from './people-search.js'
 import { TV_SERIAL } from './tv-serials.js'
 import { withinAgeLimit, genresHiddenUnder, hasHiddenGenre } from './age-rating.js'
@@ -481,44 +482,8 @@ export function applyCredits(meta, credits) {
   return meta
 }
 
-// Remake pairs a film is part of (remake_links), with names of films we store taken from
-// our database. A database problem leaves remakes out rather than failing the page.
-async function optionalRemakes(tmdbId, onIncomplete) {
-  try {
-    const pairs = await db.select().from(remakeLinks)
-      .where(or(eq(remakeLinks.original_tmdb_id, tmdbId), eq(remakeLinks.remake_tmdb_id, tmdbId)))
-    if (pairs.length === 0) return []
-    const ids = [...new Set(pairs.flatMap((p) => [p.original_tmdb_id, p.remake_tmdb_id]))]
-    const stored = await db.select({ tmdb_id: titles.tmdb_id, title: titles.title }).from(titles)
-      .where(and(eq(titles.media_type, 'movie'), inArray(titles.tmdb_id, ids)))
-    const names = new Map(stored.map((row) => [row.tmdb_id, row.title]))
-    return pairs.map((p) => ({
-      ...p,
-      original_title: names.get(p.original_tmdb_id) || p.original_title,
-      remake_title: names.get(p.remake_tmdb_id) || p.remake_title,
-    }))
-  } catch (error) {
-    console.warn(`[meta] remakes unavailable for movie/${tmdbId}: ${error.message}`)
-    onIncomplete()
-    return []
-  }
-}
-
 // How long a first opening waits for the title's dub check (getTitleMeta)
 const DUB_ON_OPEN_WAIT_MS = 400
-
-// The dub detection behind a title, for its details page: { score, signals } or null
-async function optionalDubDetection(id, onIncomplete) {
-  try {
-    const [row] = await db.select({ score: dubDetections.score, signals: dubDetections.signals })
-      .from(dubDetections).where(eq(dubDetections.id, id)).limit(1)
-    return row || null
-  } catch (error) {
-    console.warn(`[meta] dub detection unavailable for ${id}: ${error.message}`)
-    onIncomplete()
-    return null
-  }
-}
 
 // How sure the Tamil dub of a title shown as one is, as a line for its details page, or null
 // when the title isn't shown as a dub (same rules as applyDetectedDubs). Wikipedia stating
@@ -943,6 +908,19 @@ const CatalogEngine = {
     return new Map(rows.map((row) => [row.id, { meta: previewMeta(row), passes: passesUserFilters(row, null, prefs) }]))
   },
 
+  // The same for TMDB's matches of a search, with the keys of the titles the owner has hidden
+  // (hideKey), read together: { stored: Map, hidden: Set }
+  async getMatchPreviews(titleIds, prefs = {}) {
+    const rows = await db.select({ ...PREVIEW_COLUMNS, ...filterColumns(prefs), hidden: hiddenKeys })
+      .from(sql`(SELECT 1) AS one`)
+      .leftJoin(titles, inArray(titles.id, titleIds))
+    const known = rows.filter((row) => row.id !== null)
+    return {
+      stored: new Map(known.map((row) => [row.id, { meta: previewMeta(row), passes: passesUserFilters(row, null, prefs) }])),
+      hidden: new Set(rows[0].hidden),
+    }
+  },
+
   // Every match of a search in one search row, ranked: [{ id (the id the title is served
   // under), titleId }]. Matching ignores case, accents, spaces and punctuation
   // (titles.search_key).
@@ -1045,15 +1023,13 @@ const CatalogEngine = {
     })
   },
 
-  // The TMDB id of a stored title with this IMDb id, or null. (The meta route asks TMDB about
-  // an IMDb id we don't store.)
-  async tmdbIdForImdbId(imdbId, mediaType) {
-    if (!IMDB_ID_PATTERN.test(imdbId)) return null
+  // What we store for a details page, found by the id an app asks with (tt… or tmdb:<id>) and its
+  // type, or null: readTitlePage. (The meta route asks TMDB about an IMDb id we don't store.)
+  async storedPage(id, mediaType) {
+    const tmdbId = id.match(/^tmdb:(\d+)$/)?.[1]
+    if (!tmdbId && !IMDB_ID_PATTERN.test(id)) return null
     try {
-      const rows = await db.select({ tmdb_id: titles.tmdb_id }).from(titles)
-        .where(and(eq(titles.imdb_id, imdbId), eq(titles.media_type, mediaType === 'series' ? 'tv' : 'movie')))
-        .limit(1)
-      return rows[0]?.tmdb_id ?? null
+      return await readTitlePage({ mediaType: mediaType === 'series' ? 'tv' : 'movie', ...(tmdbId ? { tmdbId: parseInt(tmdbId, 10) } : { imdbId: id }) })
     } catch (error) {
       error.isDB = true
       throw error
@@ -1069,7 +1045,8 @@ const CatalogEngine = {
   // it may throw (e.g. a RateLimitError) to refuse the TMDB request.
   // options.onIncomplete: called when a part of the page (its cast, episodes, dub line…) could not
   // be had now: that answer must not be kept.
-  async getTitleMeta(canonicalId, mediaType, { beforeCacheFill, onIncomplete = () => {} } = {}) {
+  // options.page: what we store for it, when the caller has just read it (storedPage).
+  async getTitleMeta(canonicalId, mediaType, { beforeCacheFill, onIncomplete = () => {}, page = null } = {}) {
     // Validate canonical tmdb: ID format
     const tmdbMatch = canonicalId.match(/^tmdb:(\d+)$/)
     if (!tmdbMatch) {
@@ -1080,46 +1057,15 @@ const CatalogEngine = {
     const dbMediaType = mediaType === 'series' ? 'tv' : 'movie'
     const requestedTitleId = titleId(dbMediaType, tmdbId)
 
-    let titleData = null
-    let titleResult
-
-    // DB-first lookup: titles only, no languageClassifications join
+    // DB-first lookup, with everything else its page shows
     // PostgreSQL errors (including ECONNREFUSED, SQLSTATE violations) → isDB
-    try {
-      titleResult = await db.select({
-        id: titles.id,
-        tmdb_id: titles.tmdb_id,
-        title: titles.title,
-        original_title: titles.original_title,
-        overview: titles.overview,
-        release_date: titles.release_date,
-        first_air_date: titles.release_date,
-        vote_average: titles.vote_average,
-        vote_count: titles.vote_count,
-        popularity: titles.popularity,
-        media_type: titles.media_type,
-        status: titles.status,
-        last_aired: titles.last_aired,
-        series_type: titles.series_type,
-        is_adult: titles.is_adult,
-        logo_path: titles.logo_path,
-        imdb_id: titles.imdb_id,
-        tmdb_language: titles.tmdb_language,
-        genres: titles.genres,
-        poster_path: titles.poster_path,
-        backdrop_path: titles.backdrop_path,
-        updated_at: titles.updated_at,
-      })
-        .from(titles)
-        .where(eq(titles.id, requestedTitleId))
-        .limit(1)
-    } catch (error) {
-      error.isDB = true
-      throw error
-    }
+    if (page?.title.id !== requestedTitleId) page = await this.storedPage(canonicalId, mediaType)
 
-    if (titleResult.length > 0) {
-      titleData = titleResult[0]
+    let titleData = null
+    // The title was fetched from TMDB just now: the rest of its page is read again
+    let fetched = false
+    if (page) {
+      titleData = page.title
       // A stored title that is not out yet: ask TMDB again once a day when someone opens it, in
       // the background, for the next opening. Counted and limited like a new title; if it can't
       // be done, the stored copy is shown.
@@ -1129,6 +1075,7 @@ const CatalogEngine = {
           if (beforeCacheFill) beforeCacheFill()
           const refresh = TMDBService.refreshTitle(tmdbId, dbMediaType).catch((error) => console.warn(`[meta] refresh of ${requestedTitleId} failed: ${errorMessage(error)}`))
           if (age > UNRELEASED_WAIT_MS) {
+            fetched = true
             titleData = (await refresh) || titleData
           } else {
             background(refresh)
@@ -1157,6 +1104,7 @@ const CatalogEngine = {
           return null
         }
         titleData = synced
+        fetched = true
         // A foreign title new to us: judge whether it has a Tamil dub (one more TMDB request;
         // an Indian title also gets its remake and Wikipedia checks). The page waits briefly, so the dub
         // line can show on this first opening; a slow check finishes in the background.
@@ -1194,13 +1142,11 @@ const CatalogEngine = {
         return null
       }
     }
-    const id = titleId(titleData.media_type, titleData.tmdb_id)
-    const [videos, extras, remakes, detection, streaming] = await Promise.all([
-      titleData.media_type === 'tv' ? optional('Episode list', () => TMDBService.getSeriesVideos(titleData.tmdb_id, { onStale: onIncomplete })) : null,
-      optional('Details', () => TMDBService.getDetailsExtras(titleData.tmdb_id, titleData.media_type, { releaseDate: titleData.release_date, onStale: onIncomplete })),
-      titleData.media_type === 'movie' ? optionalRemakes(titleData.tmdb_id, onIncomplete) : [],
-      titleData.tmdb_language === 'ta' ? null : optionalDubDetection(id, onIncomplete),
-      optional('Streaming services', () => titleStreamingLine(id)),
+    if (fetched) page = await optional('Stored page', () => this.storedPage(canonicalId, mediaType))
+    const [videos, extras, streaming] = await Promise.all([
+      titleData.media_type === 'tv' ? optional('Episode list', () => TMDBService.getSeriesVideos(titleData.tmdb_id, { onStale: onIncomplete, kept: page?.videos })) : null,
+      optional('Details', () => TMDBService.getDetailsExtras(titleData.tmdb_id, titleData.media_type, { releaseDate: titleData.release_date, onStale: onIncomplete, kept: page?.extras })),
+      optional('Streaming services', () => page?.streamingLine()),
     ])
     if (Array.isArray(videos) && videos.length > 0) meta.videos = videos
     applyDetailsExtras(meta, extras)
@@ -1209,9 +1155,9 @@ const CatalogEngine = {
     meta.description = paragraphs(notice, meta.description)
     // below the description (Nuvio shows the story first): where it streams, then the dub
     // and remake lines
-    meta.description = paragraphs(meta.description, streaming, dubLabel(titleData, detection))
+    meta.description = paragraphs(meta.description, streaming, dubLabel(titleData, page?.detection))
     // after the details: those set the cast links, and remakes add to them
-    applyRemakes(meta, remakes, titleData.tmdb_id)
+    applyRemakes(meta, page?.remakes, titleData.tmdb_id)
 
     return meta
   },

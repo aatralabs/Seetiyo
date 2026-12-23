@@ -57,13 +57,29 @@ export const extrasFreshMs = (mediaType, extras, releaseDate, shortMs, now = Dat
 // How long a series' fetched episode list stays fresh
 export const videosFreshMs = (status) => (ENDED_SERIES.has(status) ? SETTLED_MS : RUNNING_VIDEOS_MS)
 
+// What is kept of a kind ('extras' or 'videos'), as columns of a read of title_details, and what
+// such a row says: { value, fresh, fetchedAt }, or null when nothing is kept. The value is read as
+// text and parsed only when it is used: a long series' episode list is large, and a process that
+// has it in memory does not need it.
+export const keptColumns = (kind) => ({
+  [`${kind}_text`]: sql`${titleDetails[kind]}::text`,
+  [`${kind}_fresh`]: sql`COALESCE(${titleDetails[`${kind}_fresh_until`]} > now(), false)`,
+  [`${kind}_fetched_at`]: titleDetails[`${kind}_fetched_at`],
+})
+export function keptDetails(row, kind) {
+  const text = row?.[`${kind}_text`]
+  if (!text || text === 'null') return null
+  let value
+  return {
+    get value() { return value ??= JSON.parse(text) },
+    fresh: row[`${kind}_fresh`],
+    fetchedAt: row[`${kind}_fetched_at`],
+  }
+}
+
 async function stored(kind, mediaType, tmdbId) {
-  const [row] = await db.select({
-    value: titleDetails[kind],
-    fresh: sql`COALESCE(${titleDetails[`${kind}_fresh_until`]} > now(), false)`,
-    fetchedAt: titleDetails[`${kind}_fetched_at`],
-  }).from(titleDetails).where(eq(titleDetails.title_id, titleId(mediaType, tmdbId))).limit(1)
-  return row?.value ? row : null
+  const [row] = await db.select(keptColumns(kind)).from(titleDetails).where(eq(titleDetails.title_id, titleId(mediaType, tmdbId))).limit(1)
+  return keptDetails(row, kind)
 }
 
 // What is kept of a title's extras, or of a series' episode list: { value, fresh, fetchedAt }, or

@@ -35,6 +35,8 @@ let checkedAt = -Infinity
 // The revision read under way, if any ({ seq, promise }), and how many have been begun
 let checking = null
 let readsBegun = 0
+// A read asked for a moment ago and not begun yet, if any
+let soon = null
 
 const revisionSql = sql`COALESCE((SELECT (value #>> '{}')::bigint FROM derived_values WHERE key = ${REVISION_KEY}), 0)`
 
@@ -70,6 +72,16 @@ function readRevision() {
   return promise
 }
 
+// A read begun after this call, shared by everyone who asks before it begins: a page that needs a
+// value in a dozen places asks for all of them at once
+function readRevisionSoon() {
+  soon ??= Promise.resolve().then(() => {
+    soon = null
+    return readRevision()
+  })
+  return soon
+}
+
 // Reads the revision when it was last read more than CHECK_MS ago. A request relies only on a
 // read begun at most CHECK_MS before it came: one under way since longer (a slow database) is
 // not joined, a new one is begun. now: a read begun after this call, so it sees every rebuild
@@ -81,8 +93,7 @@ async function checkRevision({ now = false } = {}) {
     await (checking && askedAt - checking.readAt < CHECK_MS ? checking.promise : readRevision())
     return
   }
-  const asked = readsBegun
-  await (checking && checking.seq > asked ? checking.promise : readRevision())
+  await readRevisionSoon()
 }
 
 // The value kept under key, or build()'s, kept for next time. build must return plain JSON.
