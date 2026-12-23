@@ -127,6 +127,54 @@ describe('the page of a stored title is read in one trip', () => {
     expect((await CatalogEngine.storedPage('tt9980020', 'series')).videos).toBeUndefined()
   })
 
+  // (text that does not compress: what counts for a long one is the stored size)
+  const longList = (episodes) => Array.from({ length: episodes }, (_, index) => ({ ...episode, id: `tt9980020:1:${index + 1}`, episode: index + 1, title: `அத்தியாயம் "${index + 1}" ${createHash('sha256').update(String(index)).digest('hex')}` }))
+  const keepList = (videos, more = {}) => db.update(titleDetails).set({ videos, ...more }).where(eq(titleDetails.title_id, `tv_tmdb_${SERIES}`))
+  const hoursAgo = (hours) => ({ videos_fresh_until: sql`now() - interval '1 hour'`, videos_fetched_at: sql`now() - ${`${hours} hours`}::interval` })
+
+  it('a very long episode list goes out as it is kept: it is not taken apart and put together again', async () => {
+    const videos = longList(3000)
+    await keepList(videos)
+    const parse = vi.spyOn(JSON, 'parse')
+    const stringify = vi.spyOn(JSON, 'stringify')
+    const answers = [await app.request('/meta/series/tt9980020.json'), await app.request('/meta/series/tt9980020.json')]
+    const largest = [Math.max(...parse.mock.calls.map(([text]) => String(text).length)), Math.max(0, ...stringify.mock.results.map(({ value }) => value?.length ?? 0))]
+    vi.mocked(parse).mockRestore()
+    vi.mocked(stringify).mockRestore()
+    expect(Math.max(...largest)).toBeLessThan(100_000)
+    for (const answer of answers) {
+      expect(answer.headers.get('content-type')).toBe('application/json')
+      expect(answer.headers.get('cache-control')).toBe('public, max-age=300')
+      const { meta } = await answer.json()
+      expect(meta).toMatchObject({ id: 'tt9980020', name: 'A Series', description: 'Long.' })
+      expect(meta.videos).toEqual(videos)
+    }
+  })
+
+  it('a list of thousands of episodes, which the daily update fetches again, is not fetched by opening its page', async () => {
+    const fetched = vi.spyOn(TMDBService, 'fetchSeriesVideos').mockResolvedValue({ videos: [episode], written: Promise.resolve(true) })
+    const huge = longList(4000)
+    await keepList(huge, hoursAgo(30))
+    const page = await open('series/tt9980020')
+    expect(page.meta.videos).toHaveLength(4000)
+    expect(page.cache).toBe('public, max-age=300')
+    expect(fetched).not.toHaveBeenCalled()
+    // the update has missed it: the page has it fetched
+    titleCache.clear()
+    await keepList(huge, hoursAgo(40))
+    const late = await open('series/tt9980020')
+    expect(late.meta.videos).toHaveLength(4000)
+    expect(late.cache).toBe('no-store')
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(1))
+  })
+
+  it('a daily show of a thousand episodes still has new ones the same day', async () => {
+    const fetched = vi.spyOn(TMDBService, 'fetchSeriesVideos').mockResolvedValue({ videos: [episode], written: Promise.resolve(true) })
+    await keepList(longList(1000), hoursAgo(7))
+    expect((await open('series/tt9980020')).meta.videos).toHaveLength(1000)
+    await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(1))
+  })
+
   it('an IMDb id under the other type is not this title', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(new Response(JSON.stringify({ movie_results: [], tv_results: [] }), { status: 200, headers: { 'content-type': 'application/json' } }))
     expect((await open('series/tt9980001')).status).toBe(404)

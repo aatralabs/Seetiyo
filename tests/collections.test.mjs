@@ -4,14 +4,16 @@ import { Buffer } from 'node:buffer'
 import { deflateRawSync } from 'node:zlib'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { eq, inArray } from 'drizzle-orm'
+import pg from 'pg'
 import app, { clearManifestCache } from '../src/api/index.js'
 import { db } from '../src/db/index.js'
 import { titles, languageClassifications, people, titlePeople, catalogResults, streamingProviders, titleStreaming } from '../src/db/schema.js'
 import {
   COLLECTION_KINDS, collectionKeys, collectionChoices, normalizeCollections, packCollections, unpackCollections, parseTile, CollectionsError,
-  MAX_OWN_COLLECTIONS, MAX_TILES, MAX_CHOSEN_TILES,
+  MAX_OWN_COLLECTIONS, MAX_TILES, MAX_CHOSEN_TILES, workOutTiles,
 } from '../src/catalog/collections.js'
 import { BROWSE_CATALOGS, discoverKey, clearBrowseCache } from '../src/catalog/browse.js'
+import { forgetDerivedValues } from '../src/db/derived.js'
 import { todayInIndia } from '../src/helpers.js'
 import { deepavaliDate } from '../src/catalog/festivals.js'
 import { ADDON_ID } from '../src/version.js'
@@ -128,6 +130,28 @@ describe('the collections file', () => {
     clearManifestCache()
   })
   afterAll(cleanup)
+
+  // On Cloudflare a new process starts every few minutes: none should go through the whole library
+  // for one request
+  it('the tiles are worked out once for every process: a new one reads what was kept, not the library', async () => {
+    await forgetDerivedValues()
+    await workOutTiles()
+    const before = await collectionsOf()
+    expect(before).toHaveLength(7)
+    vi.resetModules()
+    const { default: newProcess } = await import('../src/api/index.js')
+    const asked = vi.spyOn(pg.Client.prototype, 'query')
+    try {
+      expect(await (await newProcess.request('/collections.json')).json()).toEqual(before)
+      const tiles = await (await newProcess.request('/api/config/tiles', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json()
+      expect(tiles.readyMade.streaming).toEqual(['ott:all', 'ott:sunnxt'])
+      const statements = asked.mock.calls.map(([query]) => (typeof query === 'string' ? query : query.text))
+      expect(statements.filter((text) => /\btitles\b/.test(text))).toEqual([])
+      expect(statements.length).toBeLessThanOrEqual(2)
+    } finally {
+      asked.mockRestore()
+    }
+  })
 
   it('holds the seven collections, the streaming one pinned to the top, in a form both Nuvio apps accept', async () => {
     const res = await app.request('/collections.json')

@@ -27,6 +27,11 @@ export const RUNNING_VIDEOS_MS = 6 * 60 * 60_000
 // An episode list older than this is not shown while a new one is fetched: a daily serial would be
 // days behind. The daily fill fetches a running series' list about once a day
 export const STALE_VIDEOS_MS = 3 * DAY_MS
+// A list of some thousand episodes (more characters of JSON than HUGE_LIST_CHARS) takes a dozen
+// requests and long computing to fetch: the daily fill's is used for this long, a run missed
+// allowed for, before a page being opened has it fetched
+export const HUGE_LIST_CHARS = 600_000
+export const HUGE_VIDEOS_MS = 36 * 60 * 60_000
 // A settled title's extras, and an ended series' episode list: until the six-month step fetches
 // the title again
 export const SETTLED_MS = REFRESH_AFTER_DAYS * DAY_MS
@@ -58,9 +63,9 @@ export const extrasFreshMs = (mediaType, extras, releaseDate, shortMs, now = Dat
 export const videosFreshMs = (status) => (ENDED_SERIES.has(status) ? SETTLED_MS : RUNNING_VIDEOS_MS)
 
 // What is kept of a kind ('extras' or 'videos'), as columns of a read of title_details, and what
-// such a row says: { value, fresh, fetchedAt }, or null when nothing is kept. The value is read as
-// text and parsed only when it is used: a long series' episode list is large, and a process that
-// has it in memory does not need it.
+// such a row says: { value, text, fresh, fetchedAt }, or null when nothing is kept. The value is
+// read as text and parsed only when it is used: a long series' episode list is large, and is
+// given out as that text.
 export const keptColumns = (kind) => ({
   [`${kind}_text`]: sql`${titleDetails[kind]}::text`,
   [`${kind}_fresh`]: sql`COALESCE(${titleDetails[`${kind}_fresh_until`]} > now(), false)`,
@@ -72,6 +77,7 @@ export function keptDetails(row, kind) {
   let value
   return {
     get value() { return value ??= JSON.parse(text) },
+    text,
     fresh: row[`${kind}_fresh`],
     fetchedAt: row[`${kind}_fetched_at`],
   }

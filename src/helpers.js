@@ -1,5 +1,33 @@
 // Small helpers the server shares. This file imports nothing, so any file may use it.
 
+// A large piece of JSON kept as it was read (a long series' episode list, some MB): taking it
+// apart and putting it together again costs more computing than the rest of its answer. bytes:
+// its text in UTF-8, made once, for jsonBody. Turned into JSON in any other way it is its value.
+export class JsonText {
+  constructor(text) {
+    this.bytes = new TextEncoder().encode(text)
+  }
+
+  toJSON() {
+    return JSON.parse(new TextDecoder().decode(this.bytes))
+  }
+}
+
+// { [name]: value } as the body of a JSON answer, value being an object of which one property may
+// be a JsonText: a string, or bytes in which that property comes last, as it was read
+export function jsonBody(name, value) {
+  const raw = Object.keys(value).find((key) => value[key] instanceof JsonText)
+  if (!raw) return JSON.stringify({ [name]: value })
+  const { [raw]: large, ...rest } = value
+  const start = JSON.stringify({ [name]: rest }).slice(0, -2) // without the two closing brackets
+  const head = new TextEncoder().encode(`${start}${start.endsWith('{') ? '' : ','}${JSON.stringify(raw)}:`)
+  const body = new Uint8Array(head.length + large.bytes.length + 2)
+  body.set(head)
+  body.set(large.bytes, head.length)
+  body.fill(0x7d, head.length + large.bytes.length) // }}
+  return body
+}
+
 // A map whose values are kept for a while. max: the most values kept; past it the oldest
 // set goes first.
 export class TtlCache {

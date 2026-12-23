@@ -17,6 +17,7 @@ import TMDBService from '../tmdb/service.js'
 import { SYNC_TASKS, runSync, refreshCatalogs, runDubDetection, runRemakeLinks, runArchive, worstOutcome } from './tasks.js'
 import { withJobLock } from './job-lock.js'
 import { workOutDiscoverValues } from '../catalog/browse.js'
+import { workOutTiles } from '../catalog/collections.js'
 import { forgetDerivedValues } from '../db/derived.js'
 
 // Tasks that fetch from TMDB or rewrite rows: one at a time for the whole database
@@ -98,10 +99,10 @@ async function main() {
     const note = `${task}: a step was partly done (the owner page shows what went wrong)`
     console.warn(process.env.GITHUB_ACTIONS === 'true' ? `::warning title=Seetiyo update::${note}` : `[sync] ${note}`)
   }
-  // The Discover drop-downs and services, forgotten when the rows were rebuilt, are worked out
-  // here, so no visitor's request has to (on Cloudflare, one may not take that long). They are
-  // forgotten once more first: a visitor's request may have worked one out, and kept it, while
-  // the job was still changing the library.
+  // The Discover drop-downs, the services and the collections' tiles, forgotten when the rows
+  // were rebuilt, are worked out here, so no visitor's request has to (on Cloudflare, one may
+  // not take that long). They are forgotten once more first: a visitor's request may have worked
+  // one out, and kept it, while the job was still changing the library.
   // Not forgotten, a value worked out from the library as it was could be given for up to a
   // day: the job fails (red on GitHub). Not worked out, the first visitor's request does it: a
   // warning on GitHub.
@@ -116,6 +117,7 @@ async function main() {
   }
   try {
     await workOutDiscoverValues()
+    await workOutTiles()
   } catch (error) {
     const note = `could not work out the Discover lists: ${error.message}`
     console.warn(inActions ? `::warning title=Seetiyo update::${note}` : `[sync] ${note}`)

@@ -12,10 +12,10 @@ import { TAMIL_GENRE_DISCOVERY, ENGLISH_ANIMATION_FAMILY, anyOfGenres } from './
 import { onlyInCinemas } from '../catalog/streaming.js'
 import { classifyFromPrimaryLanguage } from '../language/classification-service.js'
 import { extrasTitleColumns, writeTitleExtras } from './extras-store.js'
-import { storedExtras, storedVideos, keepExtras, keepVideos, extrasFreshMs, videosFreshMs, OPENED_EXTRAS_MS, STALE_VIDEOS_MS } from './details-store.js'
+import { storedExtras, storedVideos, keepExtras, keepVideos, extrasFreshMs, videosFreshMs, OPENED_EXTRAS_MS, STALE_VIDEOS_MS, HUGE_LIST_CHARS, HUGE_VIDEOS_MS } from './details-store.js'
 import { background } from '../runtime.js'
 import { errorMessage } from '../db/health.js'
-import { envInt, IMDB_ID_PATTERN, isoDate, isoDateInDays, titleId } from '../helpers.js'
+import { envInt, IMDB_ID_PATTERN, isoDate, isoDateInDays, JsonText, titleId } from '../helpers.js'
 
 // Tamil titles to collect per trending list, and how deep to scan (TMDB serves up to 500 pages)
 const TRENDING_TARGET = 40
@@ -75,6 +75,9 @@ if (!TMDB_API_KEY) {
 }
 
 export const tmdbClient = new TMDBClient(TMDB_API_KEY)
+
+// An episode list of more characters of JSON than this is given as it is kept, not taken apart
+const LONG_LIST_CHARS = 100_000
 
 // Caching layer: in-memory LRU with per-entry TTL (bounded so arbitrary
 // request IDs cannot grow memory without limit). Redis can replace it later.
@@ -653,7 +656,7 @@ const TMDBService = {
   // The Stremio `videos` list of a series, one entry per episode (specials, season 0, are
   // skipped). Kept in the database for every process (src/tmdb/details-store.js); one gone stale
   // is given at once and asked for again in the background (onStale and kept, as for
-  // getDetailsExtras), unless it is days old
+  // getDetailsExtras), unless it is days old. A long list is given as the JsonText it is kept as
   async getSeriesVideos(tmdbId, { onStale = () => {}, kept: read } = {}) {
     if (!tmdbClient.apiKey) return []
     const cacheKey = `videos_tv_${tmdbId}`
@@ -667,10 +670,13 @@ const TMDBService = {
       const cached = await cache.get(cacheKey)
       if (cached) return { value: cached }
       const kept = read !== undefined ? read : await storedVideos(tmdbId).catch(() => null)
-      if (!kept || (!kept.fresh && !(Date.now() - kept.fetchedAt?.getTime() < STALE_VIDEOS_MS))) return { value: await ask() }
-      if (kept.fresh) await cache.set(cacheKey, kept.value, 3600)
+      const age = kept ? Date.now() - kept.fetchedAt?.getTime() : NaN
+      if (!kept || (!kept.fresh && !(age < STALE_VIDEOS_MS))) return { value: await ask() }
+      const fresh = kept.fresh || (kept.text.length > HUGE_LIST_CHARS && age < HUGE_VIDEOS_MS)
+      const videos = kept.text.length > LONG_LIST_CHARS ? new JsonText(kept.text) : kept.value
+      if (fresh) await cache.set(cacheKey, videos, 3600)
       else this.refreshLater(`episodes of tv/${tmdbId}`, ask)
-      return { value: kept.value, stale: !kept.fresh }
+      return { value: videos, stale: !fresh }
     })
     if (stale) onStale()
     return value

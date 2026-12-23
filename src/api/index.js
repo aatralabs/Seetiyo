@@ -31,7 +31,7 @@ import { statusPageUrl } from './status.js'
 import { SEARCH_ENABLED_CATALOG_IDS, browseCatalogIds, buildUserManifest, getManifest } from './manifest.js'
 import configureRoutes, { configurePage, savedLinkInfo } from './configure-routes.js'
 import pagesRoutes, { homePage } from './pages-routes.js'
-import { IMDB_ID_PATTERN, TtlCache, searchText } from '../helpers.js'
+import { IMDB_ID_PATTERN, TtlCache, jsonBody, searchText } from '../helpers.js'
 import { countRequest, countUsage, usageDue, writeUsage } from './usage.js'
 import { EDGE_TAGS } from '../worker/edge-tags.js'
 
@@ -487,7 +487,8 @@ async function serveMeta(c, { userKey, ageLimit = null }) {
     }
     if (!stored.get(titleId)?.passes) return c.json({ meta: null }, 404)
   }
-  return c.json({ meta })
+  // (a long episode list goes out as it was read)
+  return c.body(jsonBody('meta', meta), 200, { 'Content-Type': 'application/json' })
 }
 
 // ============ Logo, icons and background (public/) ============

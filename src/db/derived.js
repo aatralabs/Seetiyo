@@ -1,7 +1,8 @@
 // Values worked out from the whole library that requests keep needing: the Discover
-// drop-downs, the streaming services on offer, the stars whose birthday is known. Working one
-// out reads hundreds of KB, so each is kept in the derived_values table as well as in memory:
-// a new server process (on Cloudflare, a new copy every few minutes) reads a few KB instead.
+// drop-downs, the streaming services on offer, the stars whose birthday is known, the tiles of the
+// collections. Working one out reads hundreds of KB, so each is kept in the derived_values table
+// as well as in memory: a new server process (on Cloudflare, a new copy every few minutes) reads
+// much less instead.
 // The update jobs forget them when they rebuild the rows (forgetDerivedValues) and work them out
 // again at the end of their run; one older than a day is worked out again when asked for.
 

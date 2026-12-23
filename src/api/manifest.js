@@ -9,7 +9,6 @@ import { ALL_CATALOGS, CATALOG_IDS, catalogById, getCatalogType } from '../catal
 import {
   BROWSE_CATALOGS, DEFAULT_DISCOVER, discoverKey, advertisedBrowseCatalogs, filterRowInfo, clearBrowseCache,
 } from '../catalog/browse.js'
-import { clearCollectionsCache } from '../catalog/collections.js'
 import { AGE_LIMITS } from '../catalog/age-rating.js'
 import { SEARCH_ROW_IDS, DEFAULT_ROW_IDS, listRowInfo } from '../config/user-config.js'
 import { statusPageUrl } from './status.js'
@@ -41,7 +40,6 @@ const manifestCache = new TtlCache(MANIFEST_TTL_MS) // 'availability' and 'manif
 export function clearManifestCache() {
   manifestCache.clear()
   clearBrowseCache()
-  clearCollectionsCache()
 }
 
 async function catalogAvailability() {

@@ -20,7 +20,7 @@ import { TV_SERIAL } from './tv-serials.js'
 import { withinAgeLimit, genresHiddenUnder, hasHiddenGenre } from './age-rating.js'
 import { errorMessage } from '../db/health.js'
 import { background } from '../runtime.js'
-import { IMDB_ID_PATTERN, isoDate, isoDateInDays, paragraphs, titleId } from '../helpers.js'
+import { IMDB_ID_PATTERN, isoDate, isoDateInDays, JsonText, paragraphs, titleId } from '../helpers.js'
 
 // The rows, in their order on the home screen and the setup page: what each one holds
 // (filter) and how it is ordered (sort). The names here are the ones the apps show. A row's
@@ -1148,7 +1148,7 @@ const CatalogEngine = {
       optional('Details', () => TMDBService.getDetailsExtras(titleData.tmdb_id, titleData.media_type, { releaseDate: titleData.release_date, onStale: onIncomplete, kept: page?.extras })),
       optional('Streaming services', () => page?.streamingLine()),
     ])
-    if (Array.isArray(videos) && videos.length > 0) meta.videos = videos
+    if (videos instanceof JsonText || videos?.length > 0) meta.videos = videos
     applyDetailsExtras(meta, extras)
     // Not out yet: said first, where it is read before Play is pressed
     const notice = releaseNotice(titleData)

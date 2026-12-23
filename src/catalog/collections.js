@@ -28,6 +28,7 @@ import { Buffer } from 'node:buffer'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
+import { derivedValue } from '../db/derived.js'
 import { titles, languageClassifications } from '../db/schema.js'
 import { TMDB_IMAGE_BASE_URL } from '../tmdb/client.js'
 import { coverLink } from './covers.js'
@@ -39,7 +40,7 @@ import {
 } from './browse.js'
 import { serviceRank } from './streaming.js'
 import { FESTIVALS, isFestivalRelease } from './festivals.js'
-import { slug, tidyName, TtlCache } from '../helpers.js'
+import { slug, tidyName } from '../helpers.js'
 
 // The collections on offer, in the order they are written to the file. pinned: Nuvio keeps
 // the collection above the home rows unless the person asks otherwise.
@@ -322,18 +323,30 @@ function decadeTiles({ lists, films, shows }) {
 
 const KIND_TILES = { streaming: streamingTiles, occasions: occasionTiles, stars: peopleTiles, directors: peopleTiles, composers: peopleTiles, genres: genreTiles, decades: decadeTiles }
 
-const catalogCache = new TtlCache(10 * 60 * 1000) // language -> tile catalog
-
-export function clearCollectionsCache() {
-  catalogCache.clear()
-}
-
 // Every tile the library has to offer, and the tiles of each ready-made collection, in their
-// order. Kept for ten minutes.
+// order. Worked out from the whole library, so it is a derived value (src/db/derived.js): the
+// update jobs work it out at the end of their run (workOutTiles), and a request reads some tens of KB.
+// Give it another key when what is kept here changes its form.
 //   { lists: Map "<facet>:<m|s>" -> list, tiles: Map tile id -> tile, readyMade: Map key -> [tile id] }
 async function tileCatalog(language) {
-  const cached = catalogCache.get(language)
-  if (cached) return cached
+  const kept = await derivedValue(`collection-tiles:${language}`, () => findTiles(language))
+  const listIds = new Set(kept.lists)
+  return {
+    lists: new Map(BROWSE_CATALOGS.filter((catalog) => listIds.has(catalog.id)).map((catalog) => [`${catalog.facet}:${catalog.media}`, catalog])),
+    tiles: new Map(kept.tiles.map((tile) => [tile.id, tile])),
+    readyMade: new Map(kept.readyMade),
+  }
+}
+
+// Works the tiles out and keeps them, so that the first request after an update job does not
+// have to: the end of a job run
+export async function workOutTiles() {
+  for (const language of Object.keys(LANGUAGES)) await tileCatalog(language)
+}
+
+// What is kept of them, as plain JSON:
+//   { lists: [id of a list with something to offer], tiles: [tile], readyMade: [[key, [tile id]]] }
+async function findTiles(language) {
   const advertised = (await advertisedBrowseCatalogs()).filter((catalog) => catalog.language === language)
   // the Tamil lists: the tiles open the dubs through them (dubbedChoice), not through the
   // lists of dubs a person can put on Discover
@@ -341,13 +354,11 @@ async function tileCatalog(language) {
   const [films, shows] = await Promise.all([libraryByVotes(language, 'm'), libraryByVotes(language, 's')])
   // each kind only reads what it is given, so they are worked out together
   const found = await Promise.all(COLLECTION_KINDS.map((kind) => KIND_TILES[kind.key]({ language, lists, films, shows }, kind.key)))
-  const tiles = new Map()
-  const readyMade = new Map()
-  COLLECTION_KINDS.forEach((kind, i) => {
-    for (const tile of found[i].tiles) tiles.set(tile.id, tile)
-    readyMade.set(kind.key, found[i].ready)
-  })
-  return catalogCache.set(language, { lists, tiles, readyMade })
+  return {
+    lists: [...lists.values()].map((list) => list.id),
+    tiles: found.flatMap((kind) => kind.tiles),
+    readyMade: COLLECTION_KINDS.map((kind, i) => [kind.key, found[i].ready]),
+  }
 }
 
 // Tiles for people chosen by hand who are not among the ready-made ones: Map tile id -> tile.

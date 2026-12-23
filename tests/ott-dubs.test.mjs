@@ -8,7 +8,6 @@ import app, { clearManifestCache } from '../src/api/index.js'
 import { db } from '../src/db/index.js'
 import { titles, languageClassifications, catalogResults, streamingProviders, titleStreaming, dubDetections } from '../src/db/schema.js'
 import { clearBrowseCache } from '../src/catalog/browse.js'
-import { clearCollectionsCache } from '../src/catalog/collections.js'
 import { clearClassifications } from './setup/fixtures.mjs'
 
 const flat = { kinds: ['flatrate'], since: null }
@@ -51,7 +50,6 @@ async function cleanup() {
   await db.delete(streamingProviders)
   clearManifestCache()
   clearBrowseCache()
-  clearCollectionsCache()
 }
 
 describe('Tamil dubs on the streaming services', () => {
@@ -70,7 +68,6 @@ describe('Tamil dubs on the streaming services', () => {
     }
     clearManifestCache()
     clearBrowseCache()
-    clearCollectionsCache()
   })
   afterAll(cleanup)
 
