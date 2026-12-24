@@ -22,8 +22,8 @@
 // titles it names are checked and shown as dubs, and a series from abroad it doesn't name needs
 // a Tamil sign of its own. It also reads AniLumi's list of anime dubs, and knows the Indian films
 // certified in Tamil and some titles checked one by one (stated-dubs.js). DUB_LIST=off turns all
-// of these off. With a key for it, it also looks for Indian films with Tamil audio on a streaming
-// service in India, and asks last which titles that rest on the estimate alone have it
+// of these off. With a key for it, it also looks for Indian films and series with Tamil audio on a
+// streaming service in India, and asks last which titles that rest on the estimate alone have it
 // (streaming-audio.js).
 // Scoring lives in dub-signals.js. DUB_REMAKE_CHECK=off turns the remake check off,
 // DUB_WIKIPEDIA=off the Wikipedia check.
@@ -631,21 +631,21 @@ export async function detectTamilDubs({
     stated: (mediaType, tmdbId) => statedSignal(stated, mediaType, tmdbId),
   })
   const statedIds = (mediaType) => [...(stated ?? [])].filter(([id, signal]) => signal.stated_dub && id.startsWith(`${mediaType}_`)).map(([id]) => Number(id.split('_').at(-1)))
-  // Indian films with Tamil audio on a streaming service in India: checked and added like the
-  // titles the list names
-  const { found: streaming, stats: streamingStats } = await findStreamingDubs({ log, ...audioPages })
-  const streamingSignal = (tmdbId) => (streaming.has(tmdbId) ? { audio_tamil: streaming.get(tmdbId), audio_checked: isoDate() } : {})
+  // Indian films and series with Tamil audio on a streaming service in India: checked and added
+  // like the titles the list names
+  const { found: streaming, stats: streamingStats } = await findStreamingDubs({ series: maxSeriesChecks > 0, log, ...audioPages })
+  const streamingSignal = (mediaType, tmdbId) => (streaming[mediaType].has(tmdbId) ? { audio_tamil: streaming[mediaType].get(tmdbId), audio_checked: isoDate() } : {})
   const film = {
     mediaType: 'movie',
     fetchDetails: (id) => client.getMovieDubDetails(id),
-    extractSignals: (details, tmdbId) => ({ ...extractDubSignals(details), ...sourcesOf('movie', tmdbId), ...streamingSignal(tmdbId) }),
+    extractSignals: (details, tmdbId) => ({ ...extractDubSignals(details), ...sourcesOf('movie', tmdbId), ...streamingSignal('movie', tmdbId) }),
     refineSignals: refineFilm,
     syncTitle,
   }
   const show = {
     mediaType: 'tv',
     fetchDetails: (id) => client.getSeriesDubDetails(id),
-    extractSignals: (details, tmdbId) => ({ ...extractTvDubSignals(details), ...sourcesOf('tv', tmdbId) }),
+    extractSignals: (details, tmdbId) => ({ ...extractTvDubSignals(details), ...sourcesOf('tv', tmdbId), ...streamingSignal('tv', tmdbId) }),
     syncTitle: syncSeries,
   }
   // The titles of one kind that the list or a source names, with a budget of their own: those
@@ -661,13 +661,13 @@ export async function detectTamilDubs({
   const movieDiscovery = await discoverDubCandidates(client, { log })
 
   const movies = await checkCandidates({ ...shared, ...film, candidates: movieDiscovery.ids, maxChecks })
-  await checkListed(film, [...new Set([...streaming.keys(), ...statedIds('movie'), ...(list?.knownFilms ?? [])])], maxChecks, movies)
+  await checkListed(film, [...new Set([...streaming.movie.keys(), ...statedIds('movie'), ...(list?.knownFilms ?? [])])], maxChecks, movies)
   if (findRemake) await backfillRemakeChecks({ findRemake, limit: remakeBackfill, log, stats: remakeStats, guard })
   const seriesDiscovery = maxSeriesChecks > 0 ? await discoverSeriesDubCandidates(client, { log }) : noDiscovery
   const series = maxSeriesChecks > 0
     ? await checkCandidates({ ...shared, ...show, candidates: seriesDiscovery.ids, maxChecks: maxSeriesChecks })
     : { discovered: 0, due: 0, checked: 0, added_titles: 0, likely_dubs: 0, failed: 0, stopped: 0 }
-  if (maxSeriesChecks > 0) await checkListed(show, [...new Set([...statedIds('tv'), ...(list?.series ?? [])])], maxSeriesChecks, series)
+  if (maxSeriesChecks > 0) await checkListed(show, [...new Set([...streaming.tv.keys(), ...statedIds('tv'), ...(list?.series ?? [])])], maxSeriesChecks, series)
 
   // Checks no discovery brought back, made again before they get too old to keep
   const rechecks = { checked: 0, failed: 0, stopped: 0 }
@@ -718,6 +718,6 @@ export async function detectTamilDubs({
   }
   if (outage.stopped && stats.checked === 0) throw new Error(`dub checks stopped: ${FAILS_BEFORE_STOP} in a row failed and none succeeded (${stats.failed} failed)`)
   const line = (label, s) => `${label}: ${s.discovered} candidates, ${s.checked} checked, ${s.likely_dubs} likely dubs, ${s.added_titles} added, ${s.failed} failed${s.stopped ? `, ${s.stopped} left after failures in a row` : ''}`
-  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed${list ? ` | list of Tamil dubs: ${list.films.size} films and ${list.series.size} series, ${listStats.list_lookups} titles looked up, ${listStats.list_left} left, ${listStats.list_changed} checks changed` : ''}${stated ? ` | ${statedIds('movie').length + statedIds('tv').length} dubs stated by other sources, ${statedStats.anime_found} of AniLumi's ${statedStats.anime_dubs} anime found` : ''}${streamingStats.audio_pages ? ` | films on streaming services: ${streamingStats.audio_pages} pages read, ${streamingStats.audio_films} films with Tamil audio` : ''}${streamingAudio.audio_checks ? ` | streaming audio: ${streamingAudio.audio_checks} titles asked about, ${streamingAudio.audio_dubs} with Tamil` : ''} | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
+  log.log?.(`[dubs] ${line('films', movies)} | ${line('series', series)} | ${remakeStats.remake_checks} remake checks, ${remakeStats.remakes} Tamil remakes, ${remakeStats.remake_failures} failed${guard.stopped ? `, ${remakeStats.remake_skipped} left after failures in a row` : ''} | Wikipedia: ${wikipedia.wikipedia_checks} read, ${wikipedia.wikipedia_dubs} state a Tamil dub, ${wikipedia.wikipedia_failures} failed${list ? ` | list of Tamil dubs: ${list.films.size} films and ${list.series.size} series, ${listStats.list_lookups} titles looked up, ${listStats.list_left} left, ${listStats.list_changed} checks changed` : ''}${stated ? ` | ${statedIds('movie').length + statedIds('tv').length} dubs stated by other sources, ${statedStats.anime_found} of AniLumi's ${statedStats.anime_dubs} anime found` : ''}${streamingStats.audio_pages ? ` | streaming services: ${streamingStats.audio_pages} pages read, ${streamingStats.audio_films} films and ${streamingStats.audio_series} series with Tamil audio` : ''}${streamingAudio.audio_checks ? ` | streaming audio: ${streamingAudio.audio_checks} titles asked about, ${streamingAudio.audio_dubs} with Tamil` : ''} | ${rechecks.checked} old checks made again${rechecks.failed ? `, ${rechecks.failed} failed` : ''} | ${rescored} rescored`)
   return stats
 }

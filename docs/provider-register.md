@@ -91,8 +91,8 @@ The addon's logo, icons and background are files on the server itself (`public/`
 
 | | |
 |---|---|
-| Requests | `GET /shows/search/filters`, the Indian films on the services by language, `STREAMING_AUDIO_PAGES` pages a dub run (10); and `GET /shows/{type}/{TMDB id}?country=in` for up to `STREAMING_AUDIO_PER_RUN` titles (20), each again after 90 days. Nothing about your server's users is sent. |
-| Read for | Which Indian films, and which titles that rest on the estimate alone, have Tamil audio on a streaming service in India (`src/language/streaming-audio.js`) |
+| Requests | `GET /shows/search/filters`, the Indian films and series on the services by language, `STREAMING_AUDIO_PAGES` pages a dub run (10); and `GET /shows/{type}/{TMDB id}?country=in` for up to `STREAMING_AUDIO_PER_RUN` titles (20), each again after 90 days. Nothing about your server's users is sent. |
+| Read for | Which Indian films and series, and which titles that rest on the estimate alone, have Tamil audio on a streaming service in India (`src/language/streaming-audio.js`) |
 | Kept | In `dub_detections.signals`: the name of the service with Tamil audio, or that it streams without it, and the date. In `app_settings`: how far the pages were read. Nothing else of the answers. |
 | Shown | "Tamil dub: Tamil audio on JioHotstar in India" on details pages |
 | Terms | [Terms](https://developers.movieofthenight.com/terms-and-conditions) as of 2026-12-07: use in applications and storing are allowed, commercial use too. **Not allowed:** training or improving models with the data, and publishing or passing it on as data. The key must stay private. |

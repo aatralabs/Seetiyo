@@ -2,8 +2,8 @@
 // (dub-detector.js). Asked of the Streaming Availability API by Movie of the Night, which lists
 // the audio languages of a title on each service, by TMDB id. Only with a key of your own
 // (STREAMING_AVAILABILITY_KEY). Each dub run asks in two ways:
-//   findStreamingDubs: the Telugu, Malayalam, Hindi and Kannada films on the services, 20 to a
-//     page (STREAMING_AUDIO_PAGES a run), to find dubs nothing else names;
+//   findStreamingDubs: the Telugu, Malayalam, Hindi and Kannada films and series on the services,
+//     20 to a page (STREAMING_AUDIO_PAGES a run), to find dubs nothing else names;
 //   checkStreamingAudio: titles nothing but the estimate calls a dub, one by one
 //     (STREAMING_AUDIO_PER_RUN), those never asked about first, and again after RECHECK_DAYS.
 //
@@ -12,7 +12,7 @@
 // no Tamil audio there, mostly cartoons and films dubbed for TV or cinemas. Only for anime did it
 // miss nothing (25 of 25), so only an anime series is taken out for it (dub-signals.js).
 // On 2026-12-24, 697 of 3,500 Indian films had Tamil audio, and none of the 13 of them known to
-// have no Tamil dub.
+// have no Tamil dub; so had 116 of the 170 best-known Indian series.
 //
 // Its terms (https://developers.movieofthenight.com/terms-and-conditions) ask for a credit with a
 // link (in the footer, src/api/page-shell.js), and forbid passing the data on and training models
@@ -33,10 +33,14 @@ const PAUSE_MS = 300
 const RETRY_MS = 5000
 const RECHECK_DAYS = 90
 const FAILS_BEFORE_STOP = 3
-// The languages of the films looked through, most Tamil dubs first
-const FILM_LANGUAGES = ['te', 'ml', 'hi', 'kn']
-// How far down each language is read, best known first, before it starts again: 1,200 films
+// The languages looked through; for films, most Tamil dubs first
+const LANGUAGES = ['te', 'ml', 'hi', 'kn']
+// How far down each language is read, best known first, before it starts again: 1,200 films, 400
+// series
 const DEEP_PAGES = 60
+const SERIES_PAGES = 20
+// After the pages of popular films, one page in this many is one of series
+const SERIES_EVERY = 3
 const SETTING_KEY = 'streaming_audio'
 // The API's language codes have three letters
 const TAMIL = 'tam'
@@ -82,17 +86,19 @@ export async function fetchStreamingAudio(mediaType, tmdbId, options) {
   return audioIn(await ask(`${mediaType}/${tmdbId}?country=in`, options))
 }
 
-// One page of the films in a language that stream in India: { films: Map TMDB id → what audioIn
-// says, next: the cursor of the next page, null at the end }
-export async function fetchAudioPage({ language, orderBy, cursor }, options) {
-  const query = new URLSearchParams({ country: 'in', show_type: 'movie', show_original_language: language, order_by: orderBy, order_direction: 'desc', ...(cursor ? { cursor } : {}) })
+// One page of the films or series in a language that stream in India: { titles: Map TMDB id →
+// what audioIn says, next: the cursor of the next page, null at the end }
+export async function fetchAudioPage({ mediaType, language, orderBy, cursor }, options) {
+  // a series as a whole: its episodes would make the answer many times as long
+  const type = mediaType === 'tv' ? { show_type: 'series', series_granularity: 'show' } : { show_type: 'movie' }
+  const query = new URLSearchParams({ country: 'in', ...type, show_original_language: language, order_by: orderBy, order_direction: 'desc', ...(cursor ? { cursor } : {}) })
   const page = await ask(`search/filters?${query}`, options)
-  const films = new Map()
+  const titles = new Map()
   for (const show of page?.shows ?? []) {
-    const id = /^movie\/(\d+)$/.exec(show.tmdbId || '')?.[1]
-    if (id) films.set(Number(id), audioIn(show))
+    const [kind, id] = String(show.tmdbId || '').split('/')
+    if (kind === mediaType && /^\d+$/.test(id)) titles.set(Number(id), audioIn(show))
   }
-  return { films, next: (page?.hasMore && page.nextCursor) || null }
+  return { titles, next: (page?.hasMore && page.nextCursor) || null }
 }
 
 // What is known after an answer. Tamil audio found once proves the dub also when the title has
@@ -106,67 +112,82 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const scoreOf = (mediaType, signals) => scoreDubSignals(mediaType === 'tv' ? { ...signals, media_type: 'tv' } : signals)
 
-// Writes Tamil audio found on a page into the checks there are of those films
-async function writeFound(found) {
+// Writes the Tamil audio found into the checks there are of those titles
+async function writeFound(mediaType, found) {
   const rows = found.size ? await db.select({ id: dubDetections.id, tmdb_id: dubDetections.tmdb_id, signals: dubDetections.signals }).from(dubDetections)
-    .where(inArray(dubDetections.id, [...found.keys()].map((id) => titleId('movie', id)))) : []
+    .where(inArray(dubDetections.id, [...found.keys()].map((id) => titleId(mediaType, id)))) : []
   for (const row of rows) {
     const signals = { ...row.signals, audio_tamil: found.get(row.tmdb_id), audio_checked: isoDate() }
     delete signals.audio_without_tamil
     if (row.signals.audio_tamil === signals.audio_tamil && row.signals.audio_checked === signals.audio_checked) continue
-    await db.update(dubDetections).set({ signals, score: scoreOf('movie', signals) }).where(eq(dubDetections.id, row.id))
+    await db.update(dubDetections).set({ signals, score: scoreOf(mediaType, signals) }).where(eq(dubDetections.id, row.id))
   }
 }
 
-// Looks through the Indian films on the services for Tamil audio. First what is popular this
-// month in each language, where the new dubs are; the pages left go on through all films of each
-// language in turn, best known first, from where the last run stopped (kept in app_settings).
-// found: Map TMDB id → the service with Tamil audio, also written into the checks there are.
+// Looks through the Indian films and series on the services for Tamil audio. First the films
+// popular this month in each language, where the new dubs are; the pages left go on through all
+// of them, best known first, from where the last run stopped (kept in app_settings): films a page
+// of each language in turn, and one page in SERIES_EVERY of series, a language to its end before
+// the next (Malayalam and Kannada series fill a page or two). series: false reads films only.
+// found: { movie, tv }, each a Map TMDB id → the service with Tamil audio, also written into the
+// checks there are.
 export async function findStreamingDubs({
   pages = apiKey() ? envInt('STREAMING_AUDIO_PAGES', 10, 0, 1000) : 0,
   deepPages = DEEP_PAGES,
+  series = true,
+  seriesPages = SERIES_PAGES,
   readPage = fetchAudioPage,
   pauseMs = PAUSE_MS,
   log = console,
 } = {}) {
-  const found = new Map()
-  const stats = { audio_pages: 0, audio_films: 0, audio_pages_problem: null }
+  const found = { movie: new Map(), tv: new Map() }
+  const stats = { audio_pages: 0, audio_films: 0, audio_series: 0, audio_pages_problem: null }
   if (pages <= 0) return { found, stats }
   const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, SETTING_KEY)).limit(1)
-  // turn: the language whose films go on next; places: { te: { cursor, read: pages so far } }
-  const { turn: lastTurn = 0, places = {} } = row ? JSON.parse(row.value) : {}
-  let turn = lastTurn
+  const start = { cursor: null, read: 0 }
+  // turn: the language whose films go on next; places: { te: { cursor, read: pages so far } };
+  // shows: the language whose series are read, and how far
+  const state = { turn: 0, places: {}, shows: { turn: 0, ...start }, ...(row ? JSON.parse(row.value) : {}) }
+  const { places } = state
+  const following = (turn) => (turn + 1) % LANGUAGES.length
   let failsInARow = 0
 
   for (let asked = 0; asked < pages; asked++) {
-    const popular = FILM_LANGUAGES[asked]
-    const language = popular ?? FILM_LANGUAGES[turn]
-    const place = places[language] ?? { cursor: null, read: 0 }
+    const popular = LANGUAGES[asked]
+    const ofSeries = series && !popular && (asked - LANGUAGES.length) % SERIES_EVERY === 0
+    const mediaType = ofSeries ? 'tv' : 'movie'
+    const language = popular ?? LANGUAGES[ofSeries ? state.shows.turn : state.turn]
+    const place = ofSeries ? state.shows : places[language] ?? start
     try {
-      const page = await readPage(popular ? { language, orderBy: 'popularity_1month' } : { language, orderBy: 'popularity_alltime', cursor: place.cursor })
+      const page = await readPage({ mediaType, language, ...(popular ? { orderBy: 'popularity_1month' } : { orderBy: 'popularity_alltime', cursor: place.cursor }) })
       failsInARow = 0
       stats.audio_pages++
-      for (const [id, audio] of page.films) if (audio.audio_tamil) found.set(id, audio.audio_tamil)
+      for (const [id, audio] of page.titles) if (audio.audio_tamil) found[mediaType].set(id, audio.audio_tamil)
       if (!popular) {
         const read = place.read + 1
-        places[language] = page.next && read < deepPages ? { cursor: page.next, read } : { cursor: null, read: 0 }
-        turn = (turn + 1) % FILM_LANGUAGES.length
+        const more = page.next && read < (ofSeries ? seriesPages : deepPages) ? { cursor: page.next, read } : null
+        if (ofSeries) state.shows = more ? { turn: place.turn, ...more } : { turn: following(place.turn), ...start }
+        else {
+          places[language] = more ?? start
+          state.turn = following(state.turn)
+        }
       }
     } catch (error) {
       if (REFUSED[error.status]) {
-        stats.audio_pages_problem = `films with Tamil audio on streaming services were not looked for: ${REFUSED[error.status]}`
+        stats.audio_pages_problem = `titles with Tamil audio on streaming services were not looked for: ${REFUSED[error.status]}`
         break
       }
-      stats.audio_pages_problem = 'some of the films on streaming services could not be read'
-      log.warn?.(`[dubs] reading the films on streaming services failed: ${errorMessage(error)}`)
+      stats.audio_pages_problem = 'some of the lists of titles on streaming services could not be read'
+      log.warn?.(`[dubs] reading the titles on streaming services failed: ${errorMessage(error)}`)
       if (++failsInARow >= FAILS_BEFORE_STOP) break
     }
     if (pauseMs) await sleep(pauseMs)
   }
-  await writeFound(found)
-  const value = JSON.stringify({ turn, places })
+  for (const mediaType of ['movie', 'tv']) await writeFound(mediaType, found[mediaType])
+  const value = JSON.stringify(state)
   await db.insert(appSettings).values({ key: SETTING_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } })
-  stats.audio_films = found.size
+  stats.audio_films = found.movie.size
+  stats.audio_series = found.tv.size
   return { found, stats }
 }
 
