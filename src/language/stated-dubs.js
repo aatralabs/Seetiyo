@@ -1,11 +1,13 @@
 // Titles a named source states have a Tamil dub: evidence for dub detection (dub-detector.js),
 // mostly for what the public list (dub-list.js) hardly covers: anime, cartoons and Indian series.
 //
-// Two sources. AniLumi (https://anilumi.in/hindi-dub, CC BY 4.0) lists the official Indian dubs
+// Three sources. AniLumi (https://anilumi.in/hindi-dub, CC BY 4.0) lists the official Indian dubs
 // of anime with the platform that has each; its file is read at every dub run. checked-dubs.json
 // holds titles checked one by one, each with who states the dub and a link to it. A few there say
 // the opposite (dub: false): a service's own show whose page lists its audio languages without
-// Tamil. A title neither names keeps the evidence or the estimate it has.
+// Tamil. censor-dubs.json holds the Indian films that India's film censor board certified in
+// Tamil too, made by scripts/censor-dubs.mjs (ODbL). A title none of them names keeps the
+// evidence or the estimate it has.
 //
 // AniLumi names its anime by title, without a TMDB id, so each is searched on TMDB until it is
 // found, and only a certain match counts (matchAnime): a wrong one would make a dub of another
@@ -18,10 +20,12 @@ import { appSettings } from '../db/schema.js'
 import { errorMessage } from '../db/health.js'
 import { titleId } from '../helpers.js'
 import { dubListEnabled } from './dub-list.js'
+import censor from './censor-dubs.json' with { type: 'json' }
 import checked from './checked-dubs.json' with { type: 'json' }
 
 const ANIME_URL = 'https://raw.githubusercontent.com/lariyaharsh88/indian-anime-dubs/HEAD/data/dubs.json'
 const ANIME_SOURCE = 'AniLumi'
+const CENSOR_BOARD = 'India’s film censor board'
 const SETTING_KEY = 'anime_dubs'
 const TIMEOUT_MS = 30_000
 // It held 105 Tamil dubs in December 2026: far fewer means a broken file, not a shorter list
@@ -33,8 +37,12 @@ const MIN_VOTES = 3
 // How many times the votes of the next one make the better known of two with one name certain
 const FAR_BETTER_KNOWN = 5
 
-// title id → what was found: { stated_dub: who states it } or { no_tamil_audio: who has it without }
-export const CHECKED_DUBS = new Map(checked.map(({ type, id, source, dub }) => [titleId(type, id), dub === false ? { no_tamil_audio: source } : { stated_dub: source }]))
+// title id → what was found: { stated_dub: who states it } or { no_tamil_audio: who has it without }.
+// Of two that state a dub, the one checked by hand is named.
+export const CHECKED_DUBS = new Map([
+  ...censor.dubs.map(({ id }) => [titleId('movie', id), { stated_dub: CENSOR_BOARD }]),
+  ...checked.map(({ type, id, source, dub }) => [titleId(type, id), dub === false ? { no_tamil_audio: source } : { stated_dub: source }]),
+])
 
 // The Tamil dubs in AniLumi's file: Map its name for the anime → { names, year }. A name can end
 // in the year that tells two series apart (doraemon-2005). Left out is a row whose dub is only of

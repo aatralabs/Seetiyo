@@ -1,14 +1,14 @@
 // Tamil audio on streaming services in India (src/language/streaming-audio.js): asked once a dub
 // run for titles that only the estimate calls a dub
 import { describe, it, expect, beforeEach, afterAll } from 'vitest'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { db } from '../src/db/index.js'
-import { dubDetections } from '../src/db/schema.js'
+import { appSettings, dubDetections, titles } from '../src/db/schema.js'
 import { dubLabel } from '../src/catalog/engine.js'
 import { explainDub } from '../src/language/dub-changes.js'
 import { detectTamilDubs } from '../src/language/dub-detector.js'
-import { DUB_TV_MODEL_VERSION, scoreDubSignals, SHOWN_LEVELS } from '../src/language/dub-signals.js'
-import { audioIn, checkStreamingAudio, fetchStreamingAudio } from '../src/language/streaming-audio.js'
+import { DUB_MODEL_VERSION, DUB_TV_MODEL_VERSION, scoreDubSignals, SHOWN_LEVELS } from '../src/language/dub-signals.js'
+import { audioIn, checkStreamingAudio, fetchAudioPage, fetchStreamingAudio, findStreamingDubs } from '../src/language/streaming-audio.js'
 import { isoDate, isoDateInDays } from '../src/helpers.js'
 
 const option = (name, ...languages) => ({ service: { id: name.toLowerCase(), name }, audios: languages.map((language) => ({ language })) })
@@ -34,8 +34,8 @@ describe('what a service says of a title', () => {
     const answer = (status, body) => async (url, options) => { asked.push([url, options.headers['X-API-Key']]); return { ok: status === 200, status, json: async () => body } }
     expect(await fetchStreamingAudio('tv', 5, { key: 'secret', fetchImpl: answer(200, show(option('Netflix', 'tam'))) })).toEqual({ audio_tamil: 'Netflix' })
     expect(asked).toEqual([['https://api.movieofthenight.com/v4/shows/tv/5?country=in', 'secret']])
-    expect(await fetchStreamingAudio('movie', 6, { key: 'secret', fetchImpl: answer(404) })).toEqual({})
-    await expect(fetchStreamingAudio('movie', 6, { key: 'secret', fetchImpl: answer(500) })).rejects.toThrow(/answered 500/)
+    expect(await fetchStreamingAudio('movie', 6, { key: 'secret', retryMs: 0, fetchImpl: answer(404) })).toEqual({})
+    await expect(fetchStreamingAudio('movie', 6, { key: 'secret', retryMs: 0, fetchImpl: answer(500) })).rejects.toThrow(/answered 500/)
   })
 })
 
@@ -146,5 +146,144 @@ describe('the check in a dub run', () => {
     expect(await run()).toMatchObject({ audio_checks: 1, audio_dubs: 1, audio_problem: null })
     await run({ recheckDays: 0 })
     expect((await now())[ONE].signals).toMatchObject({ audio_tamil: 'JioHotstar', audio_checked: isoDate() })
+  })
+})
+
+describe('one page of the Indian films on streaming services', () => {
+  const film = (tmdbId, ...options) => ({ tmdbId, showType: 'movie', ...show(...options) })
+  const page = { shows: [film('movie/11', option('Netflix', 'tel', 'tam')), film('movie/12', option('Zee5', 'tel')), film('movie/13'), { showType: 'movie' }], hasMore: true, nextCursor: 'abc' }
+
+  it('asks for films in one language, the best known first, and reads the audio of each', async () => {
+    const asked = []
+    const fetchImpl = async (url, options) => { asked.push([new URL(url), options]); return { ok: true, status: 200, json: async () => page } }
+    expect(await fetchAudioPage({ language: 'te', orderBy: 'popularity_alltime', cursor: '9' }, { key: 'secret', fetchImpl })).toEqual({
+      films: new Map([[11, { audio_tamil: 'Netflix' }], [12, { audio_without_tamil: true }], [13, {}]]),
+      next: 'abc',
+    })
+    const [url, options] = asked[0]
+    expect(url.pathname).toBe('/v4/shows/search/filters')
+    expect(Object.fromEntries(url.searchParams)).toEqual({ country: 'in', show_type: 'movie', show_original_language: 'te', order_by: 'popularity_alltime', order_direction: 'desc', cursor: '9' })
+    expect(options.headers['X-API-Key']).toBe('secret')
+  })
+
+  it('has no next page at the end', async () => {
+    const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ shows: [], hasMore: false, nextCursor: 'abc' }) })
+    expect(await fetchAudioPage({ language: 'te', orderBy: 'popularity_1month' }, { key: 'k', fetchImpl })).toEqual({ films: new Map(), next: null })
+  })
+})
+
+describe('a request that gets no answer', () => {
+  const answered = (status, body = {}) => ({ ok: status === 200, status, json: async () => body })
+  const asking = (...answers) => { let n = 0; const fetchImpl = async () => { const answer = answers[n++]; if (answer instanceof Error) throw answer; return answer }; return { fetchImpl, count: () => n } }
+
+  it('is made once more; a refused one is not', async () => {
+    const tamil = answered(200, show(option('Netflix', 'tam')))
+    for (const first of [new Error('timeout'), answered(503)]) {
+      const { fetchImpl, count } = asking(first, tamil)
+      expect(await fetchStreamingAudio('movie', 1, { key: 'k', fetchImpl, retryMs: 0 })).toEqual({ audio_tamil: 'Netflix' })
+      expect(count()).toBe(2)
+    }
+    const down = asking(answered(503), answered(503), tamil)
+    await expect(fetchStreamingAudio('movie', 1, { key: 'k', fetchImpl: down.fetchImpl, retryMs: 0 })).rejects.toThrow('503')
+    expect(down.count()).toBe(2)
+    const refused = asking(answered(429), tamil)
+    await expect(fetchStreamingAudio('movie', 1, { key: 'k', fetchImpl: refused.fetchImpl, retryMs: 0 })).rejects.toMatchObject({ status: 429 })
+    expect(refused.count()).toBe(1)
+  })
+})
+
+describe('looking for Indian films with Tamil audio', () => {
+  const [ONE, TWO, THREE] = [995011, 995012, 995013]
+  const ids = [ONE, TWO, THREE].map((id) => `movie_tmdb_${id}`)
+  const quiet = { log() {}, warn() {} }
+  const cleanup = async () => {
+    await db.delete(dubDetections).where(inArray(dubDetections.id, ids))
+    await db.delete(titles).where(inArray(titles.id, ids))
+    await db.delete(appSettings).where(eq(appSettings.key, 'streaming_audio'))
+  }
+  beforeEach(cleanup)
+  afterAll(cleanup)
+  const TELUGU = { original_language: 'te', release_year: 2020, genres: ['Drama'], vote_count: 20 }
+  const seed = (id, signals) => db.insert(dubDetections).values({ id: `movie_tmdb_${id}`, tmdb_id: id, media_type: 'movie', score: scoreDubSignals(signals), signals, model_version: DUB_MODEL_VERSION })
+  const stored = async (id) => (await db.select().from(dubDetections).where(eq(dubDetections.id, `movie_tmdb_${id}`)))[0]
+  // pages: each answer in turn, or one function for all; asked: 'te popularity_1month', 'te popularity_alltime 3'
+  const pager = (answer) => {
+    const asked = []
+    return { asked, readPage: async ({ language, orderBy, cursor }) => {
+      asked.push([language, orderBy, cursor].filter(Boolean).join(' '))
+      const page = answer({ language, orderBy, cursor, count: asked.length })
+      if (page instanceof Error) throw page
+      return { films: new Map(), next: null, ...page }
+    } }
+  }
+  const find = (readPage, pages, extra = {}) => findStreamingDubs({ pages, readPage, log: quiet, pauseMs: 0, ...extra })
+
+  it('reads what is popular now in each language, then goes on through all of them where it stopped', async () => {
+    const { asked, readPage } = pager(({ cursor }) => ({ next: String(Number(cursor || 0) + 1) }))
+    await find(readPage, 9)
+    expect(asked).toEqual(['te popularity_1month', 'ml popularity_1month', 'hi popularity_1month', 'kn popularity_1month',
+      'te popularity_alltime', 'ml popularity_alltime', 'hi popularity_alltime', 'kn popularity_alltime', 'te popularity_alltime 1'])
+    asked.length = 0
+    await find(readPage, 8)
+    expect(asked.slice(4)).toEqual(['ml popularity_alltime 1', 'hi popularity_alltime 1', 'kn popularity_alltime 1', 'te popularity_alltime 2'])
+  })
+
+  it('starts a language again after its last page, or after as many as are worth reading', async () => {
+    const { asked, readPage } = pager(({ language, cursor }) => ({ next: language === 'te' ? null : String(Number(cursor || 0) + 1) }))
+    await find(readPage, 16, { deepPages: 2 })
+    expect(asked.slice(4)).toEqual(['te popularity_alltime', 'ml popularity_alltime', 'hi popularity_alltime', 'kn popularity_alltime',
+      'te popularity_alltime', 'ml popularity_alltime 1', 'hi popularity_alltime 1', 'kn popularity_alltime 1',
+      'te popularity_alltime', 'ml popularity_alltime', 'hi popularity_alltime', 'kn popularity_alltime'])
+  })
+
+  it('gives the films with Tamil audio, and writes it into the checks there are', async () => {
+    await seed(ONE, { ...TELUGU, audio_without_tamil: true, audio_checked: '2026-01-01' })
+    await seed(TWO, TELUGU)
+    const { readPage } = pager(({ count }) => (count === 1 ? { films: new Map([[ONE, { audio_tamil: 'Netflix' }], [TWO, { audio_without_tamil: true }], [THREE, { audio_tamil: 'ZEE5' }]]) } : {}))
+    const { found, stats } = await find(readPage, 4)
+    expect(found).toEqual(new Map([[ONE, 'Netflix'], [THREE, 'ZEE5']]))
+    expect(stats).toEqual({ audio_pages: 4, audio_films: 2, audio_pages_problem: null })
+    const one = await stored(ONE)
+    expect(one.signals).toEqual({ ...TELUGU, audio_tamil: 'Netflix', audio_checked: isoDate() })
+    expect(one.score).toBeGreaterThan(SHOWN_LEVELS.strict)
+    // without Tamil proves nothing for a film: left as it is
+    expect((await stored(TWO)).signals).toEqual(TELUGU)
+    expect(await stored(THREE)).toBeUndefined()
+  })
+
+  it('stops at a refused key, a used-up month or failures in a row, and goes on from there the next time', async () => {
+    const refused = pager(() => Object.assign(new Error('no'), { status: 429 }))
+    expect((await find(refused.readPage, 8)).stats.audio_pages_problem).toMatch(/requests/)
+    expect(refused.asked).toHaveLength(1)
+    const down = pager(({ count }) => (count > 4 ? new Error('down') : {}))
+    expect((await find(down.readPage, 12)).stats).toMatchObject({ audio_pages: 4, audio_pages_problem: expect.stringMatching(/could not be read/) })
+    expect(down.asked).toHaveLength(7)
+    const { asked, readPage } = pager(() => ({}))
+    await find(readPage, 5)
+    expect(asked[4]).toBe('te popularity_alltime')
+  })
+
+  it('reads nothing at 0 pages', async () => {
+    const { asked, readPage } = pager(() => ({}))
+    expect((await find(readPage, 0)).found.size).toBe(0)
+    expect(asked).toEqual([])
+  })
+
+  it('in the dub run, a film found is checked and added, and one checked before is added too', async () => {
+    await seed(ONE, TELUGU)
+    const { readPage } = pager(({ count }) => (count === 1 ? { films: new Map([[ONE, { audio_tamil: 'Netflix' }], [TWO, { audio_tamil: 'ZEE5' }], [THREE, { audio_tamil: 'Netflix' }]]) } : {}))
+    const added = []
+    const client = {
+      discoverMoviesRaw: async () => ({ results: [], total_pages: 1 }),
+      discoverSeriesRaw: async () => ({ results: [], total_pages: 1 }),
+      getMovieDubDetails: async (id) => ({ id, title: `Film ${id}`, original_language: 'te', release_date: '2020-01-01', genres: [{ name: 'Drama' }], vote_count: 5 }),
+    }
+    // the last one was remade in Tamil: that film is the Tamil version, not a dub
+    const findRemake = async (film) => (film.id === THREE ? { tmdb_id: 7, title: 'Remake' } : null)
+    const stats = await detectTamilDubs({ client, findRemake, remakeBackfill: 0, wikipediaPerRun: 0, dubList: false, syncTitle: async (id) => added.push(id), syncSeries: async () => true, log: quiet, audio: { limit: 0 }, audioPages: { pages: 4, readPage, pauseMs: 0 } })
+    expect(stats).toMatchObject({ audio_pages: 4, audio_films: 3, audio_pages_problem: null })
+    expect([...new Set(added)].sort()).toEqual([ONE, TWO])
+    expect((await stored(TWO)).signals).toMatchObject({ audio_tamil: 'ZEE5', audio_checked: isoDate() })
+    expect((await stored(THREE)).score).toBe(0)
   })
 })

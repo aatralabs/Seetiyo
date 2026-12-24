@@ -4,7 +4,7 @@ This page lists every outside service the server talks to: what is asked for, wh
 
 The terms below are what was understood on the date shown. Terms change: check the service's own pages before relying on them, above all before any use that earns money.
 
-**Last reviewed:** 2026-12-22
+**Last reviewed:** 2026-12-24
 
 ## Summary
 
@@ -78,13 +78,22 @@ The addon's logo, icons and background are files on the server itself (`public/`
 | Shown | "Tamil dub: stated by DubDB" (or whoever states it) on details pages, and a credit to DubDB in the footer of every page |
 | Terms | Only the fact that a dub exists is kept, with its link. DubDB's and Wikipedia's text is CC BY-SA; none of it is stored or shown. |
 
+## Censor certificates (censor-board-cuts)
+
+| | |
+|---|---|
+| Source | `src/language/censor-dubs.json`: TMDB ids of Indian films with the number of their Tamil certificate. Made with `scripts/censor-dubs.mjs` from the certificates of India's Central Board of Film Certification that [censor-board-cuts](https://github.com/diagram-chasing/censor-board-cuts) (CBFC Watch) collects. |
+| Requests | None: the file is part of Seetiyo. The script reads a copy of the certificates you download yourself. |
+| Shown | "Tamil dub: stated by India’s film censor board" on details pages, and a credit with a link in the footer of every page |
+| Terms | [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): credit the source, and share a database made from it under the same licence. So `censor-dubs.json` is under the ODbL, not under Seetiyo's MIT licence. |
+
 ## Streaming Availability API (Movie of the Night)
 
 | | |
 |---|---|
-| Requests | `GET /shows/{type}/{TMDB id}?country=in` for up to `STREAMING_AUDIO_PER_RUN` titles a dub run (25), each again after 90 days. Nothing about your server's users is sent. |
-| Read for | Whether a title that rests on the estimate alone has Tamil audio on a streaming service in India (`src/language/streaming-audio.js`) |
-| Kept | In `dub_detections.signals`: the name of the service with Tamil audio, or that it streams without it, and the date. Nothing else of the answer. |
+| Requests | `GET /shows/search/filters`, the Indian films on the services by language, `STREAMING_AUDIO_PAGES` pages a dub run (10); and `GET /shows/{type}/{TMDB id}?country=in` for up to `STREAMING_AUDIO_PER_RUN` titles (20), each again after 90 days. Nothing about your server's users is sent. |
+| Read for | Which Indian films, and which titles that rest on the estimate alone, have Tamil audio on a streaming service in India (`src/language/streaming-audio.js`) |
+| Kept | In `dub_detections.signals`: the name of the service with Tamil audio, or that it streams without it, and the date. In `app_settings`: how far the pages were read. Nothing else of the answers. |
 | Shown | "Tamil dub: Tamil audio on JioHotstar in India" on details pages |
 | Terms | [Terms](https://developers.movieofthenight.com/terms-and-conditions) as of 2026-12-07: use in applications and storing are allowed, commercial use too. **Not allowed:** training or improving models with the data, and publishing or passing it on as data. The key must stay private. |
 | Attribution | "Streaming availability information … is provided by Streaming Availability API by Movie of the Night", with a link to https://www.movieofthenight.com/about/api: in the footer of every page |

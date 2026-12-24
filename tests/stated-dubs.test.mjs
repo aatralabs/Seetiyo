@@ -8,6 +8,7 @@ import { dubLabel } from '../src/catalog/engine.js'
 import { detectTamilDubs, detectTitleDub } from '../src/language/dub-detector.js'
 import { explainDub } from '../src/language/dub-changes.js'
 import { CHECKED_DUBS, matchAnime, officialAnimeDubs, statedSignal } from '../src/language/stated-dubs.js'
+import censorFile from '../src/language/censor-dubs.json' with { type: 'json' }
 import checkedFile from '../src/language/checked-dubs.json' with { type: 'json' }
 import { DUB_TV_MODEL_VERSION, lacksDubEvidence, scoreDubSignals, SHOWN_LEVELS } from '../src/language/dub-signals.js'
 
@@ -72,9 +73,26 @@ describe('the titles checked one by one', () => {
       expect(entry, entry.title).toMatchObject({ type: expect.stringMatching(/^(tv|movie)$/), id: expect.any(Number), title: expect.stringMatching(/\S/), source: expect.stringMatching(/\S/) })
       expect(new URL(entry.url).protocol, entry.title).toBe('https:')
     }
-    expect(CHECKED_DUBS.size).toBe(checkedFile.length)
+    expect(new Set(checkedFile.map(({ type, id }) => `${type}_tmdb_${id}`)).size).toBe(checkedFile.length)
     // said not to be dubbed only by the service that made it: it alone has every audio track
     for (const entry of checkedFile.filter((one) => 'dub' in one)) expect(entry).toMatchObject({ dub: false, source: 'Netflix' })
+  })
+})
+
+describe('the films certified in Tamil', () => {
+  it('each has a TMDB id, a name and its certificate, and is there once; the file says whose they are', () => {
+    expect(censorFile).toMatchObject({ source: expect.stringContaining('censor-board-cuts'), license: expect.stringContaining('ODbL') })
+    expect(censorFile.dubs.length).toBeGreaterThan(300)
+    for (const dub of censorFile.dubs) expect(dub, dub.title).toEqual({ id: expect.any(Number), title: expect.stringMatching(/\S/), year: expect.any(Number), certificate: expect.stringMatching(/\S/) })
+    expect(new Set(censorFile.dubs.map((dub) => dub.id)).size).toBe(censorFile.dubs.length)
+  })
+
+  it('are stated by the censor board, or by whoever a check by hand found', () => {
+    const byHand = new Set(checkedFile.filter((entry) => entry.type === 'movie').map((entry) => entry.id))
+    const only = censorFile.dubs.find((dub) => !byHand.has(dub.id))
+    const both = censorFile.dubs.find((dub) => byHand.has(dub.id))
+    expect(CHECKED_DUBS.get(`movie_tmdb_${only.id}`)).toEqual({ stated_dub: 'India’s film censor board' })
+    expect(CHECKED_DUBS.get(`movie_tmdb_${both.id}`).stated_dub).not.toBe('India’s film censor board')
   })
 })
 
@@ -98,6 +116,13 @@ describe('a stated dub in the score and in words', () => {
     const detection = { score: scoreDubSignals(signals), signals }
     expect(dubLabel(OUT, detection)).toBe('Tamil dub: stated by DubDB.')
     expect(explainDub('tv', OUT, detection)).toMatchObject({ shown: true, source: 'DubDB', reason: expect.stringMatching(/^It states a Tamil dub\. The estimate alone: \d+%\.$/) })
+  })
+
+  it('says which service has the Tamil audio when that is known too: people can watch it there', () => {
+    const signals = { ...SERIES, stated_dub: 'DubDB', audio_tamil: 'JioHotstar' }
+    const detection = { score: scoreDubSignals(signals), signals }
+    expect(dubLabel(OUT, detection)).toBe('Tamil dub: Tamil audio on JioHotstar in India.')
+    expect(explainDub('tv', OUT, detection)).toMatchObject({ shown: true, source: 'JioHotstar' })
   })
 
   it('a service that lists no Tamil audio for its own show outweighs the estimate, never evidence', () => {

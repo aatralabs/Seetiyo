@@ -501,8 +501,9 @@ export function dubLabel(title, detection, thresholds = dubThresholds()) {
   const signals = detection.signals || {}
   if (signals.owner_dub === true) return 'Tamil dub: confirmed by hand.'
   if (signals.listed_dub === true) return 'Tamil dub: named in a public list of Tamil dubs.'
-  if (signals.stated_dub) return `Tamil dub: stated by ${signals.stated_dub}.`
+  // of these two, equally strong, the one that says where to watch it
   if (signals.audio_tamil) return `Tamil dub: Tamil audio on ${signals.audio_tamil} in India.`
+  if (signals.stated_dub) return `Tamil dub: stated by ${signals.stated_dub}.`
   if (signals.wikipedia_tamil_dub === true) return 'Tamil dub: confirmed by Wikipedia.'
   const sign = tmdbTamilSign(signals)
   if (sign) return `Tamil dub: ${sign}.`

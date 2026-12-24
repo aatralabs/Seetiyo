@@ -26,13 +26,13 @@ const NICHE_GENRES = new Set(['Drama', 'Romance', 'Music', 'History', 'Documenta
 const TAMIL_SCRIPT = /[஀-௿]/
 
 // Evidence first, the estimate last. A title counts as a Tamil dub on the strongest of: the
-// owner's correction, the list of Tamil dubs (dub-list.js), a source that states the dub
-// (stated-dubs.js), Tamil audio on a streaming service (streaming-audio.js), its Wikipedia
-// article, a Tamil sign of its own on TMDB; and only without any of them on the estimate, when
-// that alone reaches the level's cut-off (SHOWN_LEVELS). Measured on the live library (2026-12-22): of titles from abroad
-// with a Tamil description on TMDB, the list named 84 of 85; of those the estimate put at 0.8 or
-// more, 76%. A Tamil title alone is weaker (people translate titles of films never dubbed:
-// Barbie, Breaking Bad), so it is only one of the estimate's clues.
+// owner's correction, the list of Tamil dubs (dub-list.js), Tamil audio on a streaming service
+// (streaming-audio.js), a source that states the dub (stated-dubs.js), its Wikipedia article, a
+// Tamil sign of its own on TMDB; and only without any of them on the estimate, when that alone
+// reaches the level's cut-off (SHOWN_LEVELS). Measured on the live library (2026-12-22): of
+// titles from abroad with a Tamil description on TMDB, the list named 84 of 85; of those the
+// estimate put at 0.8 or more, 76%. A Tamil title alone is weaker (people translate titles of
+// films never dubbed: Barbie, Breaking Bad), so it is only one of the estimate's clues.
 // The rules' name is part of the model version, so stored scores are made again when they change.
 const RULES = 'evidence-first'
 export const DUB_MODEL_VERSION = `${model.version}+${RULES}`

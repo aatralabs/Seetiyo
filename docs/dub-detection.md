@@ -14,8 +14,8 @@ So the detector goes by evidence first and estimates last. A title counts as a T
 
 1. **The owner's correction** on the owner page (see "Rules that always apply").
 2. **The public list of Tamil dubs** (see "The list of Tamil dubs" below).
-3. **A named source** that states the dub: AniLumi's list of official anime dubs, or one of the titles checked one by one (see "Named sources").
-4. **Tamil audio on a streaming service in India** (see "Audio on streaming services"; only with a key for it).
+3. **Tamil audio on a streaming service in India** (see "Audio on streaming services"; only with a key for it).
+4. **A named source** that states the dub: AniLumi's list of official anime dubs, a certificate of India's film censor board, or one of the titles checked one by one (see "Named sources").
 5. **Its Wikipedia article** stating a Tamil dub (see "Wikipedia").
 6. **A Tamil sign of its own on TMDB:** a Tamil release, Tamil among a series' spoken languages, or a Tamil description.
 7. **The estimate**, only when nothing above says so and the estimate alone reaches the level in use: 0.9 by default (see "Choosing how strict it is").
@@ -103,10 +103,13 @@ Measured on a live database on 2026-12-21: of 103 live-action series from abroad
 
 ## Named sources
 
-The list above hardly covers anime, cartoons and Indian series. For those there are two more sources (`src/language/stated-dubs.js`). A title they state scores at least 0.975, and its details page names who says so ("Tamil dub: stated by AniLumi").
+The list above hardly covers anime, cartoons and Indian films and series. For those there are three more sources (`src/language/stated-dubs.js`). A title they state scores at least 0.975, and its details page names who says so ("Tamil dub: stated by AniLumi").
 
 - **AniLumi's list of official anime dubs** ([indian-anime-dubs](https://github.com/lariyaharsh88/indian-anime-dubs), CC BY 4.0, credit [AniLumi (anilumi.in)](https://anilumi.in/hindi-dub)), about 105 anime with the platform that has each Tamil dub. It is read at every dub run. It gives names, not TMDB ids, so each anime is searched on TMDB until it is found. Only a certain match counts: exactly the same name, and the only such anime or by far the better known. A row whose dub is only of another series than the one it is named after is left out.
-- **Titles checked one by one** (`src/language/checked-dubs.json`), each with who states the dub and a link to it: the streaming services' own pages and announcements, [DubDB](https://dubdb.fandom.com) (a wiki of dubs), Wikipedia's list of what Chutti TV, a channel in Tamil only, has shown, and a few more. The file is changed by hand only, so an edit on a wiki never reaches anyone's home screen by itself.
+- **Titles checked one by one** (`src/language/checked-dubs.json`), each with who states the dub and a link to it: the streaming services' own pages and announcements, [DubDB](https://dubdb.fandom.com) (a wiki of dubs), Wikipedia's list of what Chutti TV, a channel in Tamil only, has shown, Tamil Wikipedia's articles on dubbed films, and a few more. The file is changed by hand only, so an edit on a wiki never reaches anyone's home screen by itself.
+- **Censor certificates** (`src/language/censor-dubs.json`): the Telugu, Malayalam, Kannada and Hindi films that India's film censor board certified in Tamil too, about 350, each with the number of its Tamil certificate. The board certifies each language version of a film on its own, for cinemas, television and discs, so this also finds dubs that no streaming service has.
+
+The certificates come from [censor-board-cuts](https://github.com/diagram-chasing/censor-board-cuts) (Open Database License), nearly complete up to June 2025 and with some later ones. They have names, not ids, and film names repeat, so `scripts/censor-dubs.mjs` takes only a sure match (`scripts/lib/censor-match.mjs`): the same name and length as the film, a certificate of the same length in the film's own language from the year it came out, and no Tamil film of that name. Without a certificate in its own language, the length must agree within three minutes and no other Indian film may have the name. The script is run by hand; the server reads only the small file it makes. That file is under the Open Database License, not under Seetiyo's own licence.
 
 The checked file can also say that a title has **no** Tamil audio (`"dub": false`). That is used only for a streaming service's own shows, when its page in India lists the audio languages and Tamil is not one of them (BoJack Horseman, Castlevania). It outweighs the estimate, never evidence.
 
@@ -114,7 +117,14 @@ A title no source names keeps its estimate: being absent from them proves nothin
 
 ## Audio on streaming services
 
-The [Streaming Availability API](https://www.movieofthenight.com/about/api) by Movie of the Night lists the audio languages of a title on each streaming service, by country and TMDB id. With a key of your own in `STREAMING_AVAILABILITY_KEY` ([get one](https://developers.movieofthenight.com)), each dub run asks it about titles that only the estimate calls a dub (`src/language/streaming-audio.js`): `STREAMING_AUDIO_PER_RUN` of them (25), those never asked about first, and each again after 90 days. Without a key nothing is asked.
+The [Streaming Availability API](https://www.movieofthenight.com/about/api) by Movie of the Night lists the audio languages of a title on each streaming service, by country and TMDB id. With a key of your own in `STREAMING_AVAILABILITY_KEY` ([get one](https://developers.movieofthenight.com)), each dub run asks it in two ways (`src/language/streaming-audio.js`). Without a key nothing is asked.
+
+- **Looking for dubs:** it reads the Telugu, Malayalam, Hindi and Kannada films on the services, 20 to a page, `STREAMING_AUDIO_PAGES` pages a run (10). The first four are the films popular this month in each language, where new dubs show up. The rest go on through all films of each language, best known first, from where the last run stopped, and start again after 1,200. A film with Tamil audio is checked and added like one the public list names.
+- **Checking the estimate:** it asks about titles that only the estimate calls a dub, one by one: `STREAMING_AUDIO_PER_RUN` of them (20), those never asked about first, and each again after 90 days.
+
+Together that is about 930 requests a month; the smallest plan allows 1,000.
+
+What the answers mean:
 
 - **Tamil audio found** is evidence. The title scores at least 0.975, and its details page says where: "Tamil dub: Tamil audio on JioHotstar in India." It stays a dub if it leaves the service later.
 - **None found** proves little. Measured on 2026-12-22 with titles known to have a Tamil dub: of 97 that stream in India, 28 have no Tamil audio there, mostly cartoons and films dubbed for TV or cinemas. So those, and Indian series, keep their estimate.
@@ -145,8 +155,8 @@ A title shown as a dub says what it rests on, the strongest evidence first, in a
 
 - "Tamil dub: confirmed by hand." The person running the server said so on the owner page.
 - "Tamil dub: named in a public list of Tamil dubs." See "The list of Tamil dubs" above.
-- "Tamil dub: stated by AniLumi." (or DubDB, Netflix and others) See "Named sources" above.
 - "Tamil dub: Tamil audio on JioHotstar in India." See "Audio on streaming services" above.
+- "Tamil dub: stated by India’s film censor board." (or AniLumi, DubDB, Netflix and others) See "Named sources" above.
 - "Tamil dub: confirmed by Wikipedia." The article states it.
 - "Tamil dub: a Tamil release on TMDB." Or "Tamil among its languages on TMDB", or "a Tamil description on TMDB".
 - "Tamil dub: estimated, 92% likely, not confirmed." Nothing above says so; the estimate alone reaches the level in use.
