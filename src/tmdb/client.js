@@ -31,6 +31,12 @@ const ENDPOINTS = {
   configuration: '/configuration',
 }
 
+const inOtherScript = (text) => /(?!\p{Script=Latin})\p{L}/u.test(text)
+
+// TMDB's English name of a title, or its original one when only the English one is in another
+// script: someone put it there by mistake (the Telugu film G.O.A.T was "बकरी।", goat in Hindi)
+const englishName = (name, original) => (name && original && inOtherScript(name) && !inOtherScript(original) ? original : name)
+
 // Title logos (the stylised name shown on the app's hero banner and details page).
 // Tamil originals prefer a Tamil logo, everything else an English one; then any other.
 const LOGO_LANGUAGES = 'ta,en,null'
@@ -612,7 +618,7 @@ class TMDBClient {
     return {
       tmdb_id: tmdbData.id,
       imdb_id: tmdbData.imdb_id,
-      title: tmdbData.title,
+      title: englishName(tmdbData.title, tmdbData.original_title),
       original_title: tmdbData.original_title,
       overview: tmdbData.overview,
       release_date: tmdbData.release_date,
@@ -636,7 +642,7 @@ class TMDBClient {
     return {
       tmdb_id: tmdbData.id,
       imdb_id: tmdbData.imdb_id || tmdbData.external_ids?.imdb_id || null,
-      name: tmdbData.name,
+      name: englishName(tmdbData.name, tmdbData.original_name),
       original_name: tmdbData.original_name,
       overview: tmdbData.overview,
       first_air_date: tmdbData.first_air_date,
