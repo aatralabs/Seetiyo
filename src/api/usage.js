@@ -90,7 +90,7 @@ export function rowKey(id) {
 }
 
 // The counts one answered request adds: [[event, key]]. area: rows, search, details,
-// manifest, collections, setup, status, owner or other.
+// manifest, collections, setup, new (the page /new), status, owner or other.
 export function requestCounts(method, path, status) {
   if (FILE.test(path) || path === '/health') return []
   const link = LINK_PREFIX.exec(path)
@@ -117,6 +117,9 @@ export function requestCounts(method, path, status) {
     if (ok && method === 'GET' && rest === '/configure') counts.push(['setup_page', ''])
     if (ok && method === 'POST' && rest === '/api/config') counts.push(['link_made', ''])
     if (ok && method === 'POST' && rest === '/api/config/saved/save') counts.push(['link_saved', ''])
+  } else if (path === '/new') {
+    area = 'new'
+    if (ok) counts.push(['new_page', ''])
   } else if (rest === '/status' || rest.startsWith('/api/status') || rest === '/help') {
     area = 'status'
   } else if (rest === '/owner' || rest.startsWith('/api/owner')) {

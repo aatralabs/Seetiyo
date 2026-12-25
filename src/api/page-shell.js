@@ -1,8 +1,8 @@
 // What every Seetiyo page shares: safe text helpers, the head (no inline script or style,
 // nothing from other sites), the header with the links between the pages, and the footer.
-// The pages: the home page (home-page.js), the setup page (configure-page.js), /status and
-// /owner (status-page.js), /help (help-page.js) and the ones for an address that is not here or
-// a server that cannot answer (problem-page.js).
+// The pages: the home page (home-page.js), what is new on OTT (new-page.js), the setup
+// page (configure-page.js), /status and /owner (status-page.js), /help (help-page.js) and the ones
+// for an address that is not here or a server that cannot answer (problem-page.js).
 
 import { VERSION, REPOSITORY_URL } from '../version.js'
 import { publicFile } from './public-files.js'
@@ -38,6 +38,7 @@ export function siteFooter({ attribution, statusPage = null }) {
 <nav class="foot-links" aria-label="More from Seetiyo">
 <p class="foot-title">Seetiyo</p>
 <a href="/">Home</a>
+<a href="/new">New on OTT</a>
 <a href="/configure">Set up</a>
 <a href="/collections">Collections</a>
 <a href="/link">Your link</a>
@@ -126,6 +127,7 @@ export const siteName = (baseUrl) => `<script type="application/ld+json">${scrip
 
 const PAGES = [
   { key: 'home', href: '/', label: 'Home' },
+  { key: 'new', href: '/new', label: 'New on OTT' },
   { key: 'configure', href: '/configure', label: 'Set up' },
   { key: 'collections', href: '/collections', label: 'Collections' },
   { key: 'link', href: '/link', label: 'Your link' },

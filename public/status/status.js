@@ -568,7 +568,7 @@
       return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
     }
     const duration = (seconds) => seconds == null ? '–' : seconds < 90 ? `${seconds} s` : seconds < 5400 ? `${Math.round(seconds / 60)} min` : `${(seconds / 3600).toFixed(1)} h`
-    const AREA_NAMES = { rows: 'rows', search: 'searches', details: 'details pages', manifest: 'app starts', collections: 'collections', setup: 'setup page', status: 'status pages', owner: 'this page', other: 'other' }
+    const AREA_NAMES = { rows: 'rows', search: 'searches', details: 'details pages', manifest: 'app starts', collections: 'collections', setup: 'setup page', new: 'New on OTT page', status: 'status pages', owner: 'this page', other: 'other' }
 
     // A table: head [label] (a label starting with '#' is a number column), rows [[cell]]
     function fillTable(table, head, rows, rowClass = () => '') {
@@ -677,6 +677,7 @@
       factsList($('u-facts'), [
         ['Links made, 30 days', number(t.month.link_made || 0)],
         ['Settings saved, 30 days', number(t.month.link_saved || 0)],
+        ['Visits to New on OTT, 30 days', number(t.month.new_page || 0)],
         ['Asked of TMDB for searches, 30 days', number(u.tmdb.search || 0)],
         ['Asked of TMDB for details pages, 30 days', number(u.tmdb.details || 0)],
         ['Errors, 30 days', problems(u.problems.error)],

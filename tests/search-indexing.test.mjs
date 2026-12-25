@@ -40,7 +40,7 @@ describe('search engines', () => {
     process.env.OWNER_CODE = 'a-long-owner-code-for-tests'
     const titles = new Set()
     const script = readFileSync(new URL('../public/configure/page.js', import.meta.url), 'utf8')
-    for (const path of ['/', '/configure', '/collections', '/help']) {
+    for (const path of ['/', '/new', '/configure', '/collections', '/help']) {
       const html = await text(path)
       expect(robots(html), path).toBe('index, follow')
       expect(html, path).toContain(`<link rel="canonical" href="https://seetiyo.example.org${path}">`)
@@ -54,7 +54,7 @@ describe('search engines', () => {
       else expect(named, path).toBeNull()
     }
     for (const said of titles) expect(said).toContain('Tamil') // people search by language
-    expect(titles.size).toBe(8) // a title and a description of its own each
+    expect(titles.size).toBe(10) // a title and a description of its own each
     for (const path of ['/status', '/owner']) expect(robots(await text(path)), path).toBe('noindex, nofollow')
     // the status page tests a row and the search of the plain manifest; what to try is in Help,
     // and every answer it leads to is there
@@ -70,7 +70,7 @@ describe('search engines', () => {
     const sitemap = await app.request('/sitemap.xml')
     expect(sitemap.headers.get('content-type')).toBe('application/xml; charset=utf-8')
     expect([...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]))
-      .toEqual(['https://seetiyo.example.org/', 'https://seetiyo.example.org/configure', 'https://seetiyo.example.org/collections', 'https://seetiyo.example.org/help'])
+      .toEqual(['https://seetiyo.example.org/', 'https://seetiyo.example.org/new', 'https://seetiyo.example.org/configure', 'https://seetiyo.example.org/collections', 'https://seetiyo.example.org/help'])
   })
 
   it('never list anything under an install link, of either kind, whatever is asked of it', async () => {

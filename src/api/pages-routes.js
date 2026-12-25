@@ -1,5 +1,5 @@
-// The server status page (/status), the help page (/help) and the owner page (/owner),
-// with what they ask of the server (/api/status, /api/owner/…)
+// The page of what is new on OTT (/new), the server status page (/status), the help page
+// (/help) and the owner page (/owner), with what they ask of the server (/api/status, /api/owner/…)
 // @ts-nocheck
 
 import { Hono } from 'hono'
@@ -12,6 +12,9 @@ import {
 import { renderStatusPage, renderOwnerPage } from './status-page.js'
 import { renderHelpPage } from './help-page.js'
 import { renderHomePage } from './home-page.js'
+import { renderNewPage } from './new-page.js'
+import { newOnStreaming } from '../catalog/browse.js'
+import { streamingCountry } from '../catalog/streaming.js'
 import { currentScheduler } from '../worker/scheduler.js'
 import { jobRunning } from '../worker/job-lock.js'
 import { githubUpdates, startGithubUpdate } from '../worker/github-updates.js'
@@ -89,6 +92,20 @@ routes.get('/help', (c) => {
   return c.html(renderHelpPage({ baseUrl: publicBaseUrl(c), requireKey: requireUserKeys(), statusPage: statusPageUrl(), attribution: DATA_ATTRIBUTION, assets: { css: assets.css, pagesCss: assets.pagesCss, js: versionedAsset('/help/help.js') }, indexable: searchIndexing() }))
 })
 
+// What is new on OTT (src/api/new-page.js), by the same rules
+routes.get('/new', async (c) => {
+  pageHeaders(c, { shared: true })
+  return c.html(renderNewPage({
+    found: await newOnStreaming('ta'),
+    country: streamingCountry(),
+    attribution: DATA_ATTRIBUTION,
+    statusPage: statusPageUrl(),
+    baseUrl: publicBaseUrl(c),
+    indexable: searchIndexing(),
+    assets: { css: versionedAsset('/configure/page.css'), newCss: versionedAsset('/pages/new.css') },
+  }))
+})
+
 // The home page (src/api/home-page.js), for a browser at / (src/api/index.js answers / with
 // JSON for anything else): the same rules as the setup page
 export function homePage(c) {
@@ -106,7 +123,7 @@ export function homePage(c) {
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
 // server that lets them be
-const INDEXED_PAGES = ['/', '/configure', '/collections', '/help']
+const INDEXED_PAGES = ['/', '/new', '/configure', '/collections', '/help']
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
 routes.get('/robots.txt', (c) => {

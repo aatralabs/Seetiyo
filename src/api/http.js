@@ -52,10 +52,10 @@ export function requireUserKeys() {
   return process.env.REQUIRE_USER_KEYS === 'true'
 }
 
-// SEARCH_INDEXING=on: search engines may list the setup page and the help page, and
-// /sitemap.xml names them. A server stays out of search unless its owner turns it on. A page
-// opened from an install link, /status and /owner
-// are never listed. Not a lock: an install link stays private because it is secret.
+// SEARCH_INDEXING=on: search engines may list the pages for everyone (INDEXED_PAGES in
+// pages-routes.js), and /sitemap.xml names them. A server stays out of search unless its owner
+// turns it on. A page opened from an install link, /status and /owner are never listed. Not
+// a lock: an install link stays private because it is secret.
 export function searchIndexing() {
   return String(process.env.SEARCH_INDEXING || '').trim().toLowerCase() === 'on'
 }

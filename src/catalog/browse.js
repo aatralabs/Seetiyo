@@ -19,14 +19,14 @@ import { db } from '../db/index.js'
 import { derivedValue, forgetDerived } from '../db/derived.js'
 import { titles, languageClassifications, people, titlePeople, streamingProviders, titleStreaming, dubDetections } from '../db/schema.js'
 import { LanguageState } from '../language/index.js'
-import { dubThresholds } from '../language/dub-signals.js'
+import { dubThresholds, hasDubEvidence } from '../language/dub-signals.js'
 import { TMDB_IMAGE_BASE_URL } from '../tmdb/client.js'
 import { CatalogEngine, PREVIEW_COLUMNS, previewMeta, userFilterConditions, searchFold, rowsNeedPosters, notShortCondition } from './engine.js'
 import { notTvSerialCondition } from './tv-serials.js'
 import { peopleNamed } from './people-search.js'
-import { streamingCountry, serviceGroups, serviceKey, serviceName, serviceRank, streamingListDaySql } from './streaming.js'
+import { streamingCountry, serviceGroups, serviceKey, serviceName, serviceRank, streamingColumns, streamingListDaySql, streamingServices } from './streaming.js'
 import { FESTIVALS, festivalNamed, movingFestivalDates } from './festivals.js'
-import { isoDate, paragraphs, slug, todayInIndia, TtlCache } from '../helpers.js'
+import { isoDate, isoDateInDays, paragraphs, slug, todayInIndia, TtlCache } from '../helpers.js'
 
 // Languages that can be browsed: TMDB's code for the original language, and its name in row names
 export const LANGUAGES = { ta: 'Tamil' }
@@ -380,6 +380,13 @@ async function listStreamingTitles(spec, { skip = 0, limit = 20, prefs = {} } = 
   return CatalogEngine.previewsInOrder(await streamingTitleIds(spec, prefs, { skip, limit }))
 }
 
+// The day a title stands at in these lists, in a query of titles joined to title_streaming
+const listDayIn = (country) => streamingListDaySql({
+  release: titles.release_date,
+  since: sql`${titleStreaming.streaming_since} ->> ${country}::text`,
+  digital: sql`${titleStreaming.digital_dates} ->> ${country}::text`,
+})
+
 // The ids of one page of a streaming list, in its order
 async function streamingTitleIds(spec, prefs, { skip = 0, limit = 20 } = {}) {
   const country = streamingCountry()
@@ -387,11 +394,7 @@ async function streamingTitleIds(spec, prefs, { skip = 0, limit = 20 } = {}) {
   const onService = spec.value
     ? sql`jsonb_typeof(${services}) = 'object' AND EXISTS (SELECT 1 FROM jsonb_object_keys(${services}) AS service(id) WHERE service.id IN (${sql.join(spec.value.map((id) => sql`${String(id)}`), sql`, `)}))`
     : sql`jsonb_typeof(${services}) = 'object' AND ${services} <> '{}'::jsonb`
-  const day = streamingListDaySql({
-    release: titles.release_date,
-    since: sql`${titleStreaming.streaming_since} ->> ${country}::text`,
-    digital: sql`${titleStreaming.digital_dates} ->> ${country}::text`,
-  })
+  const day = listDayIn(country)
   const rows = await db.select({ id: titles.id }).from(titles)
     .leftJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
     .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
@@ -401,6 +404,50 @@ async function streamingTitleIds(spec, prefs, { skip = 0, limit = 20 } = {}) {
     .limit(Math.min(Math.max(limit, 1), 100))
     .offset(Math.max(skip, 0))
   return rows.map((row) => row.id)
+}
+
+// What reached the streaming services in the last NEW_DAYS days, for the page at /new
+// (src/api/new-page.js), the newest first: { original, dubbed }, the language's own titles and the
+// dubs into it, each [{ type, tmdb_id, name, language, poster, day, services, audio }].
+//   day: the day it stands at in the lists above
+//   services: their names, the best known first
+//   audio: for a dub, the service known to have it with Tamil audio (streaming-audio.js, which
+//     knows India only), or null
+// The page is for everyone, so it is stricter than the lists: no adult title, nothing not out yet,
+// and only dubs that something states (hasDubEvidence). Kept as a derived value.
+export const NEW_DAYS = 30
+const NEW_AT_MOST = 100
+export function newOnStreaming(language = 'ta') {
+  const country = streamingCountry()
+  return derivedValue(`new-on-ott:${language}:${country}`, async () => {
+    const [original, dubbed] = await Promise.all(['original', 'dubbed'].map((audio) => findNewOnStreaming(language, audio, country)))
+    return { original, dubbed }
+  })
+}
+// "Prime Video" is what people call it, and fits under a poster
+const shortName = (name) => name.replace(/^Amazon Prime Video$/, 'Prime Video')
+async function findNewOnStreaming(language, audio, country) {
+  const day = listDayIn(country)
+  const { services, service_names } = streamingColumns(country)
+  const rows = await db.select({
+    type: titles.media_type, tmdb_id: titles.tmdb_id, name: titles.title, language: titles.tmdb_language, poster: titles.poster_path,
+    day, services, service_names, signals: dubDetections.signals,
+  }).from(titles)
+    .leftJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
+    .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
+    .innerJoin(titleStreaming, eq(titleStreaming.title_id, titles.id))
+    .where(and(...eligibleConditions({ language, media: 'x', audio }), ...userFilterConditions(null, { hide_adult: true, hide_upcoming: true }),
+      sql`COALESCE(${titles.poster_path}, '') <> ''`, sql`jsonb_typeof(${services}) = 'object'`, sql`${day} >= ${isoDateInDays(-NEW_DAYS)}`))
+    .orderBy(sql`${day} DESC`, sql`coalesce(${titles.popularity}, 0) DESC`, sql`${titles.id} COLLATE "C"`)
+    .limit(NEW_AT_MOST)
+  return rows.filter((row) => audio !== 'dubbed' || hasDubEvidence(row.signals)).map(({ services: stored, service_names: names, signals, ...title }) => {
+    const { subscription, free } = streamingServices(stored, new Map(Object.entries(names || {}).map(([id, name]) => [Number(id), name])))
+    return {
+      ...title,
+      services: [...subscription, ...free].map(shortName),
+      audio: audio === 'dubbed' && country === 'IN' && signals.audio_tamil ? shortName(serviceName(signals.audio_tamil).name) : null,
+    }
+  }).filter((title) => title.services.length > 0)
 }
 
 // ============ Pictures that change by themselves ============

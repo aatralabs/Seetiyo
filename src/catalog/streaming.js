@@ -36,7 +36,7 @@ export function onlyInCinemas() {
 }
 
 const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region' })
-function countryName(code) {
+export function countryName(code) {
   try {
     return REGION_NAMES.of(code) || code
   } catch {

@@ -92,6 +92,15 @@ export function tmdbTamilSign(signals) {
   return null
 }
 
+// Whether anything states the dub, so that it rests on more than the estimate: a correction by the
+// owner, a list, a service, another source, Wikipedia, or a Tamil sign on TMDB. For what is told
+// to everyone (the page of new releases), where a guess has no place.
+export function hasDubEvidence(signals) {
+  if (!signals || signals.owner_dub === false) return false
+  return signals.owner_dub === true || signals.listed_dub === true || Boolean(signals.audio_tamil || signals.stated_dub)
+    || signals.wikipedia_tamil_dub === true || tmdbTamilSign(signals) !== null
+}
+
 // The model's score thresholds of each level, by media type (not what is shown: SHOWN_LEVELS)
 export function dubLevels(mediaType) {
   return mediaType === 'tv' ? DUB_TV_LEVELS : DUB_LEVELS

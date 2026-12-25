@@ -94,7 +94,7 @@ describe('on Cloudflare', () => {
     expect(missing.headers.has('cache-tag')).toBe(false)
     // as a browser asks for them: home, help and status may stay in that browser, for its Back
     // button, and nowhere else
-    const pages = { '/': 'private, no-cache', '/help': 'private, no-cache', '/status': 'private, no-cache', '/configure': 'no-store', '/collections': 'no-store', '/link': 'no-store', '/no/such/page': 'no-store', '/api/status': 'no-store' }
+    const pages = { '/': 'private, no-cache', '/new': 'private, no-cache', '/help': 'private, no-cache', '/status': 'private, no-cache', '/configure': 'no-store', '/collections': 'no-store', '/link': 'no-store', '/no/such/page': 'no-store', '/api/status': 'no-store' }
     for (const [path, keep] of Object.entries(pages)) {
       const res = await app.request(path, { headers: { accept: 'text/html' } })
       expect(res.headers.get('cache-control'), path).toBe(keep)

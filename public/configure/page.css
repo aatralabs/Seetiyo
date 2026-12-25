@@ -103,6 +103,8 @@ html::-webkit-scrollbar { display: none; }
 .top-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 10px; color: var(--muted); text-decoration: underline 2px transparent; text-underline-offset: 6px; transition: color .15s, text-decoration-color .15s; font-size: var(--fs-sm); white-space: nowrap; }
 /* the page on show has a line under its name, and so has the one the pointer is on */
 .top-nav a:is(:hover, [aria-current=page]) { color: var(--text); text-decoration-color: var(--accent); }
+/* a narrow window: closer together, so they stay on one line */
+@media (min-width: 600px) and (max-width: 719px) { .top-nav { gap: 0; } .top-nav a { padding: 0 6px; font-size: var(--fs-xs); } }
 /* a phone: one line, the logo, Set up and a Menu that opens the links under the header */
 .top-phone { display: none; }
 .top-quick, .top-menu summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
