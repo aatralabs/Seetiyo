@@ -146,11 +146,11 @@ describe('stored titles nothing uses', () => {
   })
 
   it('reads PRUNE_UNUSED_DAYS', () => {
-    expect(pruneAfterDays({})).toBe(90)
+    expect(pruneAfterDays({})).toBe(14)
     expect(pruneAfterDays({ PRUNE_UNUSED_DAYS: '30' })).toBe(30)
     expect(pruneAfterDays({ PRUNE_UNUSED_DAYS: '0' })).toBe(0)
     expect(pruneAfterDays({ PRUNE_UNUSED_DAYS: 'off' })).toBe(0)
-    expect(pruneAfterDays({ PRUNE_UNUSED_DAYS: 'soon' })).toBe(90)
+    expect(pruneAfterDays({ PRUNE_UNUSED_DAYS: 'soon' })).toBe(14)
   })
 })
 

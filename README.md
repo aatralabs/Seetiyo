@@ -95,7 +95,7 @@ The server sets up its database and starts its first sync a minute later. The fi
 - TMDB's free API is for non-commercial use. Read [docs/provider-register.md](docs/provider-register.md) before charging for anything.
 - Run one server process. Most rate limits and the short-lived caches live in its memory; those guarding edit codes, new links and the owner page are kept in the database. A second process on the same database is safe (sync jobs take a database lock, so only one runs at a time) but each process counts the others separately.
 - Watch the server from outside, so people can see when it is down: a free [Upptime](https://github.com/upptime/upptime) status page on GitHub works, and `STATUS_PAGE_URL` makes the addon point to it. See [An outside status page](docs/configure.md#an-outside-status-page).
-- Titles people open are stored. Those nothing uses are removed again after `PRUNE_UNUSED_DAYS` (90), so the database stays small.
+- Titles people open are stored. Those nothing uses are removed again after `PRUNE_UNUSED_DAYS` (14), so the database stays small.
 - TMDB's terms allow keeping its data for six months. Every day the server fetches again what is 150 days old and deletes what is still older than 175 days; the owner page shows the oldest. See [Six months](docs/provider-register.md).
 
 ## How Tamil dubs are found

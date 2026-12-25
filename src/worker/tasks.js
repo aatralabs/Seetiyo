@@ -283,13 +283,14 @@ export async function runRemakeLinks(options = {}) {
   }
 }
 
-// Days a stored title may go unused before it is removed (PRUNE_UNUSED_DAYS, default 90;
-// 0 or off keeps everything)
+// Days a stored title may go unused before it is removed (PRUNE_UNUSED_DAYS, default 14: people
+// open hundreds of titles a day on a busy server; 0 or off keeps everything)
+const PRUNE_AFTER_DAYS = 14
 export function pruneAfterDays(env = process.env) {
   const text = String(env.PRUNE_UNUSED_DAYS ?? '').trim().toLowerCase()
   if (text === 'off') return 0
-  const days = Number(text === '' ? 90 : text)
-  return Number.isFinite(days) && days >= 0 ? Math.min(Math.floor(days), 3650) : 90
+  const days = Number(text === '' ? PRUNE_AFTER_DAYS : text)
+  return Number.isFinite(days) && days >= 0 ? Math.min(Math.floor(days), 3650) : PRUNE_AFTER_DAYS
 }
 
 // Removes stored titles nothing uses. Every title someone opens from search, a list or a cast
