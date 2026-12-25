@@ -242,11 +242,12 @@ describe('Configure API and configured install links', () => {
     for (const id of ['presets', 'rows', 'rows-off', 'add-input', 'ages', 'hide-adult', 'create', 'preview', 'preview-rows', 'peek-open']) expect(html).toContain(`id="${id}"`)
     expect(html).toContain('<h1 class="display" id="make-title" tabindex="-1">Make your home screen</h1>')
     // two ways, Quick setup first; Build your own's steps, Create last
-    // neither chosen until the person picks one, and nothing under them till then
-    expect(html).toMatch(/<button[^>]*role="tab" id="mode-quick" aria-selected="false"[^>]*><span class="mode-name">Quick setup<\/span>/)
-    expect(html).toContain('<div class="stage" id="stage" role="tabpanel" aria-labelledby="mode-quick" hidden>')
+    // it opens at Quick setup, with a starting point picked: Create is all that is left
+    expect(html).toMatch(/<button[^>]*role="tab" id="mode-quick" aria-selected="true"[^>]*><span class="mode-name">Quick setup<\/span>/)
+    expect(html).toContain('<div class="stage" id="stage" role="tabpanel" aria-labelledby="mode-quick">')
+    expect(html).toContain('A starting point is already picked. Create your link now, or change anything first.')
     expect(html).toMatch(/<button[^>]*role="tab" id="mode-build" aria-selected="false"[^>]*><span class="mode-name">Build your own<\/span>/)
-    expect([...html.matchAll(/<button type="button" class="step" data-step="([a-z]+)">/g)].map((m) => m[1])).toEqual(['keys', 'rows', 'discover', 'create'])
+    expect([...html.matchAll(/<button type="button" class="step" data-step="([a-z]+)">/g)].map((m) => m[1])).toEqual(['rows', 'discover', 'keys', 'create'])
     // each step tab with room for what it holds (the page fills it in), and one bar at the foot for both ways
     for (const step of ['keys', 'rows', 'discover', 'create']) expect(html).toContain(`<span class="step-count" id="step-count-${step}"></span>`)
     expect(html).toMatch(/<div class="step-nav" id="step-nav" hidden>\n<p class="hint quick-more" id="quick-more">/)
@@ -256,7 +257,7 @@ describe('Configure API and configured install links', () => {
     expect(html).toMatch(/<div class="ways-line">\n<div class="modes" id="modes"[\s\S]*?<\/div>\n<button type="button" class="peek-side" id="peek-side"[^>]*>[\s\S]*?<\/button>\n<\/div>\n<div class="steps-line">/)
     // on a phone: shorter words beside the full ones, Who is watching in a line, the bar at the foot
     // of the window (the script puts Back, Next and Create in it)
-    for (const words of ['Pick a starting point, or build your own.', 'Type a star, a director, any word or an MDBList link, or pick a kind of row below.', 'Drag by the handle; the pencil renames or moves, the cross takes one off']) expect(html).toContain(`<span class="phone-words">${words}</span>`)
+    for (const words of ['A starting point is picked: create your link, or change it first.', 'Type a star, a director, any word or an MDBList link, or pick a kind of row below.', 'Drag by the handle; the pencil renames or moves, the cross takes one off']) expect(html).toContain(`<span class="phone-words">${words}</span>`)
     expect(html).toContain('<button type="button" class="who-fold" id="who-fold" aria-expanded="false" aria-controls="who-row">')
     expect(html).toContain('<div class="who-row" id="who-row">')
     expect(html).toMatch(/<div class="peek-bar" id="peek-bar">\n<button type="button" class="peek" id="peek-open">/)
@@ -294,6 +295,8 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<p class="hint" id="storage-hint" hidden></p>')
     // the switch is on the Create card, which Quick setup and Build your own share
     expect(html).toMatch(/id="part-create" data-in="quick create"[\s\S]*?<label class="switch-line keep-line" id="keep-line"><input[^>]*id="keep-in-link">[\s\S]*?id="create-hint"[\s\S]*?id="create"/)
+    // what a newcomer does not need is folded away in Quick setup: the page puts the switch there
+    expect(html).toMatch(/<details class="code-more" id="quick-options">\n<summary>More options <span id="quick-options-on"><\/span><\/summary>\n<div class="quick-options" id="quick-options-in">\n<label class="switch-line"><input[^>]*id="quick-in-cinemas">/)
     // each group says once what its lists hold (the page fills it in)
     for (const group of ['titles', 'people']) expect(html).toContain(`<small class="discover-holds" id="discover-${group}-holds"></small></h3>`)
     expect(html).toContain('For your home rows, the Discover lists and search. By year still offers every year.')
@@ -319,6 +322,19 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<meta name="description" content="Set up Seetiyo in about two minutes')
   })
 
+  it('has the keys as the first step only where the server needs one', async () => {
+    const steps = async () => [...(await (await app.request('/configure')).text()).matchAll(/class="step" data-step="([a-z]+)"/g)].map((m) => m[1])
+    expect(await steps()).toEqual(['rows', 'discover', 'keys', 'create'])
+    process.env.REQUIRE_USER_KEYS = 'true'
+    try {
+      expect(await steps()).toEqual(['keys', 'rows', 'discover', 'create'])
+      // and the first words ask for it
+      expect(await (await app.request('/configure')).text()).toContain('Add your TMDB key and create your link, or change anything first.')
+    } finally {
+      delete process.env.REQUIRE_USER_KEYS
+    }
+  })
+
   it('has Your link on a page of its own: the same page, opened on it, never indexed', async () => {
     const res = await app.request('/link')
     expect(res.status).toBe(200)
@@ -329,6 +345,10 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<meta name="robots" content="noindex')
     expect(html).toContain('id="screen-nolink"')
     expect(html).toContain('id="nolink-input"') // a code or a link opens there
+    const card = html.match(/<section class="screen" id="screen-nolink"[\s\S]*?<\/section>\n<\/div>\n<\/section>/)[0]
+    expect(card).toContain('Paste your install link, or type your edit code.')
+    expect(card).toContain('Lost both? Make a new link.')
+    expect(card).not.toContain('Cancel') // nothing was begun
     expect(JSON.parse(html.match(/<script type="application\/json" id="setup-data">([\s\S]*?)<\/script>/)[1]).start).toBe('link')
     // the Saved screen leads to it too
     expect(html).toContain('id="saved-link">See your link</button>')

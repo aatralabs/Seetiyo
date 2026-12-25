@@ -8,9 +8,8 @@
   const DATA = JSON.parse(document.getElementById('setup-data').textContent)
   const $ = (id) => document.getElementById(id)
 
-  // A reload starts the page afresh (neither way chosen, the choices as they were first), so it
-  // opens at the top: the browser's own return to the old place would land below a way no
-  // longer open, with the footer up
+  // A reload starts the page afresh, so it opens at the top: the browser's own return to the old
+  // place would land in the middle of a way or a step that may no longer be the one on show
   if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
 
   // el('li', { class: 'x', text: 'y', onclick: fn, 'aria-label': 'z' }, ...children)
@@ -996,31 +995,29 @@
   }
 
   function renderMode() {
-    // a new setup opens with neither way chosen, and nothing under them until one is; a link's
-    // settings open in Quick setup when that shows them all, else in Build your own
-    if (!view.mode && hasLink()) view.mode = quickHoldsAll() ? 'quick' : 'build'
-    const chosen = Boolean(view.mode)
+    // a new setup opens with Quick setup, where Create is all that is left to press; so do a
+    // link's settings when Quick setup shows them all, else they open in Build your own
+    if (!view.mode) view.mode = hasLink() && !quickHoldsAll() ? 'build' : 'quick'
     const quick = view.mode === 'quick'
     for (const [id, mode] of [['mode-quick', 'quick'], ['mode-build', 'build']]) {
       const on = view.mode === mode
       $(id).setAttribute('aria-selected', String(on))
-      $(id).tabIndex = on || (!chosen && mode === 'quick') ? 0 : -1
+      $(id).tabIndex = on ? 0 : -1
     }
-    $('stage').hidden = !chosen
-    $('stage').closest('.ways').classList.toggle('open', chosen)
     $('stage').setAttribute('aria-labelledby', quick ? 'mode-quick' : 'mode-build')
-    $('steps').hidden = !chosen || quick
+    $('steps').hidden = quick
     const showing = quick ? 'quick' : view.step
     for (const part of document.querySelectorAll('#stage [data-in]')) part.hidden = !part.dataset.in.split(' ').includes(showing)
     // Your keys go with Quick setup too when this server needs one of yours
     if (quick && DATA.requireKey) $('part-keys').hidden = false
     // a link's settings are saved with the bar at the foot of the window, not created
     if (hasLink()) $('part-create').hidden = true
-    // where the settings are kept: on the Create card for a new setup, in both ways (the line
-    // under it says what that means); a link's settings have it in a part of its own
-    const keepHome = hasLink() ? $('part-storage') : $('create-hint').parentNode
-    if ($('keep-line').parentNode !== keepHome) keepHome.insertBefore($('keep-line'), hasLink() ? $('storage-hint') : $('create-hint'))
-    $('keep-in-link').setAttribute('aria-describedby', hasLink() ? 'keep-about storage-hint' : 'create-hint')
+    // where the settings are kept: for a new setup under More options in Quick setup, and on the
+    // Create card in Build your own (the line there says what it means, in both); a link's
+    // settings have it in a part of its own
+    const [keepHome, keepBefore] = hasLink() ? [$('part-storage'), $('storage-hint')] : quick ? [$('quick-options-in'), null] : [$('create-hint').parentNode, $('create-hint')]
+    if ($('keep-line').parentNode !== keepHome) keepHome.insertBefore($('keep-line'), keepBefore)
+    $('keep-in-link').setAttribute('aria-describedby', hasLink() ? 'keep-about storage-hint' : quick ? 'keep-about create-hint' : 'create-hint')
     if (!hasLink()) $('part-storage').hidden = true
     $('quick-more').hidden = !quick
     // at Create the check above says what the settings come to; Quick setup has only this line
@@ -1040,8 +1037,8 @@
     $('step-next').hidden = quick || !next
     if (next) $('step-next').textContent = 'Next: ' + (next === last && hasLink() ? 'Review' : STEP_NAMES[next])
     // on a phone (page.css), Build your own has Who is watching in one line
-    if (quick || !chosen) openWho(false)
-    $('part-who').classList.toggle('folds', chosen && !quick)
+    if (quick) openWho(false)
+    $('part-who').classList.toggle('folds', !quick)
     stepCounts()
     discoverNotes()
     placeNav()
@@ -1057,20 +1054,20 @@
 
   // On a phone or a tablet one bar keeps to the foot of the window: Back, See it, and Next or
   // Create my install link; with changes not saved, their card in place of Back and Next, which
-  // are then at the end of the step. Before a way is chosen, See it alone. On a computer Back and
-  // Next are in the step's own bar, and Create on its card
+  // are then at the end of the step. On a computer Back, Next and Create are in the bar at the
+  // foot of the way or the step, so Create is in sight from the start in Quick setup
   function placeNav() {
     const changes = document.body.classList.contains('has-save-bar')
     const bar = $('peek-bar')
     const nav = $('step-nav')
-    const inBar = narrow.matches && Boolean(view.mode) && !changes
+    const inBar = narrow.matches && !changes
     const put = (node, host, before = null) => { if (node.parentNode !== host) host.insertBefore(node, before) }
     put($('step-back'), inBar ? bar : nav, inBar ? bar.firstChild : null)
     put($('step-next'), inBar ? bar : nav)
-    const create = inBar && !hasLink() && (view.mode === 'quick' || view.step === STEPS[STEPS.length - 1])
-    put($('create'), create ? bar : $('create-status').parentNode, create ? null : $('create-status'))
-    bar.classList.toggle('full', narrow.matches && Boolean(view.mode) && (changes || [...bar.querySelectorAll('.btn')].some((button) => button.parentNode === bar && !button.hidden)))
-    nav.hidden = !view.mode || (inBar && view.mode === 'build')
+    const create = !hasLink() && (view.mode === 'quick' || view.step === STEPS[STEPS.length - 1])
+    put($('create'), !create ? $('create-status').parentNode : inBar ? bar : nav, create ? null : $('create-status'))
+    bar.classList.toggle('full', narrow.matches && (changes || [...bar.querySelectorAll('.btn')].some((button) => button.parentNode === bar && !button.hidden)))
+    nav.hidden = inBar && view.mode === 'build'
   }
 
   // Rows with Add a row beside it: the step as tall as the window has room for under the steps,
@@ -1111,6 +1108,7 @@
 
   function setMode(mode, { focus = false } = {}) {
     view.mode = mode
+    view.begun = true
     renderMode()
     if (keptDraft()) keepDraft()
     toTop()
@@ -1121,6 +1119,7 @@
     if (!STEPS.includes(step)) return
     view.mode = 'build'
     view.step = step
+    view.begun = true
     renderMode()
     if (keptDraft()) keepDraft()
     toTop()
@@ -1139,7 +1138,7 @@
   $('modes').addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    // the arrows go to the other way from the one with focus (with none chosen yet, that is Quick setup)
+    // the arrows go to the other way from the one with focus
     const from = document.activeElement && document.activeElement.id === 'mode-build' ? 'build' : 'quick'
     const mode = event.key === 'Home' ? 'quick' : event.key === 'End' ? 'build' : from === 'quick' ? 'build' : 'quick'
     setMode(mode, { focus: true })
@@ -2080,7 +2079,8 @@
   function stepCounts() {
     if (!view.ready) return
     const has = isLocked() ? state.saved.keys : { tmdb: Boolean($('tmdb-key').value.trim()), mdblist: Boolean($('mdblist-key').value.trim()) }
-    $('step-count-keys').textContent = has.tmdb && has.mdblist ? 'both' : has.tmdb ? 'TMDB' : has.mdblist ? 'MDBList' : 'none'
+    $('step-count-keys').textContent = has.tmdb && has.mdblist ? 'both' : has.tmdb ? 'TMDB' : has.mdblist ? 'MDBList' : DATA.requireKey ? 'needed' : 'optional'
+    $('step-count-keys').classList.toggle('none', !has.tmdb && !has.mdblist)
     $('step-count-rows').textContent = String(rowsOn().length)
     $('step-count-discover').textContent = discoverChosen().length + ' of ' + DATA.discoverLists.length
   }
@@ -2145,6 +2145,7 @@
     $('keep-in-link').checked = false
     view.mode = null
     view.step = STEPS[0]
+    view.begun = false
     renderMode()
     renderInstall()
     summarize()
@@ -2407,8 +2408,8 @@
         : message
     if (statusId === 'save-status') renderSaveBar(text, 'bad')
     else status(statusId, text, 'bad')
-    // Create is pressed in the bar there, with the reason on its card, which may be out of sight
-    if (narrow.matches && statusId === 'create-status' && !keyProblem) $(statusId).scrollIntoView({ block: 'center' })
+    // Create is pressed in the bar, with the reason on its card, which may be out of sight
+    if (statusId === 'create-status' && !keyProblem) $(statusId).scrollIntoView({ block: 'center' })
     if (keyProblem) {
       // the key's own step, with the reason beside the key too
       const mdblist = /MDBList/i.test(message)
@@ -2922,6 +2923,8 @@
 
   function renderSummaries() {
     $('quick-in-cinemas').checked = $('hide-in-cinemas').checked
+    // what is on under More options is said beside it, so that nothing chosen is out of sight
+    $('quick-options-on').textContent = [$('hide-in-cinemas').checked ? 'films only in cinemas hidden' : '', !hasLink() && $('keep-in-link').checked ? 'settings only in the link' : ''].filter(Boolean).join(' \u00b7 ')
     const o = overview()
     $('create-summary').textContent = o.rows + ' · ' + o.who
     $('who-now').textContent = ageValue() ? o.who : 'For everyone · ' + ($('hide-adult').checked ? 'adult titles hidden' : 'adult titles shown')
@@ -2932,11 +2935,13 @@
     // Check your setup, in the order of the page: each line with where it is changed (where the
     // settings are kept is the switch beside it, so it has no line)
     const using = colls.list.some((entry) => entry.on)
+    const keysLine = ['Keys', o.keys, 'keys']
     $('check-list').replaceChildren(...[
       ['Who is watching', o.who + ' · ' + ($('hide-adult').checked ? 'adult titles hidden' : 'adult titles shown'), 'who'],
-      ['Keys', o.keys, 'keys'],
+      ...(DATA.requireKey ? [keysLine] : []),
       ['Rows', o.start + ' · ' + o.rows, 'rows'],
       ['Discover and filters', o.discover, 'discover'],
+      ...(DATA.requireKey ? [] : [keysLine]),
       ['Collections', o.collections, 'collections', using ? 'Change' : 'Choose'],
     ].map(([term, value, step, verb = 'Change']) => el('div', { class: 'check-line' },
       el('dt', { text: term }),
@@ -2964,7 +2969,9 @@
     const inLink = editing && !state.saved
     $('make-title').textContent = editing ? 'Your settings' : 'Make your home screen'
     const [lead, onPhone] = !editing
-      ? ['Pick a starting point and go, or build your own row by row. Your home screen shows as your app will show it.', 'Pick a starting point, or build your own.']
+      ? DATA.requireKey
+        ? ['A starting point is already picked. Add your TMDB key and create your link, or change anything first.', 'A starting point is picked: add your TMDB key, then create your link.']
+        : ['A starting point is already picked. Create your link now, or change anything first.', 'A starting point is picked: create your link, or change it first.']
       : inLink
         ? ['Change anything, then make your new link. Your settings are only in your link, so each change gives you a new one to install, and you remove the old one.', 'Change anything, then make your new link and install it in place of the old one.']
         : ['Change anything, then save. Your link stays the same: Nuvio gets the changes at its next start; in Stremio, install the same link again.', 'Change anything, then save. Your link stays the same.']
@@ -3023,8 +3030,10 @@
     $('colls-bar-count').textContent = view.justSaved ? 'Saved' : on + (phone.matches ? ' on' : on === 1 ? ' collection on' : ' collections on')
     $('colls-bar').hidden = !shown
   }
-  // a new setup on its way, with no link yet: begun on this visit, or kept on this device
-  function settingUp() { return !hasLink() && Boolean(view.mode || keptDraft()) }
+  // a new setup on its way, with no link yet: begun on this visit, or kept on this device. Set up
+  // opened and left as it was counts too (Create is all that is left there), but not for someone
+  // whose link this device remembers: they have a setup already
+  function settingUp() { return !hasLink() && Boolean(view.begun || keptDraft() || (view.mode && !lastSetup())) }
   $('colls-back-setup').addEventListener('click', () => show('make'))
 
   function renderCollectionsScreen() {

@@ -80,7 +80,7 @@ img { max-width: 100%; }
 html { scroll-padding-top: calc(var(--head-h) + 12px); }
 /* and what the Tab key reaches stops above the bars at the foot of the setup's window */
 html { --foot-room: 0px; scroll-padding-bottom: var(--foot-room); }
-@media (min-width: 960px) { html:has(.ways.open) { --foot-room: 92px; } }
+@media (min-width: 960px) { html:has(.ways) { --foot-room: 92px; } }
 /* and, on a phone, above the bar at the foot of the window (--bar-h, its height: page.js) and the
    words of the row just added */
 @media (max-width: 959px) {
@@ -483,10 +483,9 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .studio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 20px; padding-bottom: 32px; }
 .flow { display: flex; flex-direction: column; gap: 20px; min-width: 0; container: flow / inline-size; }
 .stage { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
-/* the two ways and, once one is chosen, what is under it: at least a window tall, so choosing one can always
+/* the two ways and what is under the one chosen: at least a window tall, so choosing one can always
    bring its tabs to the top without the footer coming up (and Your home screen with it) */
-.ways { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.ways.open { min-height: calc(100dvh - var(--head-h) - 12px); }
+.ways { display: flex; flex-direction: column; gap: 20px; min-width: 0; min-height: calc(100dvh - var(--head-h) - 12px); }
 /* What depends on the room there is (@container) is measured in rem: with larger text the columns
    go under each other sooner, and nothing is squeezed */
 /* Rows in Build your own: Add a row first, then Your rows; with room, Your rows on the left and
@@ -609,7 +608,7 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .steps-line .step-tabs { flex: 1; min-width: 0; }
 .steps-line .step-tabs ol { border-bottom: 0; }
 /* the two ways, and beside them, on a computer short of room for Your home screen beside the
-   setup, the button that opens it: in the same place in both ways and before either is chosen */
+   setup, the button that opens it: in the same place in both ways */
 .ways-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .peek-side { display: none; font: inherit; flex: none; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 4px; padding: 4px 4px 4px 16px; border-radius: 14px; border: 1px solid var(--gold-line); background: var(--card); color: var(--text); cursor: pointer; }
 .peek-side-name { font-weight: 700; font-size: var(--fs-sm); }
@@ -639,38 +638,37 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .step-tabs .step[aria-current=step] .step-count { color: var(--text); border-color: var(--gold-line); }
 .step-nav { display: flex; justify-content: space-between; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
 .step-nav .btn { width: auto; padding: 0 22px; }
-.step-nav #step-next { margin-left: auto; }
+.step-nav :is(#step-next, #create) { margin-left: auto; }
+.step-nav #create { flex: none; padding: 0 28px; font-weight: 800; }
 /* in Quick setup the bar has the way to Build your own, as tall as Back and Next */
 .step-nav { align-items: center; }
 .step-nav .quick-more { margin: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: .35em; }
 .step-nav .quick-more .link-btn { align-self: center; margin: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; }
 /* On a computer each way and step is one frame, the same for all: the two ways and the steps at
-   the top, the bar at the foot of the window, and between them the step, with Create my install
-   link always just above the bar. The bar stays at the foot when a step is taller than the window,
+   the top, the bar at the foot of the window with Next or Create my install link in it, and
+   between them the step. The bar stays at the foot when a step is taller than the window,
    and the card of unsaved changes floats in it */
 @media (min-width: 960px) {
-  .ways.open > .stage { flex: 1 0 auto; }
-  .ways.open > .stage > #part-create { margin-top: auto; }
-  .ways.open > .step-nav { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding-bottom: 12px; }
+  .ways > .stage { flex: 1 0 auto; }
+  .ways > .step-nav { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding-bottom: 12px; }
 }
 /* where the card would reach the words beside it, they take two lines, with the card or without */
 @media (min-width: 960px) and (max-width: 1023px) { .step-nav .quick-more { max-width: calc(100% - 420px); } }
 @media (max-width: 599px) {
   /* on a phone the two tabs share the width */
   .modes { gap: 8px; width: 100%; }
-  .mode { padding: 10px 14px; min-height: 64px; }
-  .mode-about { font-size: var(--fs-xs); }
-  /* what each is for is said until one is chosen; then a line is enough */
-  .ways.open .mode { min-height: 48px; align-items: center; text-align: center; }
-  .ways.open .mode-about { display: none; }
-  .ways.open .mode-name { white-space: nowrap; }
+  .mode { padding: 10px 14px; }
+  .mode { min-height: 48px; align-items: center; text-align: center; }
+  .mode-about { display: none; }
+  .mode-name { white-space: nowrap; }
   /* the four steps share the width, none of them cut off */
   .step-tabs ol { gap: 0; justify-content: space-between; }
   .step-tabs .step { padding: 0 4px; gap: 5px; }
   .step-count { padding: 3px 5px; }
 }
-/* the longest name goes without its count on a phone, so that the four fit */
-@media (max-width: 479px) { #step-count-discover { display: none; } }
+/* the longest name goes without its count on a phone, and Keys without its "optional" (the step
+   says it), so that the four fit */
+@media (max-width: 479px) { #step-count-discover, #step-count-keys.none { display: none; } }
 @media (max-width: 359px) { .step-count { display: none; } .modes { gap: 2px; } .mode { padding-left: 8px; padding-right: 8px; } }
 
 @media (min-width: 960px) {
@@ -701,16 +699,18 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 }
 @keyframes panel-in { from { transform: translateX(32px); opacity: 0; } }
 
-/* Narrower: Your home screen is a sheet over the page, opened from See it: until a way to set up
-   is chosen a small button that floats at the foot of the window */
+/* Narrower: Your home screen is a sheet over the page, opened from See it: where the bar has
+   nothing else (a link's settings in Quick setup), a small button that floats at the foot of the
+   window */
 .peek-bar { position: sticky; bottom: 0; z-index: 9; justify-content: flex-end; align-items: flex-end; min-height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
 .peek { font: inherit; font-size: var(--fs-sm); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 10px 24px -8px rgb(10 4 8 / .6); cursor: pointer; pointer-events: auto; }
 .peek svg { flex: none; }
 .peek-count { font-weight: 600; }
 .peek-count::before { content: "\b7\a0"; }
-/* once a way is chosen it is in a bar of one line across the foot of the window, between Back and
-   Next or beside Create (page.js puts them there), with how many rows there are */
-.peek-bar.full { align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; margin: 0 calc(-1 * var(--gutter)); padding: 7px var(--gutter) calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); pointer-events: auto; }
+/* else it is in a bar of one line across the foot of the window, between Back and Next or beside
+   Create (page.js puts them there), with how many rows there are;
+   what does not fit beside the rest (large text) goes on a line of its own, never off the screen */
+.peek-bar.full { flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; margin: 0 calc(-1 * var(--gutter)); padding: 7px var(--gutter) calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); pointer-events: auto; }
 .peek-bar.full > .btn { width: auto; min-height: 46px; padding: 0 16px; }
 .peek-bar.full > .btn.primary { flex: 1; max-width: 22rem; margin-left: auto; font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
 .peek-bar.full .peek { flex: none; min-height: 46px; padding: 0 14px 0 12px; border-radius: 12px; border-color: var(--control-line); background: var(--control); color: var(--text); font-weight: 650; box-shadow: none; }
@@ -720,9 +720,10 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 /* beside the card of unsaved changes it is only its picture; its name is still read out */
 .has-save-bar .peek-bar.full .peek { width: 46px; padding: 0; }
 @media (max-width: 479px) {
-  /* and on a phone between Back and Create, whose name is long; the check above says how many rows */
-  .peek-bar.full:has(> #step-back:not([hidden])):has(> #create) .peek { width: 46px; padding: 0; }
-  .peek-bar.full:has(> #step-back:not([hidden])):has(> #create) .peek-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* and on a phone between Back and Next or Create, whose names are long; the step's tab and the
+     check say how many rows */
+  .peek-bar.full:has(> #step-back:not([hidden])) .peek { width: 46px; padding: 0; }
+  .peek-bar.full:has(> #step-back:not([hidden])) .peek-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 374px) {
   .peek-bar.full { gap: 6px; }
@@ -860,15 +861,17 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .colls-making p { margin: 0; flex: 1 1 22rem; }
 .colls-making .btn { width: auto; padding: 0 20px; }
 .colls-ways { display: flex; flex-direction: column; gap: inherit; }
+/* More options in Quick setup: its switches under each other */
+.quick-options { display: flex; flex-direction: column; gap: 4px; }
+#quick-options summary { width: fit-content; min-height: 44px; }
 /* the switch for where the settings are kept, on the card: the line under it says what that means */
 .create-card .keep-line { margin: 2px 0 4px; align-items: center; font-weight: 600; }
 .create-card .keep-line > span { padding-top: 0; }
 .create-card .keep-line small { display: none; }
 .create-step > #part-check { max-width: 60rem; }
-.create-card .btn.big { width: auto; flex: none; padding: 0 28px; font-weight: 800; }
 .create-card .status { flex-basis: 100%; }
 .create-card .status:empty { display: none; }
-@media (max-width: 599px) { .create-card { padding: 16px; } .create-card .btn.big { flex: 1 1 100%; } }
+@media (max-width: 599px) { .create-card { padding: 16px; } }
 
 /* Check your setup: a line for each part, with the step that changes it */
 .check { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
@@ -996,9 +999,14 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 /* A phone: every control a full 44px to tap */
 @media (max-width: 599px) {
   .colls .pin span { min-height: 44px; }
-  .starts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 172px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); padding-bottom: 6px; margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); padding-right: var(--gutter); scrollbar-width: none; }
-  .starts::-webkit-scrollbar { display: none; }
-  .start { scroll-snap-align: start; }
+  /* the starting points under each other, all in sight: the name and its rows on a line, what it
+     has under them, the tick at the right */
+  .starts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .start { padding: 10px 52px 10px 14px; border-radius: 14px; }
+  .start-text { flex-flow: row wrap; align-items: baseline; gap: 2px 8px; }
+  .start-count { order: 1; margin: 0; padding: 0; min-height: 0; }
+  .start-about { order: 2; flex: 1 1 100%; }
+  .start:has(input:checked)::after { inset: 50% 12px auto auto; transform: translateY(-50%); }
 }
 /* High contrast (the system's few colours for everything): backgrounds are gone there, so a switch is
    the system's own box, and what is chosen has the system's colours for a choice */

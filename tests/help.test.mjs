@@ -27,7 +27,8 @@ describe('/help', () => {
     expect(html.match(/<script[^>]*>/g)).toEqual(['pages/header', 'help/help'].map((name) => expect.stringMatching(new RegExp(`^<script src="/${name}\\.js\\?v=[A-Za-z0-9_-]{10}" defer>$`))))
     expect(html).not.toMatch(/style="|\son[a-z]+="/)
     expect(html).toMatch(/<link rel="stylesheet" href="\/pages\/pages\.css\?v=[A-Za-z0-9_-]+">/)
-    const ids = ['trouble', 'start', 'nuvio', 'stremio', 'collections', 'change', 'child', 'privacy', 'server']
+    // the first is the one a computer opens
+    const ids = ['start', 'trouble', 'nuvio', 'stremio', 'collections', 'change', 'child', 'privacy', 'server']
     expect([...html.matchAll(/<section class="card topic" id="([^"]+)"/g)].map((match) => match[1])).toEqual(ids)
     expect([...html.match(/<nav class="topics"[\s\S]*?<\/nav>/)[0].matchAll(/<a href="#([^"]+)">/g)].map((match) => match[1])).toEqual(ids)
     // every link within the page leads to a topic or to the list

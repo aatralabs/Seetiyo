@@ -134,9 +134,9 @@ ${COLLECTIONS_NOTES}
 }
 
 // ============ Set up: one screen, the home screen beside the choices ============
-// Who is watching first, for both ways; then two ways, as tabs: Quick setup (a starting point
-// as cards of its posters, and Create) and Build your own (Rows, Discover, Keys, Create, a step
-// at a time). Your home screen stays beside them (on a phone, a sheet over the page): the rows
+// Who is watching first, for both ways; then two ways, as tabs: Quick setup (a starting point,
+// and Create), which a new setup opens with, and Build your own (Rows, Discover, Keys, Create, a
+// step at a time). Your home screen stays beside them (on a phone, a sheet over the page): the rows
 // as they will show, only to look at; they are changed in Rows. Each part is on the page once and names,
 // in data-in, the way or the steps it belongs to; public/configure/page.js shows the parts of
 // the one chosen. The same screen changes a link's settings. Collections have a screen of
@@ -146,12 +146,14 @@ ${COLLECTIONS_NOTES}
 // (quick-in-cinemas) and the filters of Build your own (hide-in-cinemas)
 const cinemasSwitch = (id) => `<label class="switch-line"><input type="checkbox" role="switch" class="sw" id="${id}"><span>Hide films still only in cinemas<small>A new film shows once it is online anywhere, or ${CINEMA_DAYS} days after its release. Search still finds it.</small></span></label>`
 
-const STEPS = [
-  { key: 'keys', name: 'Keys' },
+// The keys come first only where the server needs one: elsewhere they are optional, and a first
+// step of two empty boxes looks like something everyone has to have
+const KEYS_STEP = { key: 'keys', name: 'Keys' }
+const CHOICE_STEPS = [
   { key: 'rows', name: 'Rows' },
   { key: 'discover', name: 'Discover &amp; filters' },
-  { key: 'create', name: 'Create' },
 ]
+const stepsFor = (requireKey) => [...(requireKey ? [KEYS_STEP, ...CHOICE_STEPS] : [...CHOICE_STEPS, KEYS_STEP]), { key: 'create', name: 'Create' }]
 
 // See it, on a phone and where the two ways leave little room beside them
 const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>'
@@ -164,7 +166,7 @@ function make({ filterChoices, requireKey }) {
 <div class="make-head">
 <h1 class="display" id="make-title" tabindex="-1">Make your home screen</h1>
 <div class="make-words">
-<p class="lead" id="make-lead"><span class="wide-words">Pick a starting point and go, or build your own row by row. Your home screen shows as your app will show it.</span><span class="phone-words">Pick a starting point, or build your own.</span></p>
+<p class="lead" id="make-lead"><span class="wide-words">${requireKey ? 'A starting point is already picked. Add your TMDB key and create your link, or change anything first.' : 'A starting point is already picked. Create your link now, or change anything first.'}</span><span class="phone-words">${requireKey ? 'A starting point is picked: add your TMDB key, then create your link.' : 'A starting point is picked: create your link, or change it first.'}</span></p>
 <p class="hint" id="make-have">Already set up? <button type="button" class="link-btn" data-go="change">Change an existing setup</button></p>
 <p class="hint" id="make-link" hidden><button type="button" class="link-btn" id="show-my-link">Show my install link</button></p>
 <p class="hint draft-note" id="draft-note" hidden>Your setup from before is back, as you left it on this device. <button type="button" class="link-btn" id="draft-fresh">Start afresh</button></p>
@@ -187,24 +189,30 @@ function make({ filterChoices, requireKey }) {
 <div class="ways">
 <div class="ways-line">
 <div class="modes" id="modes" role="tablist" aria-label="How to set up">
-<button type="button" class="mode" role="tab" id="mode-quick" aria-selected="false" aria-controls="stage"><span class="mode-name">Quick setup</span><span class="mode-about">Pick a starting point, and you&rsquo;re ready</span></button>
+<button type="button" class="mode" role="tab" id="mode-quick" aria-selected="true" aria-controls="stage"><span class="mode-name">Quick setup</span><span class="mode-about">Pick a starting point, and you&rsquo;re ready</span></button>
 <button type="button" class="mode" role="tab" id="mode-build" aria-selected="false" aria-controls="stage" tabindex="-1"><span class="mode-name">Build your own</span><span class="mode-about">Choose every row and option, step by step</span></button>
 </div>
 <button type="button" class="peek-side" id="peek-side" aria-controls="preview">${EYE}<span class="peek-side-name">Your home screen</span><span class="peek-side-count" id="peek-side-count"></span><span class="peek-see">See it</span></button>
 </div>
 <div class="steps-line">
 <nav class="step-tabs" id="steps" aria-label="Steps" hidden>
-<ol>${STEPS.map((step) => `<li><button type="button" class="step" data-step="${step.key}"><span class="step-name">${step.name}</span> <span class="step-count" id="step-count-${step.key}"></span></button></li>`).join('')}</ol>
+<ol>${stepsFor(requireKey).map((step) => `<li><button type="button" class="step" data-step="${step.key}"><span class="step-name">${step.name}</span> <span class="step-count" id="step-count-${step.key}"></span></button></li>`).join('')}</ol>
 </nav>
 </div>
 
-<div class="stage" id="stage" role="tabpanel" aria-labelledby="mode-quick" hidden>
+<div class="stage" id="stage" role="tabpanel" aria-labelledby="mode-quick">
 <section class="part part-start" data-in="quick" aria-labelledby="start-title">
 <h2 class="part-h" id="start-title">Pick a starting point</h2>
 <div class="starts" id="presets" role="radiogroup" aria-labelledby="start-title"></div>
 <p class="hint" id="preset-about"></p>
 <p class="status ok" id="preset-undo" role="status" hidden><span id="preset-undo-words"></span> <button type="button" class="link-btn" id="preset-undo-btn">Undo</button></p>
+<!-- what most people leave as it is, folded away; page.js says beside it what is on, and puts Keep my settings only in the link here for a new setup -->
+<details class="code-more" id="quick-options">
+<summary>More options <span id="quick-options-on"></span></summary>
+<div class="quick-options" id="quick-options-in">
 ${cinemasSwitch('quick-in-cinemas')}
+</div>
+</details>
 </section>
 
 <div class="rows-step" data-in="rows">
@@ -321,7 +329,7 @@ ${cinemasSwitch('hide-in-cinemas')}
 </section>
 </div>
 
-<!-- the bar at the foot of each way and step, in the same place on every one: Back and Next, or in Quick setup the way to Build your own (narrower, Back and Next are in the bar at the foot of the window: peek-bar) -->
+<!-- the bar at the foot of each way and step, in the same place on every one: Back and Next, and in Quick setup the way to Build your own; page.js puts Create my install link in it where a link can be made (narrower, these are in the bar at the foot of the window: peek-bar) -->
 <div class="step-nav" id="step-nav" hidden>
 <p class="hint quick-more" id="quick-more">Want to choose every row, Discover lists, filters or your keys? <button type="button" class="link-btn" id="go-build">Build your own</button></p>
 <button type="button" class="btn" id="step-back">Back</button>
@@ -504,15 +512,15 @@ function noLink() {
 <div class="solo">
 <section class="card">
 <h1 class="display" id="nolink-title" tabindex="-1">Your link</h1>
-<p class="step-intro">This device has no link of yours yet. Open yours with its edit code, or make one.</p>
-<label class="label" for="nolink-input">Your edit code or your link</label>
+<p class="step-intro">This device does not know your link yet. Paste your install link, or type your edit code.</p>
+<label class="label" for="nolink-input">Your link or your edit code</label>
 <div class="line">
-<input class="field" type="text" id="nolink-input" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mango-tiger-crisp-ocean-plank or https://&hellip;/manifest.json" aria-describedby="nolink-status nolink-help">
+<input class="field" type="text" id="nolink-input" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://&hellip;/manifest.json or mango-tiger-crisp-ocean-plank" aria-describedby="nolink-status nolink-help">
 <button type="button" class="btn primary" id="nolink-open">Open</button>
 </div>
 <p class="status" id="nolink-status" role="status"></p>
-<p class="hint" id="nolink-help">Chose the code yourself, or kept your settings only in the link? Paste the link. Lost both? Make a new one.</p>
-<div class="actions"><a class="btn quiet" href="/">Cancel</a><div class="right"><button type="button" class="btn" data-go="make">Make a new link</button></div></div>
+<p class="hint" id="nolink-help">Lost both? Make a new link. The old one keeps working in your apps until you remove it there.</p>
+<div class="actions"><div class="right"><button type="button" class="btn" data-go="make">Make a new link</button></div></div>
 </section>
 </div>
 </section>`

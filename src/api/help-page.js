@@ -42,6 +42,30 @@ export function renderHelpPage({ baseUrl, requireKey, statusPage = null, attribu
 
   const topics = [
     {
+      id: 'start',
+      title: 'Get started',
+      lead: '<p>You need Nuvio or Stremio. Making your link takes about two minutes.</p>',
+      columns: [
+        [
+          answer('Set it up', `${steps(
+            'Open <a href="/configure">Set up</a> and say who is watching.',
+            'Pick a starting point under <b>Quick setup</b>, or choose every row yourself under <b>Build your own</b>.',
+            requireKey ? 'Paste your TMDB key: this server asks everyone for their own.' : 'Optional: add a TMDB key of your own under Build your own, then <b>Keys</b>. Your searches and details pages then do not depend on the server&rsquo;s.',
+            'Press <b>Create my install link</b>, and install it in <a href="#nuvio">Nuvio</a> or <a href="#stremio">Stremio</a>.',
+            'Keep the <b>edit code</b> in your notes. It opens your settings later, on any device.')}
+<p><a class="btn primary" href="/configure">Set up Seetiyo</a></p>`, 'begin new install link create'),
+        ],
+        [
+          answer('Getting a TMDB key', steps(
+            'Make an account at themoviedb.org.',
+            'In Settings &rarr; API, ask for a key: choose Developer and fill in the short form.',
+            'Copy the <b>API Key</b> or the <b>API Read Access Token</b>. Either works.'), 'api token'),
+          answer('What an MDBList key is for', '<p>It is optional. With one (mdblist.com &rarr; Preferences &rarr; API) you can add MDBList lists as rows. Nuvio&rsquo;s MDBList Ratings takes the same key.</p>', 'api'),
+          answer('Stopped half-way?', '<p>A setup with no link yet stays on your device, without its keys. <b>Start afresh</b> clears it.</p>', 'draft lost unfinished'),
+        ],
+      ],
+    },
+    {
       id: 'trouble',
       title: 'Something not right?',
       columns: [
@@ -71,30 +95,6 @@ export function renderHelpPage({ baseUrl, requireKey, statusPage = null, attribu
           faq('A dub is missing, or shown by mistake', '<p>No source lists every dub, so Seetiyo works them out from TMDB, Wikipedia and a public list of Tamil dubs, and looks for new ones every day. A title&rsquo;s page says what it goes by: confirmed by Wikipedia, named in the list, very likely, or likely.</p>', 'dubbed language wrong'),
           faq('Nothing plays', '<p>Seetiyo lists titles and says where each one streams. It does not play them.</p>', 'stream video watch source', 'nothing-plays'),
           faq('Is Seetiyo down?', `<p>The <a href="/status">status page</a> says whether this server works, and <b>Check my link</b> there whether your link does. ${outside ? `When this server does not answer at all, its ${outside} says whether it is down.` : 'When nothing loads at all, the server is off or out of reach: tell the person who runs it.'}</p>`, 'offline not working status'),
-        ],
-      ],
-    },
-    {
-      id: 'start',
-      title: 'Get started',
-      lead: '<p>You need Nuvio or Stremio. Making your link takes about two minutes.</p>',
-      columns: [
-        [
-          answer('Set it up', `${steps(
-            'Open <a href="/configure">Set up</a> and say who is watching.',
-            'Pick a starting point under <b>Quick setup</b>, or choose every row yourself under <b>Build your own</b>.',
-            requireKey ? 'Paste your TMDB key: this server asks everyone for their own.' : 'Optional: add a TMDB key of your own under Build your own, then <b>Keys</b>. Your searches and details pages then do not depend on the server&rsquo;s.',
-            'Press <b>Create my install link</b>, and install it in <a href="#nuvio">Nuvio</a> or <a href="#stremio">Stremio</a>.',
-            'Keep the <b>edit code</b> in your notes. It opens your settings later, on any device.')}
-<p><a class="btn primary" href="/configure">Set up Seetiyo</a></p>`, 'begin new install link create'),
-        ],
-        [
-          answer('Getting a TMDB key', steps(
-            'Make an account at themoviedb.org.',
-            'In Settings &rarr; API, ask for a key: choose Developer and fill in the short form.',
-            'Copy the <b>API Key</b> or the <b>API Read Access Token</b>. Either works.'), 'api token'),
-          answer('What an MDBList key is for', '<p>It is optional. With one (mdblist.com &rarr; Preferences &rarr; API) you can add MDBList lists as rows. Nuvio&rsquo;s MDBList Ratings takes the same key.</p>', 'api'),
-          answer('Stopped half-way?', '<p>A setup with no link yet stays on your device, without its keys. <b>Start afresh</b> clears it.</p>', 'draft lost unfinished'),
         ],
       ],
     },
