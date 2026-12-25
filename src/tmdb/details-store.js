@@ -114,6 +114,11 @@ export async function keepExtras(mediaType, tmdbId, extras, ms) {
   const minutes = mediaType === 'tv' ? null : Number.parseInt(extras.runtime, 10) || null
   if (minutes) await db.update(titles).set({ runtime: minutes }).where(and(eq(titles.id, id), sql`${titles.runtime} IS DISTINCT FROM ${minutes}`))
 }
+// The same for a title being stored for the first time, as a row to insert
+export function newDetails(titleId, mediaType, releaseDate, extras, now = new Date()) {
+  const fresh = new Date(now.getTime() + extrasFreshMs(mediaType, extras, releaseDate, SYNCED_EXTRAS_MS))
+  return { title_id: titleId, extras, extras_fresh_until: fresh, extras_fetched_at: now }
+}
 // The sync's: by title id, in the transaction that stores the title's people and services
 export const keepSyncedExtras = (titleId, mediaType, releaseDate, extras, tx) =>
   keep('extras', titleId, extras, extrasFreshMs(mediaType, extras, releaseDate, SYNCED_EXTRAS_MS), tx)

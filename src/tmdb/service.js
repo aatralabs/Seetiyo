@@ -11,7 +11,7 @@ import { TRENDING_SOURCES } from '../db/source-ids.js'
 import { TAMIL_GENRE_DISCOVERY, ENGLISH_ANIMATION_FAMILY, anyOfGenres } from './genres.js'
 import { onlyInCinemas } from '../catalog/streaming.js'
 import { classifyFromPrimaryLanguage } from '../language/classification-service.js'
-import { extrasTitleColumns, writeTitleExtras } from './extras-store.js'
+import { extrasTitleColumns, storeNewTitle, writeTitleExtras } from './extras-store.js'
 import { storedExtras, storedVideos, keepExtras, keepVideos, extrasFreshMs, videosFreshMs, OPENED_EXTRAS_MS, STALE_VIDEOS_MS, HUGE_LIST_CHARS, HUGE_VIDEOS_MS } from './details-store.js'
 import { background } from '../runtime.js'
 import { errorMessage } from '../db/health.js'
@@ -199,7 +199,8 @@ const TMDBService = {
   // services, translations) and its language. Returns the stored row, or null when TMDB has no
   // such title. The row and its extras are written in one transaction, so a title never has
   // half of them, and a failed write leaves the title due for its next sync.
-  async syncTitle(mediaType, tmdbId) {
+  // isNew: the caller has just looked for the title and we don't have it (storeNewTitle)
+  async syncTitle(mediaType, tmdbId, { isNew = false } = {}) {
     // hidden by the owner: never stored
     if (await isHidden(titleId(mediaType, tmdbId))) return null
     const cacheKey = `${mediaType}_${tmdbId}`
@@ -252,6 +253,11 @@ const TMDBService = {
     }
 
     try {
+      const made = isNew && data.extras ? await storeNewTitle({ id, ...columns, created_at: sql`now()` }, data.extras, mediaType) : null
+      if (made) {
+        await cache.set(cacheKey, made, 86400)
+        return made
+      }
       const { row } = data.extras
         ? await db.transaction(async (tx) => {
           const written = await upsert(tx)
@@ -563,7 +569,7 @@ const TMDBService = {
     cache.delete(`extras_${mediaType}_${tmdbId}`)
   },
 
-  // Get a title by TMDB ID (with caching and sync)
+  // A title someone opens that we don't store (the caller has just looked): fetched and stored
   async getTitleByTmdbId(tmdbId, mediaType = 'movie') {
     const cacheKey = `${mediaType}_${tmdbId}`
     const cached = await cache.get(cacheKey)
@@ -571,27 +577,10 @@ const TMDBService = {
     if (cached) return cached
 
     return dedupe(`title:${cacheKey}`, async () => {
-      const id = titleId(mediaType, tmdbId)
-
-      // Check database
-      let result
-      try {
-        result = await db.select().from(titles).where(eq(titles.id, id)).limit(1)
-      } catch (error) {
-        error.isDB = true
-        throw error
-      }
-
-      if (result.length > 0) {
-        await cache.set(cacheKey, result[0], 3600)
-        return result[0]
-      }
-
-      // Someone is opening a title we don't have: everything its page needs comes in one
-      // TMDB request (TMDBClient.expectOpening), shared by the sync below, the dub check and
-      // the page's extras
+      // Everything its page needs comes in one TMDB request (TMDBClient.expectOpening), shared
+      // by the sync below, the dub check and the page's extras
       tmdbClient.expectOpening(tmdbId, mediaType)
-      const synced = mediaType === 'tv' ? await this.syncSeries(tmdbId) : await this.syncMovie(tmdbId)
+      const synced = await this.syncTitle(mediaType, tmdbId, { isNew: true })
       if (!synced) {
         await cache.set(cacheKey, NOT_FOUND, NOT_FOUND_TTL_SECONDS)
         return null

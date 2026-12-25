@@ -8,7 +8,7 @@ import app from '../src/api/index.js'
 import { CatalogEngine } from '../src/catalog/engine.js'
 import { searchFallbackMetas, clearSearchFallbackCache } from '../src/catalog/search-fallback.js'
 import { db } from '../src/db/index.js'
-import { corrections, derivedValues, dubDetections, people, remakeLinks, streamingProviders, titleDetails, titlePeople, titles, titleStreaming, titleTranslations } from '../src/db/schema.js'
+import { appSettings, corrections, derivedValues, dubDetections, languageClassifications, people, remakeLinks, streamingProviders, titleDetails, titlePeople, titles, titleStreaming, titleTranslations } from '../src/db/schema.js'
 import { derivedValue, forgetDerived } from '../src/db/derived.js'
 import { forgetCorrections } from '../src/db/corrections.js'
 import { clearOpenings } from '../src/tmdb/client.js'
@@ -229,16 +229,88 @@ describe('a title new to us', () => {
     streaming: (await db.select().from(titleStreaming).where(eq(titleStreaming.title_id, film(NEW))))[0],
   })
 
-  it('is stored without clearing what a new title cannot have, and its page is then read in one trip', async () => {
+  it('is stored in one trip, and its page is then read in one', async () => {
     fromTmdb(answer)
     const { result, made } = await trips(() => open(`movie/tmdb:${NEW}`))
     expect(result.meta).toMatchObject({ name: 'Brand New', runtime: '121 min', cast: ['First', 'Second'] })
     expect(result.meta.description).toBe('Fresh.\n\nStreaming on Netflix. (India; source: JustWatch)')
-    expect(made.filter((text) => /^delete/i.test(text))).toEqual([])
-    // looked for; hidden?; looked for once more as it is fetched; BEGIN, its row, its people (2),
-    // services (2), Tamil text, details, COMMIT; its language; the page
-    expect(made.length).toBeLessThanOrEqual(14)
+    // looked for; hidden?; stored with its people, services, Tamil text, details and language; the page
+    expect(made).toHaveLength(4)
+    expect(made[2]).toMatch(/^WITH /)
     expect(await stored()).toMatchObject({ people: [['cast', 9980100], ['cast', 9980101], ['director', 9980102]], translations: ['புதியது'], streaming: { providers: { IN: { [NETFLIX]: { kinds: ['flatrate'], since: null } } } } })
+  })
+
+  // Everything stored of the title but the times, by table
+  const everything = async () => {
+    const without = (row, ...keys) => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)))
+    const of = async (table, order, ...keys) => (await db.select().from(table).where(eq(table.title_id, film(NEW))).orderBy(order)).map((row) => without(row, ...keys))
+    const [row] = await db.select().from(titles).where(eq(titles.id, film(NEW)))
+    expect(row.created_at).toBeInstanceOf(Date)
+    return {
+      title: row && without(row, 'created_at', 'updated_at', 'extras_synced_at'),
+      cast: await of(titlePeople, titlePeople.id),
+      people: (await db.select().from(people).where(inArray(people.id, [9980100, 9980101, 9980102])).orderBy(people.id)).map((person) => without(person, 'updated_at', 'created_at')),
+      streaming: await of(titleStreaming, titleStreaming.title_id, 'checked_at'),
+      translations: await of(titleTranslations, titleTranslations.id, 'created_at', 'updated_at'),
+      language: await of(languageClassifications, languageClassifications.id, 'last_verified', 'created_at', 'updated_at'),
+      details: await of(titleDetails, titleDetails.title_id, 'extras_fresh_until', 'extras_fetched_at'),
+    }
+  }
+
+  it('stored in one trip, it is what an update stores', async () => {
+    fromTmdb(answer)
+    const row = await TMDBService.getTitleByTmdbId(NEW)
+    const opened = await everything()
+    expect(row).toEqual((await db.select().from(titles).where(eq(titles.id, film(NEW))))[0])
+    const [kept] = await db.select().from(titleDetails).where(eq(titleDetails.title_id, film(NEW)))
+    expect(kept.extras_fresh_until.getTime()).toBeGreaterThan(kept.extras_fetched_at.getTime())
+    await db.delete(titles).where(eq(titles.id, film(NEW)))
+    titleCache.clear()
+    clearOpenings()
+    await TMDBService.syncMovie(NEW)
+    expect(await everything()).toEqual(opened)
+    expect(opened).toMatchObject({ title: { title: 'Brand New', runtime: 121 }, language: [{ tamil_audio: 'original', is_verified: true }] })
+    expect([opened.cast.length, opened.people.length, opened.streaming.length, opened.translations.length, opened.details.length]).toEqual([3, 3, 1, 1, 1])
+  })
+
+  it('stored by someone else in the same moment, it is brought up to date like a stored one', async () => {
+    fromTmdb(answer)
+    vi.mocked(globalThis.fetch).mockImplementationOnce(async () => {
+      await db.insert(titles).values({ id: film(NEW), tmdb_id: NEW, title: 'Older name', media_type: 'movie', tmdb_language: 'ta' })
+      await db.insert(people).values({ id: 9980102, name: 'Maker' })
+      await db.insert(titlePeople).values({ id: `${film(NEW)}:composer:9980102`, title_id: film(NEW), person_id: 9980102, role: 'composer', position: 0 })
+      return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    expect(await TMDBService.getTitleByTmdbId(NEW)).toMatchObject({ title: 'Brand New' })
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(await stored()).toMatchObject({ people: [['cast', 9980100], ['cast', 9980101], ['director', 9980102]], translations: ['புதியது'] })
+  })
+
+  it('is stored whole or not at all', async () => {
+    fromTmdb({ ...answer, credits: { cast: [{ id: 9980100, name: 'First', order: 0 }, { id: 99801000000000, name: 'No such number', order: 1 }], crew: [] } })
+    await expect(TMDBService.getTitleByTmdbId(NEW)).rejects.toMatchObject({ isDB: true })
+    expect(await db.select().from(titles).where(eq(titles.id, film(NEW)))).toEqual([])
+    expect(await db.select().from(people).where(eq(people.id, 9980100))).toEqual([])
+  })
+
+  it('from abroad, its dub check takes one trip to read what is known of it and one to store', async () => {
+    const list = await db.select().from(appSettings).where(eq(appSettings.key, 'dub_list'))
+    await db.insert(appSettings).values({ key: 'dub_list', value: JSON.stringify({ looked: {}, complete: true, films: [NEW], series: [] }) })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: sql`excluded.value` } })
+    vi.stubEnv('DUB_ON_OPEN', 'on')
+    vi.stubEnv('DUB_LIST', 'on')
+    try {
+      fromTmdb({ ...answer, original_language: 'en', translations: { translations: [] } })
+      const { result, made } = await trips(() => open(`movie/tmdb:${NEW}`))
+      expect(made).toHaveLength(6)
+      const [check] = await db.select().from(dubDetections).where(eq(dubDetections.id, film(NEW)))
+      expect(check.signals).toMatchObject({ listed_dub: true, original_language: 'en' })
+      expect(result.meta.description).toContain('Tamil dub: named in a public list')
+    } finally {
+      vi.unstubAllEnvs()
+      await db.delete(appSettings).where(eq(appSettings.key, 'dub_list'))
+      if (list.length) await db.insert(appSettings).values(list)
+    }
   })
 
   it('fetched again, what it no longer has goes, and the day it reached a service stays', async () => {

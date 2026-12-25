@@ -14,7 +14,7 @@
 // show. A file that can't be read, or has suddenly lost half its anime, changes nothing: what
 // was read last stays in use.
 
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { appSettings } from '../db/schema.js'
 import { errorMessage } from '../db/health.js'
@@ -142,8 +142,10 @@ export function statedSignal(stated, mediaType, tmdbId) {
   return stated?.get(titleId(mediaType, tmdbId)) ?? {}
 }
 
-// The same for one title, from what was read last (a title opened outside the daily run)
-export async function storedStatedSignal(mediaType, tmdbId) {
+// The same for one title, from what was read last (a title opened outside the daily run): as a
+// column of a read, and the signal of a title that column gives
+export const statedColumn = sql`(SELECT value FROM app_settings WHERE key = ${SETTING_KEY})`
+export function storedStatedSignal(mediaType, tmdbId, stored) {
   if (!dubListEnabled()) return {}
-  return statedSignal(statedBy(await readStored(), CHECKED_DUBS), mediaType, tmdbId)
+  return statedSignal(statedBy(stored ? JSON.parse(stored) : {}, CHECKED_DUBS), mediaType, tmdbId)
 }

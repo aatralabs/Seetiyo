@@ -138,13 +138,13 @@ export function listedSignal(list, mediaType, tmdbId) {
   return mediaType === 'tv' && list?.complete ? { listed_dub: false } : {}
 }
 
-// The same for one title, from the list as last read (a title opened outside the daily run)
-export async function storedListedSignal(mediaType, tmdbId) {
-  if (!dubListEnabled()) return {}
-  const { rows } = await db.execute(sql`SELECT value::jsonb -> ${mediaType === 'tv' ? 'series' : 'films'}::text @> ${JSON.stringify(tmdbId)}::jsonb AS listed,
-      value::jsonb ->> 'complete' = 'true' AS complete
-    FROM app_settings WHERE key = ${SETTING_KEY}`)
-  if (!rows[0]) return {}
-  if (rows[0].listed) return { listed_dub: true }
-  return mediaType === 'tv' && rows[0].complete ? { listed_dub: false } : {}
+// The same for one title, from the list as last read (a title opened outside the daily run):
+// as a column of a read, and the signal that column gives
+export const listedColumn = (mediaType, tmdbId) => (dubListEnabled()
+  ? sql`(SELECT jsonb_build_object('listed', value::jsonb -> ${mediaType === 'tv' ? 'series' : 'films'}::text @> ${JSON.stringify(tmdbId)}::jsonb,
+      'complete', value::jsonb ->> 'complete' = 'true') FROM app_settings WHERE key = ${SETTING_KEY})`
+  : sql`NULL::jsonb`)
+export function storedListedSignal(mediaType, stored) {
+  if (stored?.listed) return { listed_dub: true }
+  return mediaType === 'tv' && stored?.complete ? { listed_dub: false } : {}
 }

@@ -281,7 +281,7 @@ describe('title cache', () => {
 
   it('remembers titles TMDB does not have, so repeat lookups skip TMDB', async () => {
     titleCache.clear()
-    const sync = vi.spyOn(TMDBService, 'syncMovie').mockResolvedValue(null)
+    const sync = vi.spyOn(TMDBService, 'syncTitle').mockResolvedValue(null)
     expect(await TMDBService.getTitleByTmdbId(999999991, 'movie')).toBeNull()
     expect(await TMDBService.getTitleByTmdbId(999999991, 'movie')).toBeNull()
     expect(sync).toHaveBeenCalledTimes(1)
@@ -290,7 +290,7 @@ describe('title cache', () => {
 
   it('concurrent lookups for the same title share one TMDB sync', async () => {
     titleCache.clear()
-    const sync = vi.spyOn(TMDBService, 'syncMovie').mockImplementation(async () => {
+    const sync = vi.spyOn(TMDBService, 'syncTitle').mockImplementation(async () => {
       await new Promise(resolve => setTimeout(resolve, 20))
       return { id: 'movie_tmdb_999999992' }
     })

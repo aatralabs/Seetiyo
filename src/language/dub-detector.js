@@ -37,8 +37,8 @@ import { dubDetections, titles } from '../db/schema.js'
 import TMDBService, { tmdbClient } from '../tmdb/service.js'
 import { dubLevels, dubModelVersion, extractDubSignals, extractTvDubSignals, scoreDubSignals, INDIAN_LANGUAGES } from './dub-signals.js'
 import { allCorrections, dubKey, remakeKey } from '../db/corrections.js'
-import { dubListEnabled, listedSignal, storedListedSignal, updateDubList } from './dub-list.js'
-import { statedSignal, storedStatedSignal, updateStatedDubs } from './stated-dubs.js'
+import { dubListEnabled, listedColumn, listedSignal, storedListedSignal, updateDubList } from './dub-list.js'
+import { statedColumn, statedSignal, storedStatedSignal, updateStatedDubs } from './stated-dubs.js'
 import { AUDIO_SIGNALS, checkStreamingAudio, findStreamingDubs } from './streaming-audio.js'
 import { findTamilRemake } from './remake-check.js'
 import { wikipediaArticles, wikipediaTamilDub } from './wiki-dub.js'
@@ -475,8 +475,10 @@ export async function detectTitleDub(mediaType, tmdbId, { client = tmdbClient, f
   }
   const score = (signals) => scoreOf(mediaType, signals)
 
-  const [known] = await db.select({ signals: dubDetections.signals }).from(dubDetections).where(eq(dubDetections.id, id)).limit(1)
-  if (known) {
+  // Its check, when there is one, and what the list and the named sources say, in one read
+  const { rows: [known] } = await db.execute(sql`SELECT EXISTS (SELECT 1 FROM ${dubDetections} WHERE id = ${id}) AS checked,
+    (SELECT signals FROM ${dubDetections} WHERE id = ${id}) AS signals, ${listedColumn(mediaType, tmdbId)} AS listed, ${statedColumn} AS stated`)
+  if (known.checked) {
     if (!known.signals || 'wikipedia_checked' in known.signals) return null
     const read = await readWikipedia(known.signals)
     if (!read) return null
@@ -488,7 +490,7 @@ export async function detectTitleDub(mediaType, tmdbId, { client = tmdbClient, f
   const details = mediaType === 'tv' ? await client.getSeriesDubDetails(tmdbId) : await client.getMovieDubDetails(tmdbId)
   if (!details || details.original_language === 'ta') return null
   let signals = mediaType === 'tv' ? extractTvDubSignals(details) : extractDubSignals(details)
-  signals = { ...signals, ...await storedListedSignal(mediaType, tmdbId), ...await storedStatedSignal(mediaType, tmdbId) }
+  signals = { ...signals, ...storedListedSignal(mediaType, known.listed), ...storedStatedSignal(mediaType, tmdbId, known.stated) }
   // Both checks at once: the page that opened the title is waiting
   const reading = readWikipedia(signals)
   const remake = findRemake === undefined ? (remakeCheckEnabled() ? (film) => findTamilRemake(film, { client }) : null) : findRemake

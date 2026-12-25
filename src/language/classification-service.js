@@ -18,16 +18,15 @@ function primaryLanguageClassification(originalLanguage) {
 }
 
 // One statement: a new title gets its row; a stored one is written only when TMDB changed the
-// title's original language (a film first entered as Tamil that is Telugu). Returns the rule.
-export async function classifyFromPrimaryLanguage(titleId, originalLanguage) {
+// title's original language (a film first entered as Tamil that is Telugu).
+export function classifyFromPrimaryLanguage(titleId, originalLanguage) {
   const rule = primaryLanguageClassification(originalLanguage)
   const now = new Date()
-  await db.insert(languageClassifications)
+  return db.insert(languageClassifications)
     .values({ id: `${titleId}-classification`, title_id: titleId, ...rule, last_verified: now })
     .onConflictDoUpdate({
       target: languageClassifications.title_id,
       set: { ...rule, last_verified: now, updated_at: now },
       setWhere: sql`${languageClassifications.tamil_audio} IS DISTINCT FROM ${rule.tamil_audio} OR ${languageClassifications.is_verified} IS DISTINCT FROM ${rule.is_verified}`,
     })
-  return rule
 }
