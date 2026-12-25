@@ -34,6 +34,9 @@ export const titles = pgTable('titles', {
   logo_path: text('logo_path'),
   // IMDb id (tt…). null = not looked up yet; '' = TMDB has none
   imdb_id: text('imdb_id'),
+  // Whose id it is: 'wikidata' when TMDB has none and it was found there (src/tmdb/imdb-ids.js);
+  // null = TMDB's
+  imdb_source: text('imdb_source'),
   // TMDB artwork paths (relative paths, e.g. /abc123.jpg)
   poster_path: text('poster_path'),
   backdrop_path: text('backdrop_path'),

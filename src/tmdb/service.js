@@ -30,6 +30,8 @@ const TRENDING_SCAN_MAX_PAGES = envInt('TRENDING_SCAN_MAX_PAGES', 500, 1, 500)
 const SYNC_TITLES_PER_TASK = envInt('SYNC_TITLES_PER_TASK', 100, 20, 500)
 const AIRING_WINDOW_DAYS = 30
 const DETAIL_REFRESH_DAYS = envInt('DETAIL_REFRESH_DAYS', 7, 1, 90)
+// How often TMDB is asked again about a film it had no IMDb id for
+const IMDB_ID_RECHECK_DAYS = 7
 // Tamil back catalogue (library task): best-known movies and series, by TMDB vote count
 const LIBRARY_MOVIE_PAGES = envInt('LIBRARY_MOVIE_PAGES', 25, 1, 200)
 const LIBRARY_SERIES_PAGES = envInt('LIBRARY_SERIES_PAGES', 5, 1, 100)
@@ -243,11 +245,13 @@ const TMDBService = {
       ...(data.extras ? extrasTitleColumns(data.extras) : {}),
       updated_at: sql`now()`,
     }
+    // TMDB has no IMDb id for it: one found on Wikidata stays (imdb-ids.js)
+    const kept = data.imdb_id ? { imdb_source: null } : { imdb_id: sql`CASE WHEN ${titles.imdb_source} = 'wikidata' THEN ${titles.imdb_id} ELSE '' END` }
     // isNew: this statement made the row (created_at is never changed afterwards, and now() is
     // the time its transaction began)
     const upsert = async (runner) => {
       const [{ is_new: isNew, ...row }] = await runner.insert(titles).values({ id, ...columns, created_at: sql`now()` })
-        .onConflictDoUpdate({ target: titles.id, set: columns })
+        .onConflictDoUpdate({ target: titles.id, set: { ...columns, ...kept } })
         .returning({ ...getTableColumns(titles), is_new: sql`${titles.created_at} = LOCALTIMESTAMP` })
       return { row, isNew }
     }
@@ -539,6 +543,18 @@ const TMDBService = {
     if (series.length) results.push(await this.syncDiscovered('incomplete series', asList(series), this.syncSeries, limit))
     return results.reduce((sum, r) => ({ succeeded: sum.succeeded + r.succeeded, failed: sum.failed + r.failed, errors: [...sum.errors, ...r.errors], total: sum.total + r.total }),
       { succeeded: 0, failed: 0, errors: [], total: 0 })
+  },
+
+  // Titles TMDB had no IMDb id for, fetched again after a week: ids are added to TMDB later, often
+  // to many old films at once, and other addons find a title by it. Films only: TMDB seldom gets
+  // one for a series that had none. The longest ago first, `limit` an update.
+  async syncTitlesWithoutImdbId(limit = SYNC_TITLES_PER_TASK * 2) {
+    const rows = await db.select({ id: titles.tmdb_id }).from(titles)
+      .where(sql`${titles.media_type} = 'movie' AND ${titles.imdb_id} = '' AND COALESCE(${titles.poster_path}, '') <> '' AND ${titles.updated_at} < now() - make_interval(days => ${IMDB_ID_RECHECK_DAYS})`)
+      .orderBy(titles.updated_at, titles.id)
+      .limit(limit)
+    if (rows.length === 0) return { succeeded: 0, failed: 0, errors: [], total: 0 }
+    return this.syncDiscovered('films without an IMDb id', Promise.resolve({ results: rows }), this.syncMovie, limit, { refreshHours: IMDB_ID_RECHECK_DAYS * 24 })
   },
 
   // Fetch a stored title again (its details page is being opened and the stored copy may be

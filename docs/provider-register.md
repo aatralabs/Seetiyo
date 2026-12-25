@@ -15,7 +15,7 @@ The terms below are what was understood on the date shown. Terms change: check t
 | Tetrax-10's list of Tamil dubs (GitHub) | Which titles from abroad have Tamil audio | None | `DUB_LIST=off` |
 | AniLumi's list of anime dubs (GitHub) | Which anime have an official Tamil dub | None | `DUB_LIST=off` |
 | Streaming Availability API (Movie of the Night) | Which titles have Tamil audio on a streaming service in India | The server's `STREAMING_AVAILABILITY_KEY` | Off without a key |
-| Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on" | None | With the Wikipedia settings above |
+| Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on"; the IMDb id of films TMDB has none for | None | With the Wikipedia settings above; the ids: `WIKIDATA_IMDB_IDS=off` |
 | MDBList | Lists a user adds as home rows | Each user's own key, from the configure page. The server has none. | Used only by users who add a key |
 
 The server contacts nothing else about titles. There is no streaming source, and no torrent or OTT site is contacted. One source is a list its author makes from the release names of a piracy site; the server reads only the list (see "The list of Tamil dubs").
@@ -38,9 +38,9 @@ The addon's logo, icons and background are files on the server itself (`public/`
 
 | | |
 |---|---|
-| Requests | Wikipedia's REST API (`page/html`, `page/summary`) and the Wikidata Query Service. Wikidata turns a TMDB id (P4947 for films, P4983 for series) into an article name and gives films linked by "based on" (P144). |
-| Read for | Two facts. Does the article state a Tamil dub (`src/language/wiki-dub.js`)? Is the film a remake, or was it remade, and as which film (`src/language/remake-check.js`, `src/language/remake-links.js`)? |
-| Kept | No article text. `dub_detections.signals` holds the yes/no result and the date read. `remake_links` holds pairs of TMDB ids with each film's title, year and language. |
+| Requests | Wikipedia's REST API (`page/html`, `page/summary`) and the Wikidata Query Service. Wikidata turns a TMDB id (P4947 for films, P4983 for series) into an article name and gives films linked by "based on" (P144). At each update it is also asked for the IMDb ids (P345) of the stored films TMDB has none for, a few hundred films to a request (`src/tmdb/imdb-ids.js`). |
+| Read for | Two facts, besides those ids. Does the article state a Tamil dub (`src/language/wiki-dub.js`)? Is the film a remake, or was it remade, and as which film (`src/language/remake-check.js`, `src/language/remake-links.js`)? |
+| Kept | No article text. `dub_detections.signals` holds the yes/no result and the date read. `remake_links` holds pairs of TMDB ids with each film's title, year and language. An IMDb id from Wikidata is in `titles.imdb_id`, with `wikidata` in `titles.imdb_source`. |
 | Shown | "Tamil dub: confirmed by Wikipedia" and "Remake of …" / "Remade as …" lines on details pages |
 | Terms | Wikipedia text is CC BY-SA 4.0; none of it is stored or shown. Wikidata's data is CC0. |
 | Etiquette | Wikimedia asks automated clients to say who runs them. Set `WIKIMEDIA_CONTACT` in `.env` to a web address or email address of yours: it is sent to Wikimedia only, in the User-Agent (`src/language/wikimedia-agent.js`). A client that names itself is allowed about 200 requests a minute; one that doesn't, about 10. |

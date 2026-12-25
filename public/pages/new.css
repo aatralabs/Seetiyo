@@ -8,7 +8,7 @@
 .releases { padding-top: 32px; }
 .releases h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; }
 .releases .lead { max-width: 46em; font-size: var(--fs-md); text-wrap: pretty; }
-.release-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
+.release-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 10px; }
 .release a { display: flex; flex-direction: column; color: var(--text); text-decoration: none; border-radius: 14px; outline-offset: 4px; }
 .release-poster { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
 .release-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -17,15 +17,23 @@
 .release-name { margin-top: 10px; font-weight: 650; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
 .release-where { margin-top: 3px; font-size: var(--fs-sm); line-height: 1.35; }
 .release-kind { margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
+/* three across on a phone: smaller words */
+@media (max-width: 599px) {
+  .release a, .release-poster { border-radius: 10px; }
+  .release time { padding: 5px 9px 4px 8px; border-top-right-radius: 10px; font-size: var(--fs-xs); }
+  .release time b { font-size: var(--fs-lg); }
+  .release-name { margin-top: 8px; font-size: var(--fs-sm); }
+  .release-where, .release-kind { font-size: var(--fs-xs); }
+}
 @media (hover: hover) { .release a:hover .release-name { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; } }
 .new-add { margin-top: 56px; border-top: 1px solid var(--line); background: radial-gradient(ellipse 60% 80% at 12% 50%, var(--glow), transparent 70%), var(--band); }
 .new-add .lead { color: var(--text); margin: 0 0 24px; }
 /* the band meets the footer, with no strip of the page between them */
 .new-page + .site-foot { margin-top: 0; }
-@media (min-width: 600px) { .release-list { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 32px 22px; } }
+@media (min-width: 600px) { .release-list { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 28px 18px; } }
 @media (min-width: 960px) {
   .new-top { padding-top: 56px; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; }
   .new-ways { flex: none; margin: 0; }
   .releases { padding-top: 52px; }
-  .release-list { margin-top: 24px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 40px 26px; }
+  .release-list { margin-top: 24px; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 34px 20px; }
 }

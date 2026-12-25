@@ -6,7 +6,7 @@ import { db } from '../db/index.js'
 import { forgetDerivedValues } from '../db/derived.js'
 import { refreshQueue } from '../db/schema.js'
 import { dubLevels } from '../language/dub-signals.js'
-import TMDBService from '../tmdb/service.js'
+import TMDBService, { tmdbClient } from '../tmdb/service.js'
 import { CatalogEngine, ALL_CATALOGS } from '../catalog/engine.js'
 import { detectTamilDubs, rescoreStaleDetections } from '../language/dub-detector.js'
 import { recordDubChanges } from '../language/dub-changes.js'
@@ -14,6 +14,7 @@ import { checkRemakeBatch, remakeLinksEnabled } from '../language/remake-job.js'
 import { syncBirthdays } from '../catalog/birthday-sync.js'
 import { enforceStorageLimit } from './retention.js'
 import { fillDetails } from '../tmdb/details-fill.js'
+import { fillImdbIds, imdbIdsEnabled } from '../tmdb/imdb-ids.js'
 import { errorMessage } from '../db/health.js'
 
 // Run several sync steps as one task. One failed step does not stop the others;
@@ -80,10 +81,11 @@ export const SYNC_TASKS = {
     ]),
   },
   // Tamil back catalogue: best-known movies and series (feeds genre, classics and search),
-  // then the birthdays of the best-known people (the birthday stars lists)
+  // then the birthdays of the best-known people (the birthday stars lists), and the IMDb ids:
+  // TMDB again for the films it had none for, then Wikidata
   library: {
     label: 'Tamil library',
-    run: () => runSteps([() => TMDBService.syncList('library_movies'), () => TMDBService.syncList('library_series'), () => TMDBService.syncIncompleteTitles(), () => syncBirthdays()]),
+    run: () => runSteps([() => TMDBService.syncList('library_movies'), () => TMDBService.syncList('library_series'), () => TMDBService.syncIncompleteTitles(), () => syncBirthdays(), () => TMDBService.syncTitlesWithoutImdbId(), () => findImdbIds()]),
   },
   english_popular: { label: 'English popular', run: () => runSteps([() => TMDBService.syncList('english_movies')]) },
   english_series: { label: 'English series', run: () => runSteps([() => TMDBService.syncList('english_series')]) },
@@ -98,6 +100,12 @@ export const SYNC_TASKS = {
       () => TMDBService.syncList('recent_popular_movies'),
     ]),
   },
+}
+
+// Counts as nothing in the step's figures: a film Wikidata does not know is no failure
+async function findImdbIds() {
+  if (imdbIdsEnabled()) await fillImdbIds({ findByImdbId: (id) => tmdbClient.findByImdbId(id) })
+  return { succeeded: 0, failed: 0, total: 0 }
 }
 
 // Every catalog is regenerated after a sync. Catalogs are computed from the
