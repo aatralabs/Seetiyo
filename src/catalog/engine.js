@@ -105,7 +105,7 @@ export function searchFold(text) {
 // search_key holds both, folded, joined by '|' (a folded search never holds one).
 // people: who the search may mean (people-search.js), or null. A title of theirs counts as one
 // that starts with the words when the search is clearly their name (3), else less (2).
-function searchRelevanceSql(query, people) {
+export function searchRelevanceSql(query, people = null) {
   const tier = (part) => sql`(CASE WHEN ${part} = search_fold(${query}) THEN 4
     WHEN starts_with(${part}, search_fold(${query})) THEN 3
     WHEN strpos(${part}, search_fold(${query})) > 0 THEN 1 ELSE 0 END)`

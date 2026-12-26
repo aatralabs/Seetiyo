@@ -1,11 +1,13 @@
 // The home page (GET / in a browser): what Seetiyo is, for someone new, and the two ways in:
 // set it up, or change a setup made before. The top fills the window: a film from this
-// server's best known and newest behind the words, named beside them (public/home/home.js). Then a line on the library,
-// live from this server; the apps Seetiyo works in, and where to get them; where the name
+// server's best known and newest behind the words, named beside them (public/home/home.js). Then
+// a line on the library, live from this server; the search of "Is it in Tamil?", to try something
+// before setting anything up; the apps Seetiyo works in, and where to get them; where the name
 // comes from; and short answers to the first questions, with the button again.
 // Styled by public/configure/page.css, like every page.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter, siteName } from './page-shell.js'
+import { searchForm } from './in-tamil-page.js'
 
 // The rows whose films take turns behind the top of the page, this server's own: the newest,
 // which a visit starts with and sees most of, and the best known
@@ -51,9 +53,17 @@ ${pageHeader('home')}
 
 <p class="live" id="live" hidden><span class="wrap live-in"><span class="live-dot" aria-hidden="true"></span><span id="live-text"></span> <a href="/status">Server status</a></span></p>
 
+<section class="wrap try" aria-labelledby="try-title">
+<div>
+<h2 id="try-title">Is it in Tamil?</h2>
+<p class="lead">Look up any film or series, with or without an app. Or see <a href="/new">what is new on OTT</a>.</p>
+</div>
+${searchForm()}
+</section>
+
 <section class="band apps" aria-labelledby="apps-title">
 <div class="wrap">
-<h2 id="apps-title">First, an app to add it to.</h2>
+<h2 id="apps-title">To add Seetiyo, first get an app.</h2>
 <p class="lead band-lead">Seetiyo adds rows to an app you watch with. It works in either of these; get one from its own site.</p>
 <div class="app-list">
 ${APPS.map((app) => `<div class="app">

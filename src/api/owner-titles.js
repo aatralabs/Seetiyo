@@ -1,10 +1,12 @@
 // The library as the owner page shows it: every stored title, found by name, kind, language and
-// year (ownerTitles); everything stored about one of them (ownerTitle); and the owner's
-// corrections to it (correctTitle; src/db/corrections.js says how they are kept).
+// year (ownerTitles); everything stored about one of them (ownerTitle); what visitors said of the
+// answers on the page "Is it in Tamil?" (ownerReports); and the owner's corrections to it
+// (correctTitle; src/db/corrections.js says how they are kept).
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { allCorrections, deleteCorrection, dubKey, hideKey, remakeKey, saveCorrection } from '../db/corrections.js'
 import { catalogResults, titles } from '../db/schema.js'
+import { forgetDubReports } from '../catalog/in-tamil.js'
 import { ALL_CATALOGS, dubLabel } from '../catalog/engine.js'
 import { titleStreamingLine } from '../catalog/streaming.js'
 import { explainDub, recordDubChanges, shownSql } from '../language/dub-changes.js'
@@ -163,6 +165,21 @@ const correctionsOf = (made, title) => [...made.values()].filter((row) => row.ti
 // Every correction, newest first
 export const ownerCorrections = async () => [...(await allCorrections()).values()].sort((a, b) => b.made_at - a.made_at)
 
+// What visitors said is wrong on the page "Is it in Tamil?" (dub_reports), the last first, each with
+// what the title is here now: [{ title_id, title, year, media_type, says, count, last_at, kind }].
+// dismiss: a title's id, whose reports are dropped first.
+const REPORTS_AT_MOST = 100
+export async function ownerReports({ dismiss } = {}) {
+  if (dismiss !== undefined) await forgetDubReports(String(dismiss))
+  const rows = await rowsOf(sql`SELECT r.title_id, r.says, r.count, r.last_at, t.title, t.release_date, t.media_type, t.tmdb_language, t.is_adult, d.score, d.signals
+    FROM dub_reports r JOIN titles t ON t.id = r.title_id LEFT JOIN dub_detections d ON d.id = r.title_id
+    ORDER BY r.last_at DESC, r.id LIMIT ${REPORTS_AT_MOST}`)
+  return rows.map((row) => ({
+    title_id: row.title_id, title: row.title, year: yearOf(row.release_date), media_type: row.media_type, says: row.says, count: row.count, last_at: row.last_at,
+    kind: inShort(row, explainDub(row.media_type, row, row.signals ? row : null)),
+  }))
+}
+
 // A correction changed what the apps get: the cache in front of the server forgets its answers.
 // The correction itself is made by then, so a failure is only said.
 async function forgetAnswers() {
@@ -198,6 +215,7 @@ export async function correctTitle({ id, action, remake, correction } = {}) {
     const value = action === 'dub'
     if (value && title.is_adult) return { error: 'It is marked adult, and those are never shown as dubs.' }
     await saveCorrection({ ...named, id: dubKey(id), value })
+    await forgetDubReports(id) // what visitors said of it is settled
     await dubCorrected(id)
     const later = await forgetAnswers()
     if (!value) return { message: `It is no longer a dub.${later}` }

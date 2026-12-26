@@ -1,5 +1,6 @@
-// The page of what is new on OTT (/new), the server status page (/status), the help page
-// (/help) and the owner page (/owner), with what they ask of the server (/api/status, /api/owner/…)
+// The page of what is new on OTT (/new), the page "Is it in Tamil?" (/in-tamil), the server status
+// page (/status), the help page (/help) and the owner page (/owner), with what they ask of the
+// server (/api/status, /api/owner/…)
 // @ts-nocheck
 
 import { Hono } from 'hono'
@@ -13,13 +14,18 @@ import { renderStatusPage, renderOwnerPage } from './status-page.js'
 import { renderHelpPage } from './help-page.js'
 import { renderHomePage } from './home-page.js'
 import { renderNewPage } from './new-page.js'
+import { renderSearchPage, renderAnswerPage, renderLaterPage, IN_TAMIL_PATH, answerPath, titleOfPath } from './in-tamil-page.js'
+import { REPORTS, saveDubReport, searchTitles, titleAnswer } from '../catalog/in-tamil.js'
+import { mayAskTmdb, takeTmdbLookup } from './tmdb-lookups.js'
+import { searchFold } from '../catalog/engine.js'
+import { searchText } from '../helpers.js'
 import { newOnStreaming } from '../catalog/browse.js'
 import { streamingCountry } from '../catalog/streaming.js'
 import { currentScheduler } from '../worker/scheduler.js'
 import { jobRunning } from '../worker/job-lock.js'
 import { githubUpdates, startGithubUpdate } from '../worker/github-updates.js'
 import { getConfigSecret } from '../config/secret.js'
-import { rateLimit, clientIp, tooManyRequests } from './rate-limit.js'
+import { rateLimit, rateLimitingDisabled, clientIp, tooManyRequests } from './rate-limit.js'
 import { ON_CLOUDFLARE } from '../runtime.js'
 import {
   rateLimiters, DATA_ATTRIBUTION, requireUserKeys, searchIndexing, publicBaseUrl, linkBaseUrl, versionedAsset, pageHeaders, readJsonObject, jsonBodyLimit,
@@ -27,7 +33,7 @@ import {
 import { buildUserManifest } from './manifest.js'
 import { ownerStats } from './stats.js'
 import { ownerChanges } from './changes.js'
-import { correctTitle, ownerCorrections, ownerTitle, ownerTitles } from './owner-titles.js'
+import { correctTitle, ownerCorrections, ownerReports, ownerTitle, ownerTitles } from './owner-titles.js'
 
 const routes = new Hono()
 export default routes
@@ -106,6 +112,55 @@ routes.get('/new', async (c) => {
   }))
 })
 
+// "Is it in Tamil?" (src/api/in-tamil-page.js): the question and its search (/in-tamil?q=…), and a
+// page for each title (/in-tamil/film/<TMDB id>, /in-tamil/series/<TMDB id>). For people: the answers
+// are given as pages only, never as data (docs/provider-register.md, Streaming Availability API)
+const inTamilPage = (c, more) => {
+  pageHeaders(c, { shared: true })
+  return {
+    ...more,
+    country: streamingCountry(),
+    attribution: DATA_ATTRIBUTION,
+    statusPage: statusPageUrl(),
+    baseUrl: publicBaseUrl(c),
+    assets: { css: versionedAsset('/configure/page.css'), ownCss: versionedAsset('/pages/in-tamil.css') },
+  }
+}
+// The dubs new on streaming that something states: what to look at next
+const dubsLately = async () => (await newOnStreaming('ta')).dubbed.filter((title) => title.stated)
+const mayAskFor = (c, kind) => mayAskTmdb(null) && !takeTmdbLookup(c, null, kind)
+
+routes.get(IN_TAMIL_PATH, async (c) => {
+  const query = searchText(c.req.query('q')).slice(0, 100)
+  const search = searchFold(query) ? { query, ...await searchTitles(query, { askTmdb: mayAskFor(c, 'searchFallback') }) } : null
+  const recent = search ? [] : await dubsLately()
+  return c.html(renderSearchPage(inTamilPage(c, { search, recent, indexable: !search && searchIndexing() })))
+})
+
+routes.get(`${IN_TAMIL_PATH}/:kind/:id`, async (c) => {
+  const title = titleOfPath(c.req.param('kind'), c.req.param('id'))
+  if (!title) return c.notFound()
+  const found = await titleAnswer(title.mediaType, title.tmdbId, { mayAsk: () => mayAskFor(c, 'metaFill') })
+  if (found?.problem && !requireUserKeys() && mayAskTmdb(null)) return c.html(renderLaterPage(inTamilPage(c, {})), 503)
+  if (!found || found.problem) return c.notFound()
+  // an answer that is no yes is not the end of the page
+  const recent = ['unknown', 'no'].includes(found.answer.kind) ? await dubsLately() : []
+  return c.html(renderAnswerPage(inTamilPage(c, { found, recent, said: c.req.query('said') })))
+})
+
+// "Is this wrong?": a plain form on a title's page, { says }. Only from this server's own pages: a
+// browser says where a form was sent from (Sec-Fetch-Site)
+routes.post(`${IN_TAMIL_PATH}/:kind/:id/report`, jsonBodyLimit(1024), async (c) => {
+  if ((c.req.header('sec-fetch-site') ?? 'same-origin') !== 'same-origin') return c.json({ error: 'Send this from the page itself.' }, 403)
+  const title = titleOfPath(c.req.param('kind'), c.req.param('id'))
+  if (!title) return c.notFound()
+  const { says } = await c.req.parseBody()
+  if (!REPORTS.includes(says)) return c.json({ error: 'Say whether it has a Tamil dub or not.' }, 400)
+  const back = (said) => c.redirect(`${answerPath(title.mediaType, title.tmdbId)}?said=${said}#told`, 303)
+  if (!rateLimitingDisabled() && !(await rateLimiters.dubReport.take(`dubReport:${clientIp(c)}`)).allowed) return back('later')
+  return await saveDubReport(title.mediaType, title.tmdbId, says) ? back('thanks') : c.notFound()
+})
+
 // The home page (src/api/home-page.js), for a browser at / (src/api/index.js answers / with
 // JSON for anything else): the same rules as the setup page
 export function homePage(c) {
@@ -123,7 +178,7 @@ export function homePage(c) {
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
 // server that lets them be
-const INDEXED_PAGES = ['/', '/new', '/configure', '/collections', '/help']
+const INDEXED_PAGES = ['/', '/new', '/in-tamil', '/configure', '/collections', '/help']
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
 routes.get('/robots.txt', (c) => {
@@ -208,6 +263,14 @@ routes.post('/api/owner/corrections', async (c) => {
   const result = await correctTitle(body)
   if (!result.error) console.log(`[owner] correction: ${String(body.action)} ${String(body.id ?? body.correction).slice(0, 60)}`)
   return c.json(result, result.error ? 409 : 200)
+})
+
+// { code } -> { reports }: ownerReports(), what visitors said is wrong; with dismiss, a title's id,
+// its reports are dropped first
+routes.post('/api/owner/reports', async (c) => {
+  const { failure, body } = await asOwner(c)
+  if (failure) return failure
+  return c.json({ reports: await ownerReports(body) })
 })
 
 // { code } -> { message }: the sync job runs now (after the job at work, if any), and is then

@@ -94,7 +94,8 @@ export function rowKey(id) {
 }
 
 // The counts one answered request adds: [[event, key]]. area: rows, search, details,
-// manifest, collections, setup, new (the page /new), status, owner or other.
+// manifest, collections, setup, new (the page /new), in_tamil (/in-tamil), status,
+// owner or other.
 export function requestCounts(method, path, status) {
   if (FILE.test(path) || path === '/health') return []
   const link = LINK_PREFIX.exec(path)
@@ -124,6 +125,10 @@ export function requestCounts(method, path, status) {
   } else if (path === '/new') {
     area = 'new'
     if (ok) counts.push(['new_page', ''])
+  } else if (path === '/in-tamil' || path.startsWith('/in-tamil/')) {
+    // what was asked is never kept: only that the page, or an answer, was opened
+    area = 'in_tamil'
+    if (ok && method === 'GET') counts.push([path === '/in-tamil' ? 'in_tamil_page' : 'in_tamil_answer', ''])
   } else if (rest === '/status' || rest.startsWith('/api/status') || rest === '/help') {
     area = 'status'
   } else if (rest === '/owner' || rest.startsWith('/api/owner')) {

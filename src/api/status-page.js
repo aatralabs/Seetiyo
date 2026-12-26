@@ -162,6 +162,7 @@ const OWNER_TOPICS = [
 <p class="status" id="t-status" role="status"></p>
 <ul class="t-list" id="t-list"></ul>
 <button type="button" class="btn" id="t-more" hidden>Show more</button>
+<details class="more" id="t-told" hidden><summary>Reports from visitors <span id="t-told-count"></span></summary><p class="hint">What people said is wrong on the page &ldquo;Is it in Tamil?&rdquo;. Open a title to correct it, or dismiss the report.</p><ul class="t-corrections" id="t-reports"></ul></details>
 <details class="more" id="t-made" hidden><summary>Your corrections <span id="t-made-count"></span></summary><ul class="t-corrections" id="t-corrections"></ul></details>
 </div>
 <div class="t-one" id="t-one" hidden></div>`],

@@ -1,0 +1,204 @@
+// What the page "Is it in Tamil?" looks up (src/api/in-tamil-page.js): the films and series that
+// have a name (searchTitles), what is known about one of them (titleAnswer), and what visitors
+// say is wrong (saveDubReport; the owner page lists it, src/api/owner-titles.js). The answers
+// themselves: src/language/tamil-answer.js.
+//
+// A title we store is read from the database; one we don't is fetched from TMDB, stored and
+// checked, as when someone opens its details page in an app.
+
+import { eq, sql } from 'drizzle-orm'
+import { db } from '../db/index.js'
+import { hiddenKeys, hideKey, isHidden } from '../db/corrections.js'
+import { dubDetections, dubReports, titles, titleStreaming } from '../db/schema.js'
+import { errorMessage } from '../db/health.js'
+import { isoDate, titleId } from '../helpers.js'
+import { detectTitleDub } from '../language/dub-detector.js'
+import { tamilAnswer } from '../language/tamil-answer.js'
+import { background } from '../runtime.js'
+import TMDBService from '../tmdb/service.js'
+import { searchFold, searchRelevanceSql } from './engine.js'
+import { tmdbMatches } from './search-fallback.js'
+import { streamingColumns, streamingLineOf } from './streaming.js'
+
+const SHOWN = 24
+const CHECK_WAIT_MS = 5000
+
+const yearOf = (date) => Number((date || '').slice(0, 4)) || null
+// A check that holds only a correction taken back, or was never made, says nothing
+const checkOf = (row) => (row.signals && !(row.signals.unchecked && !('owner_dub' in row.signals)) ? { score: row.score, signals: row.signals } : null)
+const shownTitle = (row) => ({
+  id: titleId(row.media_type, row.tmdb_id), type: row.media_type, tmdb_id: row.tmdb_id, name: row.title, original_name: row.original_title,
+  year: yearOf(row.release_date), language: row.tmdb_language, poster: row.poster_path, unreleased: !row.release_date || row.release_date > isoDate(),
+})
+
+// How well a name fits what was typed: in full (4), its start (3), a part (1). "avengers" is
+// "The Avengers" in full.
+function fits(row, folded) {
+  return Math.max(...[row.title, row.original_title].map((name) => {
+    const [whole, bare] = [searchFold(name), searchFold(String(name || '').replace(/^(?:the|an?)\s+/i, ''))]
+    if (whole === folded || bare === folded) return 4
+    if (whole.startsWith(folded) || bare.startsWith(folded)) return 3
+    return whole.includes(folded) ? 1 : 0
+  }))
+}
+
+// What people type around a name: "avengers endgame tamil dubbed", "is oppenheimer in tamil?",
+// "dune 2021", "dark season 2"
+const AROUND = new Set(['in', 'tamil', 'dubbed', 'dub', 'dubbing', 'audio', 'version', 'language', 'full', 'movie', 'film', 'web', 'series', 'show', 'online', 'ott', 'hd', 'available', 'season'])
+// { name, year }: the name in it, and the year it gives or null. Never empty: "Tamil" is "Tamil".
+export function askedName(query) {
+  const words = query.replace(/[?!]+\s*$/, '').trim().split(/\s+/)
+  const bare = (word) => word.replace(/[()[\],.:]/g, '').toLowerCase()
+  if (words.length > 2 && bare(words[0]) === 'is' && bare(words.at(-1)) === 'tamil') words.shift()
+  let year = null
+  while (words.length > 1) {
+    const last = bare(words.at(-1))
+    if (/^(?:19|20)\d\d$/.test(last)) year ??= Number(last)
+    else if (/^\d{1,2}$/.test(last) && bare(words.at(-2)) === 'season') words.pop()
+    else if (!AROUND.has(last) && !/^s\d{1,2}$/.test(last)) break
+    words.pop()
+  }
+  return { name: words.join(' '), year }
+}
+
+// The names in the library closest to one that is nowhere, for a spelling mistake: "money hiest".
+// By the letters they share (PostgreSQL's pg_trgm, which a database may lack: then none)
+const CLOSE = 0.4
+const CLOSEST = 6
+async function closestTitles(name) {
+  try {
+    const { rows } = await db.execute(sql`SELECT * FROM (
+      SELECT t.id, t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language, t.is_adult, t.popularity, d.score, d.signals,
+        GREATEST(similarity(split_part(t.search_key, '|', 1), asked.name), similarity(split_part(t.search_key, '|', 2), asked.name), word_similarity(asked.name, split_part(t.search_key, '|', 1)) * 0.8) AS close
+      FROM (SELECT search_fold(${name}) AS name) asked, titles t LEFT JOIN dub_detections d ON d.id = t.id
+      WHERE t.is_adult IS NOT TRUE AND COALESCE(t.poster_path, '') <> ''
+    ) near WHERE close >= ${CLOSE} ORDER BY round(close::numeric, 1) DESC, popularity DESC NULLS LAST, id LIMIT ${CLOSEST}`)
+    return rows.map((row) => ({ ...shownTitle(row), answer: tamilAnswer(row, checkOf(row)) })).filter((one) => one.answer)
+  } catch (error) {
+    console.warn(`[in-tamil] no close names: ${errorMessage(error)}`)
+    return []
+  }
+}
+
+// What someone typed, looked up: as it stands; then, when nothing has that name, the name in it
+// (askedName); then the closest names we have. { titles, complete, close }: titles and complete as
+// titlesNamed gives them; close: true when they are only close.
+export async function searchTitles(query, options) {
+  const typed = await titlesNamed(query, options)
+  if (typed.titles.some((one) => one.fit > 0)) return { ...typed, close: false }
+  const { name, year } = askedName(query)
+  const asked = searchFold(name) === searchFold(query) ? typed : await titlesNamed(name, { ...options, year })
+  // TMDB also finds a title by another name it goes by, which fits nothing we can see
+  const found = asked.titles.length ? asked : typed
+  if (found.titles.length) return { ...found, complete: asked.complete, close: false }
+  return { titles: await closestTitles(name), complete: asked.complete, close: true }
+}
+
+// The films and series with this name, ours and TMDB's, the best fit and best known first:
+// { titles: [{ …shownTitle, fit, answer }], complete }. year: those of that year come first.
+// answer: tamilAnswer()'s, or null for a title we don't store. complete false: TMDB was not asked (askTmdb false) or did not answer.
+// Adult and hidden titles are left out, and so is one without a poster.
+async function titlesNamed(query, { askTmdb = false, year = null } = {}) {
+  const folded = searchFold(query)
+  if (!folded) return { titles: [], complete: true }
+  let complete = askTmdb
+  const matches = !askTmdb ? [] : (await Promise.all(['movie', 'tv'].map(async (mediaType) => {
+    try {
+      return (await tmdbMatches(query, mediaType, { pages: 1 })).results
+    } catch (error) {
+      console.warn(`[in-tamil] TMDB search unavailable: ${error.message}`)
+      complete = false
+      return []
+    }
+  }))).flat()
+  const ids = matches.map((row) => titleId(row.media_type, row.tmdb_id))
+  const { rows } = await db.execute(sql`SELECT h.hidden, found.* FROM (SELECT ${hiddenKeys} AS hidden) h LEFT JOIN (
+    SELECT t.id, t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language, t.is_adult, t.popularity, d.score, d.signals
+    FROM titles t LEFT JOIN dub_detections d ON d.id = t.id
+    WHERE t.id = ANY(string_to_array(${ids.join(',')}, ',')) OR t.id IN (
+      SELECT ${titles.id} FROM ${titles}
+      WHERE ${titles.search_key} LIKE '%' || search_fold(${query}) || '%' AND ${titles.is_adult} IS NOT TRUE AND COALESCE(${titles.poster_path}, '') <> ''
+      ORDER BY ${searchRelevanceSql(query)} DESC, ${titles.popularity} DESC NULLS LAST, ${titles.id} LIMIT ${SHOWN * 2})
+  ) found ON true`)
+  const hidden = new Set(rows[0].hidden)
+  const stored = new Map(rows.filter((row) => row.id).map((row) => [row.id, row]))
+  const all = [...stored.values(), ...matches.filter((row, i) => !stored.has(ids[i]) && !hidden.has(hideKey(ids[i])))]
+  const ofYear = ({ row, fit }) => Number(year !== null && fit > 0 && yearOf(row.release_date) === year)
+  const listed = all
+    .filter((row) => !row.is_adult && row.poster_path)
+    .map((row) => ({ row, fit: fits(row, folded), answer: stored.has(row.id) || row.tmdb_language === 'ta' ? tamilAnswer(row, checkOf(row)) : undefined }))
+    .filter((one) => one.answer !== null)
+    .sort((a, b) => ofYear(b) - ofYear(a) || b.fit - a.fit || (b.row.popularity || 0) - (a.row.popularity || 0) || a.row.tmdb_id - b.row.tmdb_id)
+    .slice(0, SHOWN)
+  return { titles: listed.map(({ row, fit, answer }) => ({ ...shownTitle(row), fit, answer: answer ?? null })), complete }
+}
+
+async function storedTitle(id) {
+  const [row] = await db.select({
+    tmdb_id: titles.tmdb_id, media_type: titles.media_type, title: titles.title, original_title: titles.original_title,
+    release_date: titles.release_date, poster_path: titles.poster_path, tmdb_language: titles.tmdb_language, is_adult: titles.is_adult,
+    score: dubDetections.score, signals: dubDetections.signals, ...streamingColumns(),
+  }).from(titles)
+    .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
+    .leftJoin(titleStreaming, eq(titleStreaming.title_id, titles.id))
+    .where(eq(titles.id, id)).limit(1)
+  return row ?? null
+}
+
+// The title's dub check, waited for a few seconds: a slower one goes on by itself. Whether it is done.
+async function checked(mediaType, tmdbId) {
+  const check = background(detectTitleDub(mediaType, tmdbId).then(() => true, (error) => {
+    console.warn(`[in-tamil] check of ${titleId(mediaType, tmdbId)} failed: ${error.message}`)
+    return false
+  }))
+  let timer
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(false), CHECK_WAIT_MS) })
+  const done = await Promise.race([check, late])
+  clearTimeout(timer)
+  return done
+}
+
+// One title and its answer: { title: shownTitle, answer, streaming: its line or null }; null when
+// there is none to show (TMDB doesn't know it; adult; hidden). mayAsk(): called once, before
+// TMDB is asked for anything, and says whether it may be; when it may not, or TMDB fails, a title
+// we don't store gives { problem: true }, and one we do its answer from what is known.
+export async function titleAnswer(mediaType, tmdbId, { mayAsk = () => true } = {}) {
+  const id = titleId(mediaType, tmdbId)
+  let row = await storedTitle(id)
+  if (row?.is_adult) return null
+  const unchecked = () => row.tmdb_language && row.tmdb_language !== 'ta' && !row.signals && String(process.env.DUB_ON_OPEN || 'on').toLowerCase() !== 'off'
+  if (!row) {
+    if (!mayAsk()) return { problem: true }
+    try {
+      row = await TMDBService.getTitleByTmdbId(tmdbId, mediaType)
+    } catch (error) {
+      console.warn(`[in-tamil] ${id} could not be fetched: ${errorMessage(error)}`)
+      return { problem: true }
+    }
+    // TMDBService keeps what it fetched for a while: a title hidden since is still among it
+    if (!row || row.is_adult || await isHidden(id)) return null
+    if (unchecked()) await checked(mediaType, tmdbId)
+    row = await storedTitle(id) ?? row
+  } else if (unchecked() && mayAsk() && await checked(mediaType, tmdbId)) {
+    row = await storedTitle(id) ?? row
+  }
+  const answer = tamilAnswer(row, checkOf(row))
+  return answer && { title: shownTitle(row), answer, streaming: streamingLineOf(row) }
+}
+
+// ============ What visitors say is wrong ============
+
+export const REPORTS = ['dub', 'no-dub']
+
+// One more visitor says this. Whether it was kept: only for a title we store that is not a Tamil
+// original and not an adult one.
+export async function saveDubReport(mediaType, tmdbId, says) {
+  const id = titleId(mediaType, tmdbId)
+  const { rowCount } = await db.execute(sql`INSERT INTO dub_reports (id, title_id, says)
+    SELECT t.id || ':' || ${says}::text, t.id, ${says}::text FROM titles t WHERE t.id = ${id} AND t.tmdb_language IS DISTINCT FROM 'ta' AND t.is_adult IS NOT TRUE
+    ON CONFLICT (id) DO UPDATE SET count = dub_reports.count + 1, last_at = now()`)
+  return rowCount > 0
+}
+
+// Dismissed by the owner, or settled by a correction of the title
+export const forgetDubReports = (id) => db.delete(dubReports).where(eq(dubReports.title_id, id))

@@ -5,6 +5,7 @@
 // Styled by public/configure/page.css, like every page, and public/pages/new.css.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
+import { answerPath } from './in-tamil-page.js'
 import { countryName } from '../catalog/streaming.js'
 import { NEW_DAYS } from '../catalog/browse.js'
 import { isoDate } from '../helpers.js'
@@ -31,25 +32,27 @@ function serviceList(services) {
 // Posters the first screen shows are fetched at once, the rest as the page scrolls to them
 const FIRST_POSTERS = 6
 
-function release(title, country, index) {
+// A dub leads to its answer on "Is it in Tamil?", which says where the Tamil audio is
+function release(title, country, index, dub) {
   const kind = title.type === 'tv' ? 'series' : 'film'
   const language = title.language === 'ta' ? '' : languageName(title.language)
   const what = language ? `${language} ${kind}` : kind[0].toUpperCase() + kind.slice(1)
+  const link = dub ? `href="${answerPath(title.type, title.tmdb_id)}"` : `href="https://www.themoviedb.org/${title.type}/${title.tmdb_id}/watch?locale=${country}" rel="noreferrer"`
   return `<li class="release">
-<a href="https://www.themoviedb.org/${title.type}/${title.tmdb_id}/watch?locale=${country}" rel="noreferrer">
+<a ${link}>
 <span class="release-poster"><img src="https://image.tmdb.org/t/p/w342${escapeHtml(title.poster)}" alt="" width="342" height="513"${index < FIRST_POSTERS ? '' : ' loading="lazy"'}>
 <time datetime="${title.day}"><b>${inUtc(title.day, { day: 'numeric' })}</b> ${inUtc(title.day, { month: 'short' }).slice(0, 3)}</time></span>
 <span class="release-name">${escapeHtml(title.name)}</span>
 <span class="release-where">${escapeHtml(title.audio ? `Tamil audio on ${title.audio}` : serviceList(title.services))}</span>
-<span class="release-kind">${escapeHtml(what)}</span><span class="visually-hidden"> (where to watch, on TMDB)</span>
+<span class="release-kind">${escapeHtml(what)}</span>${dub ? '' : '<span class="visually-hidden"> (where to watch, on TMDB)</span>'}
 </a>
 </li>`
 }
 
-const releases = (id, heading, words, list, country, from = 0) => (list.length === 0 ? '' : `<section class="wrap releases" aria-labelledby="${id}">
+const releases = (id, heading, words, list, country, { from = 0, dubs = false } = {}) => (list.length === 0 ? '' : `<section class="wrap releases" aria-labelledby="${id}">
 <h2 id="${id}">${heading}</h2>
 ${words ? `<p class="lead">${words}</p>\n` : ''}<ul class="release-list">
-${list.map((title, i) => release(title, country, from + i)).join('\n')}
+${list.map((title, i) => release(title, country, from + i, dubs)).join('\n')}
 </ul>
 </section>
 `)
@@ -73,7 +76,7 @@ ${pageHeader('new')}
 </div>
 <p class="new-ways">${original.length > 0 && dubbed.length > 0 ? '<a class="text-link" href="#new-dubbed">Dubbed into Tamil</a>\n' : ''}<a class="text-link" href="#new-add">Get this in your app</a></p>
 </div>
-${original.length + dubbed.length === 0 ? `<p class="wrap new-none">Nothing new in the last ${NEW_DAYS} days that this server knows of. A new server fills up after its first updates.</p>\n` : ''}${releases('new-tamil', 'Tamil films and series', '', original, country)}${releases('new-dubbed', 'Dubbed into Tamil', 'Each has a Tamil dub that a service, a public list or another source names. Where we know which service has the Tamil audio, it says so; on others, check the audio languages before you start.', dubbed, country, original.length)}<section class="band new-add" id="new-add" aria-labelledby="new-add-title">
+${original.length + dubbed.length === 0 ? `<p class="wrap new-none">Nothing new in the last ${NEW_DAYS} days that this server knows of. A new server fills up after its first updates.</p>\n` : ''}${releases('new-tamil', 'Tamil films and series', '', original, country)}${releases('new-dubbed', 'Dubbed into Tamil', 'Each has a Tamil dub that a service, a public list or another source names. Where we know which service has the Tamil audio, it says so; on others, check the audio languages before you start.', dubbed, country, { from: original.length, dubs: true })}<section class="band new-add" id="new-add" aria-labelledby="new-add-title">
 <div class="wrap">
 <h2 id="new-add-title">Have this on your home screen.</h2>
 <p class="lead band-lead">Seetiyo adds rows of films and series to Nuvio and Stremio, and keeps them up to date. In Build your own, add the row &ldquo;New on OTT&rdquo;.</p>

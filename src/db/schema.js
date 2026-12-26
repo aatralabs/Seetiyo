@@ -241,6 +241,20 @@ export const corrections = pgTable('corrections', {
   made_at: timestamp('made_at', tz).defaultNow().notNull(),
 }).enableRLS()
 
+// What visitors of the page "Is it in Tamil?" said of a title (src/catalog/in-tamil.js), for the
+// owner page: says 'dub' (it has a Tamil dub) or 'no-dub', and how often. Nothing about who said
+// it. Gone once the owner dismisses it or corrects the title.
+export const dubReports = pgTable('dub_reports', {
+  id: text('id').primaryKey(), // "<title_id>:<says>"
+  title_id: text('title_id').notNull().references(() => titles.id, { onDelete: 'cascade' }),
+  says: text('says').notNull(),
+  count: integer('count').default(1).notNull(),
+  first_at: timestamp('first_at', tz).defaultNow().notNull(),
+  last_at: timestamp('last_at', tz).defaultNow().notNull(),
+}, (t) => [
+  index('dub_reports_title_id_idx').on(t.title_id),
+]).enableRLS()
+
 // Film remakes, from Wikipedia and Wikidata (src/language/remake-links.js): one row per
 // original/remake pair, shown on both films' details pages. source_tmdb_id: the film whose
 // check found the pair (a recheck of that film replaces its pairs).

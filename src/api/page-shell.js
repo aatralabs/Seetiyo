@@ -1,8 +1,9 @@
 // What every Seetiyo page shares: safe text helpers, the head (no inline script or style,
 // nothing from other sites), the header with the links between the pages, and the footer.
-// The pages: the home page (home-page.js), what is new on OTT (new-page.js), the setup
-// page (configure-page.js), /status and /owner (status-page.js), /help (help-page.js) and the ones
-// for an address that is not here or a server that cannot answer (problem-page.js).
+// The pages: the home page (home-page.js), what is new on OTT (new-page.js), whether a title is in
+// Tamil (in-tamil-page.js), the setup page (configure-page.js), /status and /owner
+// (status-page.js), /help (help-page.js) and the ones for an address that is not here or a server
+// that cannot answer (problem-page.js).
 
 import { VERSION, REPOSITORY_URL } from '../version.js'
 import { publicFile } from './public-files.js'
@@ -39,6 +40,7 @@ export function siteFooter({ attribution, statusPage = null }) {
 <p class="foot-title">Seetiyo</p>
 <a href="/">Home</a>
 <a href="/new">New on OTT</a>
+<a href="/in-tamil">Is it in Tamil?</a>
 <a href="/configure">Set up</a>
 <a href="/collections">Collections</a>
 <a href="/link">Your link</a>
@@ -71,9 +73,13 @@ export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ 
 export const SHARE_TITLE = 'Seetiyo: cinema, right on your home screen'
 export const SHARE_DESCRIPTION = 'Tamil movies, series and dubs, new releases and your favourite stars, as rows on your home screen in Nuvio and Stremio. No account, no sign-up.'
 
-function shareTags({ baseUrl, path, title, description }) {
+// poster: { url, alt } of a page about one title, shown in place of that picture
+function shareTags({ baseUrl, path, title, description, poster = null }) {
   const url = escapeHtml(`${baseUrl}${path}`)
-  const image = escapeHtml(`${baseUrl}/brand/share.jpg`)
+  const picture = poster
+    ? { url: poster.url, width: 500, height: 750, alt: poster.alt, card: 'summary' }
+    : { url: `${baseUrl}/brand/share.jpg`, width: 1200, height: 630, alt: 'The Seetiyo logo and the words Cinema, right on your home screen, beside three columns of film posters', card: 'summary_large_image' }
+  const image = escapeHtml(picture.url)
   return `<link rel="canonical" href="${url}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Seetiyo">
@@ -82,10 +88,10 @@ function shareTags({ baseUrl, path, title, description }) {
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${image}">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Seetiyo logo and the words Cinema, right on your home screen, beside three columns of film posters">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image:width" content="${picture.width}">
+<meta property="og:image:height" content="${picture.height}">
+<meta property="og:image:alt" content="${escapeHtml(picture.alt)}">
+<meta name="twitter:card" content="${picture.card}">
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(description)}">
 <meta name="twitter:image" content="${image}">
@@ -94,7 +100,7 @@ function shareTags({ baseUrl, path, title, description }) {
 
 // styles: the stylesheets' addresses, in order; script: the page's script, or its scripts in
 // order, or null; description: the page's summary for search and link previews; share: the
-// link preview, { baseUrl, path } of the page's address without any install link in it;
+// link preview, { baseUrl, path, title?, poster? } of the page's address without any install link in it;
 // indexable: search engines may list the page (searchIndexing() in src/api/http.js); pictures:
 // the page opens on TMDB's pictures, so the browser connects to them at once. Every page
 // also runs the header's own script (public/pages/header.js), at its version
@@ -128,6 +134,7 @@ export const siteName = (baseUrl) => `<script type="application/ld+json">${scrip
 const PAGES = [
   { key: 'home', href: '/', label: 'Home' },
   { key: 'new', href: '/new', label: 'New on OTT' },
+  { key: 'in-tamil', href: '/in-tamil', label: 'In Tamil?' },
   { key: 'configure', href: '/configure', label: 'Set up' },
   { key: 'collections', href: '/collections', label: 'Collections' },
   { key: 'link', href: '/link', label: 'Your link' },

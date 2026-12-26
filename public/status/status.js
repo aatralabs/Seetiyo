@@ -347,6 +347,7 @@
       loadChanges()
       loadTitles()
       loadCorrections()
+      loadReports()
       window.clearInterval(timer)
       timer = window.setInterval(() => { if (document.visibilityState === 'visible') reload() }, 60000)
     }
@@ -568,7 +569,7 @@
       return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
     }
     const duration = (seconds) => seconds == null ? '–' : seconds < 90 ? `${seconds} s` : seconds < 5400 ? `${Math.round(seconds / 60)} min` : `${(seconds / 3600).toFixed(1)} h`
-    const AREA_NAMES = { rows: 'rows', search: 'searches', details: 'details pages', manifest: 'app starts', collections: 'collections', setup: 'setup page', new: 'New on OTT page', status: 'status pages', owner: 'this page', other: 'other' }
+    const AREA_NAMES = { rows: 'rows', search: 'searches', details: 'details pages', manifest: 'app starts', collections: 'collections', setup: 'setup page', new: 'New on OTT page', in_tamil: 'Is it in Tamil? page', status: 'status pages', owner: 'this page', other: 'other' }
 
     // A table: head [label] (a label starting with '#' is a number column), rows [[cell]]
     function fillTable(table, head, rows, rowClass = () => '') {
@@ -678,6 +679,8 @@
         ['Links made, 30 days', number(t.month.link_made || 0)],
         ['Settings saved, 30 days', number(t.month.link_saved || 0)],
         ['Visits to New on OTT, 30 days', number(t.month.new_page || 0)],
+        ['Visits to Is it in Tamil?, 30 days', number(t.month.in_tamil_page || 0)],
+        ['Its answers opened, 30 days', number(t.month.in_tamil_answer || 0)],
         ['Asked of TMDB for searches, 30 days', number(u.tmdb.search || 0)],
         ['Asked of TMDB for details pages, 30 days', number(u.tmdb.details || 0)],
         ['Errors, 30 days', problems(u.problems.error)],
@@ -843,6 +846,25 @@
       return item
     }
 
+    // What visitors said is wrong; dismiss: a title's id, whose reports go first
+    async function loadReports(dismiss) {
+      if (!code) return
+      const { status, data } = await postJson('/api/owner/reports', { code, dismiss })
+      if (status !== 200) return
+      $('t-told').hidden = !data.reports.length
+      $('t-told-count').textContent = `(${number(data.reports.length)})`
+      $('t-reports').replaceChildren(...data.reports.map((one) => {
+        const item = el('li')
+        const words = el('span')
+        words.append(titleButton(one.title_id, one.title), ` ${one.says === 'dub' ? 'has a Tamil dub' : 'has no Tamil dub'}, ${one.count === 1 ? 'someone says' : `${number(one.count)} reports say`} `, el('span', `Our answer: ${one.kind} · ${relative(one.last_at)}`, 'when'))
+        const drop = el('button', 'Dismiss', 'btn')
+        drop.type = 'button'
+        drop.addEventListener('click', () => { drop.disabled = true; loadReports(one.title_id) })
+        item.append(words, drop)
+        return item
+      }))
+    }
+
     // Makes or takes back a correction, and says what came of it where the reader is
     async function correct(what) {
       const line = $('t-one').hidden ? $('t-status') : $('t-said')
@@ -851,6 +873,7 @@
       setStatus(line, status === 200 ? data.message : data.error || 'Something went wrong. Try again.', status === 200 ? 'ok' : 'bad')
       if (status !== 200) return null
       loadCorrections()
+      loadReports()
       loadChanges(changes ? { day: changes.day, kind: changes.kind } : {})
       return data
     }

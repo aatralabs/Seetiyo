@@ -1,0 +1,210 @@
+// "Is it in Tamil?" (GET /in-tamil): type a film or a series and get the answer, for anyone, without
+// the addon. One page to ask on, which also lists what was found, and one page for each title,
+// with a link of its own to send on: the answer, what it rests on, where the title streams, and a
+// form to say it is wrong. What it knows comes from src/catalog/in-tamil.js.
+// It runs no script of its own. Styled by public/configure/page.css, like every page, and
+// public/pages/in-tamil.css.
+
+import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
+
+export const IN_TAMIL_PATH = '/in-tamil'
+const KINDS = { movie: 'film', tv: 'series' }
+export const answerPath = (type, tmdbId) => `${IN_TAMIL_PATH}/${KINDS[type]}/${tmdbId}`
+// { mediaType, tmdbId } of a title's address, or null
+export function titleOfPath(kind, id) {
+  const mediaType = Object.keys(KINDS).find((type) => KINDS[type] === kind)
+  return mediaType && /^[1-9]\d{0,8}$/.test(id) ? { mediaType, tmdbId: Number(id) } : null
+}
+
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language' })
+function languageName(code) {
+  try {
+    return LANGUAGE_NAMES.of(code)
+  } catch {
+    return ''
+  }
+}
+
+// Each answer (src/language/tamil-answer.js): in full on a title's page, in a word under a poster,
+// in a shared link's title, and how sure it is (its look: yes, maybe or open)
+const VERDICTS = {
+  tamil: { full: (kind) => `Yes, it is a Tamil ${kind}.`, short: (kind) => `Tamil ${kind}`, shared: 'Yes', look: 'yes' },
+  yes: { full: () => 'Yes, it is dubbed into Tamil.', short: () => 'Dubbed', shared: 'Yes, dubbed', look: 'yes' },
+  likely: { full: () => 'Probably, but nothing confirms it.', short: () => 'Probably', shared: 'Probably', look: 'maybe' },
+  remade: { full: () => 'It was remade in Tamil.', short: () => 'Remade', shared: 'It was remade', look: 'open' },
+  no: { full: () => 'No, it has no Tamil dub.', short: () => 'No dub', shared: 'No', look: 'open' },
+  unknown: { full: () => 'We don&rsquo;t know of a Tamil dub.', short: () => 'Not known', shared: 'No dub that we know of', look: 'open' },
+  unchecked: { full: () => 'We are still checking this one.', short: () => 'Open to check', shared: 'Look it up', look: 'open' },
+}
+const verdictOf = (title, answer) => {
+  const verdict = VERDICTS[answer?.kind ?? 'unchecked']
+  const kind = KINDS[title.type]
+  return { look: verdict.look, full: verdict.full(kind), short: verdict.short(kind), shared: verdict.shared }
+}
+const about = (title) => {
+  const language = title.language ? languageName(title.language) : ''
+  const kind = KINDS[title.type]
+  return [language ? `${language} ${kind}` : kind[0].toUpperCase() + kind.slice(1), title.year].filter(Boolean).join(', ')
+}
+
+// Also on the home page. Its look: .ask in public/configure/page.css
+export const searchForm = (query = '') => `<form class="ask" action="${IN_TAMIL_PATH}" method="get" role="search">
+<label class="visually-hidden" for="ask-q">The name of a film or series</label>
+<input class="field" type="search" id="ask-q" name="q" value="${escapeHtml(query)}" placeholder="A film or series" required maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<button type="submit" class="btn primary">Look it up</button>
+</form>`
+
+// Posters the first screen shows are fetched at once, the rest as the page scrolls to them
+const FIRST_POSTERS = 6
+const pill = (verdict) => `<span class="verdict-pill ${verdict.look}">${verdict.short}</span>`
+const tile = (title, index, { above = '', below = '' }) => `<li>
+<a href="${answerPath(title.type, title.tmdb_id)}" rel="nofollow">
+<span class="tile-poster"><img src="https://image.tmdb.org/t/p/w342${escapeHtml(title.poster)}" alt="" width="342" height="513"${index < FIRST_POSTERS ? '' : ' loading="lazy"'}></span>
+${above}
+<span class="tile-name">${escapeHtml(title.name)}</span>
+<span class="tile-about">${escapeHtml(about(title))}</span>${below}
+</a>
+</li>`
+const tiles = (list, more) => `<ul class="tiles">
+${list.map((title, i) => tile(title, i, more(title))).join('\n')}
+</ul>`
+
+// The dubs new on streaming, each leading to its answer; '' for none
+const lately = (recent, most) => (recent.length ? `<section class="wrap found" aria-labelledby="recent-title">
+<h2 id="recent-title">Dubbed into Tamil, new on streaming</h2>
+${tiles(recent.slice(0, most), (one) => (one.audio ? { below: `<span class="tile-where">${escapeHtml(`Tamil audio on ${one.audio}`)}</span>` } : {}))}
+</section>
+` : '')
+
+const setupBand = `<section class="band ask-add" aria-labelledby="ask-add-title">
+<div class="wrap">
+<h2 id="ask-add-title">Every Tamil dub we know, on your home screen.</h2>
+<p class="lead band-lead">Seetiyo adds rows of films, series and dubs to Nuvio and Stremio, and keeps them up to date.</p>
+<div class="cta">
+<a class="btn primary big" href="/configure">Set up Seetiyo</a>
+<a class="text-link" href="/new">New on Tamil OTT</a>
+</div>
+</div>
+</section>`
+
+const frame = ({ head, body, attribution, statusPage }) => `${pageHead(head)}
+<body>
+${pageHeader('in-tamil')}
+
+<main id="main" class="in-tamil">
+${body}
+</main>
+
+${siteFooter({ attribution, statusPage })}
+</body>
+</html>`
+const styles = (assets) => [assets.css, assets.ownCss]
+
+const MEANINGS = `<section class="wrap meanings" aria-labelledby="meanings-title">
+<h2 id="meanings-title">What the answers mean</h2>
+<dl>
+<div><dt><span class="verdict-pill yes">Yes</span></dt><dd>Something states it: the audio languages of a streaming service in India, a censor certificate, a public list of dubs, Wikipedia or TMDB. The page says which.</dd></div>
+<div><dt><span class="verdict-pill maybe">Probably</span></dt><dd>Nothing states it. It has signs of a dub, or is the kind of title that is usually dubbed. The page says which.</dd></div>
+<div><dt><span class="verdict-pill open">We don&rsquo;t know</span></dt><dd>No source we have names a dub. There may still be one: some are only shown on TV.</dd></div>
+</dl>
+</section>`
+
+// The page to ask on. search: null, or { query, titles, complete, close } (searchTitles); recent: the
+// dubs new on streaming (newOnStreaming) that something states, shown before anything is asked
+export function renderSearchPage({ search, recent = [], attribution, statusPage = null, baseUrl, indexable = false, assets }) {
+  const title = 'Is it in Tamil? Look up any film or series'
+  const description = 'Type a film or series and see if it has a Tamil dub: what confirms it, which streaming service in India has the Tamil audio, and an honest “we don’t know” when nothing does.'
+  let body
+  if (search) {
+    const { query, titles, complete, close } = search
+    const heading = !titles.length ? `Nothing found for &ldquo;${escapeHtml(query)}&rdquo;.` : close ? 'Did you mean one of these?' : 'Which one is it?'
+    const near = close && titles.length ? `<p class="ask-note">Nothing is called &ldquo;${escapeHtml(query)}&rdquo; here. This is the closest we have.</p>\n` : ''
+    const partly = complete ? '' : `<p class="ask-note">We looked only in our own library just now, so a film may be missing. Try again in a minute.</p>\n`
+    body = `<div class="wrap ask-top asked">
+<h1>Is it in Tamil?</h1>
+${searchForm(query)}
+</div>
+<section class="wrap found" aria-labelledby="found-title">
+<h2 id="found-title">${heading}</h2>
+${titles.length ? '' : '<p class="ask-note">Check the spelling, or type only a part of the name.</p>\n'}${near}${partly}${titles.length ? tiles(titles, (one) => ({ above: pill(verdictOf(one, one.answer)) })) : ''}
+</section>
+${titles.length ? '' : MEANINGS}`
+  } else {
+    body = `<div class="ask-open">
+<div class="wrap ask-top">
+<h1>Is it in Tamil?</h1>
+<p class="lead">Type any film or series, from any country. You get the answer, what it rests on, and where to watch it.</p>
+${searchForm()}
+</div>
+</div>
+${MEANINGS}
+${lately(recent, 12)}${setupBand}`
+  }
+  return frame({ head: { title: `${search ? `${search.query}: is it in Tamil?` : title} - Seetiyo`, styles: styles(assets), description, share: { baseUrl, path: IN_TAMIL_PATH, title }, indexable, pictures: true }, body, attribution, statusPage })
+}
+
+// What someone who knows better can say: the opposite of the answer; both of a guess
+const SAY = { dub: 'It has a Tamil dub', 'no-dub': 'It has no Tamil dub' }
+const SAYS_OF = { yes: ['no-dub'], likely: ['dub', 'no-dub'], tamil: [] }
+const SAID = {
+  thanks: 'Thank you. A person looks at every one of these before the answer changes.',
+  later: 'That was a lot from your connection in one hour. Please try again later.',
+}
+
+function tellUs(title, answer, said) {
+  const says = SAYS_OF[answer.kind] ?? ['dub']
+  if (Object.hasOwn(SAID, said ?? '')) return `<p class="told" id="told" role="status">${SAID[said]}</p>`
+  if (says.length === 0) return ''
+  return `<form class="tell" id="told" action="${answerPath(title.type, title.tmdb_id)}/report" method="post">
+<p id="tell-title">${says.length > 1 ? 'Do you know?' : 'Is this wrong?'} Tell us, and we check it. We keep only the title and your answer.</p>
+<div class="tell-ways">${says.map((one) => `<button type="submit" class="btn" name="says" value="${one}">${SAY[one]}</button>`).join('')}</div>
+</form>`
+}
+
+// One title's page. found: titleAnswer()'s; recent: dubs to show under it, or none; said: 'thanks'
+// or 'later' after its form was sent
+export function renderAnswerPage({ found, recent = [], said = null, country, attribution, statusPage = null, baseUrl, assets }) {
+  const { title, answer, streaming } = found
+  const verdict = verdictOf(title, answer)
+  const path = answerPath(title.type, title.tmdb_id)
+  const question = `Is ${title.name} in Tamil?`
+  const reasons = answer.reasons.filter((reason) => reason !== 'Made in Tamil.')
+  const share = `https://wa.me/?text=${encodeURIComponent(`${question} ${verdict.shared}. ${baseUrl}${path}`)}`
+  const original = title.original_name && title.original_name !== title.name ? `<span class="answer-original" lang="${escapeHtml(title.language || 'und')}">${escapeHtml(title.original_name)}</span>` : ''
+  const again = answer.kind === 'unchecked' ? `<p><a class="text-link" href="${path}">Load the answer again</a></p>\n` : ''
+  const remake = answer.remake?.tmdb_id ? `<p><a class="text-link" href="${answerPath('movie', answer.remake.tmdb_id)}">See the Tamil film${answer.remake.title ? `, ${escapeHtml(answer.remake.title)}` : ''}</a></p>\n` : ''
+  const body = `<div class="wrap ask-again">
+${searchForm()}
+</div>
+<article class="wrap answer">
+${title.poster ? `<div class="answer-poster"><img src="https://image.tmdb.org/t/p/w500${escapeHtml(title.poster)}" alt="Poster of ${escapeHtml(title.name)}" width="500" height="750"></div>\n` : ''}<div class="answer-words">
+<h1>Is <b>${escapeHtml(title.name)}</b> in Tamil?</h1>
+<p class="answer-about">${escapeHtml(about(title))}${original ? ` ${original}` : ''}</p>
+<p class="answer-verdict ${verdict.look}">${verdict.full}</p>
+${reasons.length ? `<ul class="answer-why">
+${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('\n')}
+</ul>
+` : ''}${again}${remake}${title.unreleased ? '<p class="answer-where">It is not out yet.</p>\n' : ''}${streaming ? `<p class="answer-where">${escapeHtml(streaming)}</p>\n` : ''}<div class="answer-ways">
+<a class="btn primary" href="https://www.themoviedb.org/${title.type}/${title.tmdb_id}/watch?locale=${country}" rel="noreferrer">Where to watch</a>
+<a class="btn" href="${escapeHtml(share)}" rel="noreferrer">Send on WhatsApp</a>
+</div>
+${tellUs(title, answer, said)}
+</div>
+</article>
+${lately(recent, 6)}${setupBand}`
+  const shared = `${question} ${verdict.shared}`
+  return frame({ head: { title: `${question} - Seetiyo`, styles: styles(assets), description: [...answer.reasons, streaming].filter(Boolean).join(' '), share: { baseUrl, path, title: shared, poster: title.poster && { url: `https://image.tmdb.org/t/p/w500${title.poster}`, alt: `Poster of ${title.name}` } }, pictures: true }, body, attribution, statusPage })
+}
+
+// A title we don't store, and TMDB could not be asked for it
+export function renderLaterPage({ attribution, statusPage = null, assets }) {
+  return frame({
+    head: { title: 'Is it in Tamil? - Seetiyo', styles: styles(assets) },
+    body: `<div class="wrap ask-top asked">
+<h1>We could not look this one up just now.</h1>
+<p class="lead">Wait a minute, then load this page again, or look up another.</p>
+${searchForm()}
+</div>`,
+    attribution, statusPage,
+  })
+}

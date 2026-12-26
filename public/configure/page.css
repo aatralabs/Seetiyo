@@ -104,7 +104,9 @@ html::-webkit-scrollbar { display: none; }
 /* the page on show has a line under its name, and so has the one the pointer is on */
 .top-nav a:is(:hover, [aria-current=page]) { color: var(--text); text-decoration-color: var(--accent); }
 /* a narrow window: closer together, so they stay on one line */
-@media (min-width: 600px) and (max-width: 719px) { .top-nav { gap: 0; } .top-nav a { padding: 0 6px; font-size: var(--fs-xs); } }
+@media (min-width: 600px) and (max-width: 719px) { .top-nav { gap: 0; } .top-nav a { padding: 0 5px; font-size: var(--fs-xs); } }
+/* and without Status, which the foot of the page has too */
+@media (min-width: 600px) and (max-width: 799px) { .top-nav a[href="/status"]:not([aria-current=page]) { display: none; } }
 /* a phone: one line, the logo, Set up and a Menu that opens the links under the header */
 .top-phone { display: none; }
 .top-quick, .top-menu summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
@@ -433,6 +435,16 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .app .hint { color: var(--muted); }
 .app .text-link { align-self: flex-start; margin-top: auto; }
 @media (min-width: 760px) { .app-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } .app { padding: 32px 32px 22px; } }
+/* the search of "Is it in Tamil?" (src/api/in-tamil-page.js), on its own pages and the home page */
+.ask { display: flex; gap: 10px; margin-top: 22px; max-width: 46rem; }
+.ask .field { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 18px; font-size: var(--fs-lg); }
+.ask .btn { flex: none; min-height: 56px; padding: 0 22px; font-size: var(--fs-md); }
+.try { padding-top: 56px; }
+.try h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; }
+@media (min-width: 960px) {
+  .try { padding-top: 88px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 48px; }
+  .try .ask { margin: 0; max-width: none; }
+}
 /* where the name comes from: the whistle large, in gold, beside the words */
 .name-band { background: radial-gradient(ellipse 60% 80% at 12% 50%, var(--glow), transparent 70%), var(--band); }
 .name-in { display: grid; gap: 24px; align-items: center; }

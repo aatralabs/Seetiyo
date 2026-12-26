@@ -15,14 +15,14 @@ import { buildCollections, buildChosenCollections, collectionChoices, collection
 import { tmdbClient } from '../tmdb/service.js'
 import {
   SEARCH_ROW_IDS, DEFAULT_PREFS, LINK_PATTERN, SAVED_PREFIX, decryptConfig, withoutKeys, defaultConfig, redactPath,
-  keyFingerprint, listRowInfo,
+  listRowInfo,
 } from '../config/user-config.js'
 import { readSavedLink, readSavedCollections, markSavedLinkUsed } from '../config/saved-links.js'
 import { getListRowMetas } from '../mdblist/list-rows.js'
 import { getConfigSecret } from '../config/secret.js'
 import { publicFile, servePublicFile, brandPictures } from './public-files.js'
 import { coverImage } from '../catalog/covers.js'
-import { rateLimit, rateLimitingDisabled, clientIp, RateLimitError, tooManyRequests } from './rate-limit.js'
+import { rateLimit, RateLimitError, tooManyRequests } from './rate-limit.js'
 import { VERSION } from '../version.js'
 import { ON_CLOUDFLARE, background, edgeCaching } from '../runtime.js'
 import { rateLimiters, DATA_ATTRIBUTION, requireUserKeys, publicBaseUrl, versionedAsset, pageHeaders } from './http.js'
@@ -32,7 +32,8 @@ import { SEARCH_ENABLED_CATALOG_IDS, browseCatalogIds, buildUserManifest, getMan
 import configureRoutes, { configurePage, savedLinkInfo } from './configure-routes.js'
 import pagesRoutes, { homePage } from './pages-routes.js'
 import { IMDB_ID_PATTERN, TtlCache, jsonBody, searchText } from '../helpers.js'
-import { countRequest, countUsage, usageDue, writeUsage } from './usage.js'
+import { countRequest, usageDue, writeUsage } from './usage.js'
+import { mayAskTmdb, takeTmdbLookup } from './tmdb-lookups.js'
 import { EDGE_TAGS } from '../worker/edge-tags.js'
 
 const app = new Hono()
@@ -286,29 +287,6 @@ async function serveCatalog(c, { type, catalogId, search, genre = null, skip, al
   }
 
   return c.json({ metas })
-}
-
-// Whether a request may ask TMDB: with the person's own key, or with the server's where the
-// server answers keyless requests beyond its database (not with REQUIRE_USER_KEYS=true)
-function mayAskTmdb(userKey) {
-  return Boolean(userKey) || (!requireUserKeys() && Boolean(tmdbClient.serverApiKey))
-}
-
-// Takes one TMDB lookup of a kind ('searchFallback', 'metaFill') from the limits that apply:
-// the person's key's own, or this address's and the whole server's. The refusal
-// ({ retryAfterSec }) of the first limit that is used up, or null.
-function takeTmdbLookup(c, userKey, kind) {
-  if (!rateLimitingDisabled()) {
-    const limits = userKey
-      ? [[rateLimiters[`${kind}User`], `${kind}User:${keyFingerprint(userKey)}`]]
-      : [[rateLimiters[kind], `${kind}:${clientIp(c)}`], [rateLimiters[`${kind}Total`], `${kind}Total`]]
-    for (const [limiter, key] of limits) {
-      const taken = limiter.take(key)
-      if (!taken.allowed) return taken
-    }
-  }
-  countUsage('tmdb_lookup', kind === 'searchFallback' ? 'search' : 'details')
-  return null
 }
 
 // Titles from TMDB, in any language, to follow a search page that our database could

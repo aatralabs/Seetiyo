@@ -93,9 +93,9 @@ describe('TMDB\u2019s logo and notice, as its terms require', () => {
 })
 
 describe('the header every page shares', () => {
-  it('links home, what is new on OTT, the setup page, collections, your link, help and status, marking the page it is on', async () => {
+  it('links home, what is new on OTT, whether a title is in Tamil, the setup page, collections, your link, help and status, marking the page it is on', async () => {
     process.env.OWNER_CODE = 'a-long-owner-code-for-tests'
-    for (const [path, mark] of [['/', ['/']], ['/new', ['/new']], ['/configure', ['/configure']], ['/collections', ['/collections']], ['/link', ['/link']], ['/help', ['/help']], ['/status', ['/status']], ['/owner', []]]) {
+    for (const [path, mark] of [['/', ['/']], ['/new', ['/new']], ['/in-tamil', ['/in-tamil']], ['/configure', ['/configure']], ['/collections', ['/collections']], ['/link', ['/link']], ['/help', ['/help']], ['/status', ['/status']], ['/owner', []]]) {
       const { html } = await page(path)
       expect(html, path).toContain('<nav class="top-nav" aria-label="Seetiyo pages"><a href="/"')
       expect(html, path).toMatch(/<a href="\/help"( aria-current="page")?>Help<\/a>/)
@@ -104,10 +104,10 @@ describe('the header every page shares', () => {
       expect(current(html), path).toEqual(mark)
     }
     // the setup page, help and /status share a foot that leads to each, and the root says where help is
-    for (const path of ['/', '/new', '/configure', '/help', '/status']) {
+    for (const path of ['/', '/new', '/in-tamil', '/configure', '/help', '/status']) {
       const { html } = await page(path)
       expect(html, path).toContain('<nav class="foot-links" aria-label="More from Seetiyo">')
-      expect(html, path).toContain('<a href="/">Home</a>\n<a href="/new">New on OTT</a>\n<a href="/configure">Set up</a>\n<a href="/collections">Collections</a>\n<a href="/link">Your link</a>\n<a href="/help">Help</a>\n<a href="/status">Server status</a>')
+      expect(html, path).toContain('<a href="/">Home</a>\n<a href="/new">New on OTT</a>\n<a href="/in-tamil">Is it in Tamil?</a>\n<a href="/configure">Set up</a>\n<a href="/collections">Collections</a>\n<a href="/link">Your link</a>\n<a href="/help">Help</a>\n<a href="/status">Server status</a>')
       expect(html, path).toContain('This product uses TMDB and the TMDB APIs')
     }
     expect((await page('/status')).html).toContain('<a href="/owner">Open the owner page</a>')

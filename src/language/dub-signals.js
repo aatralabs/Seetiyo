@@ -92,6 +92,14 @@ export function tmdbTamilSign(signals) {
   return null
 }
 
+// Whether something says in so many words that there is a dub. A Tamil description on TMDB, or Tamil
+// among a title's languages there, does not: many dubbed titles have them, and so do others.
+export function statesDub(signals) {
+  if (!signals || signals.owner_dub === false) return false
+  return signals.owner_dub === true || signals.listed_dub === true || Boolean(signals.audio_tamil || signals.stated_dub || signals.tamil_release)
+    || signals.wikipedia_tamil_dub === true
+}
+
 // Whether anything states the dub, so that it rests on more than the estimate: a correction by the
 // owner, a list, a service, another source, Wikipedia, or a Tamil sign on TMDB. For what is told
 // to everyone (the page of new releases), where a guess has no place.

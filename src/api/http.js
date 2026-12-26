@@ -25,7 +25,7 @@ export const rateLimiters = {
   // Configure page: creating install links and testing keys
   // The setup page searches as a person types and asks for poster previews
   configure: createRateLimiter({ name: 'configure', limit: 60, windowMs: 60_000 }),
-  // The four below are counted in the database, the same for every copy of the server
+  // The shared ones below are counted in the database, the same for every copy of the server
   // (shared-limits.js); the others count in each copy's memory.
   // New saved links, each a row in the database: plenty for a family trying things out
   newSavedLink: createSharedRateLimiter({ name: 'newSavedLink', limit: 20, windowMs: 60 * 60_000 }),
@@ -35,6 +35,8 @@ export const rateLimiters = {
   findCode: createSharedRateLimiter({ name: 'findCode', limit: 20, windowMs: 60 * 60_000 }),
   // "Check my link" on the status page: each may ask TMDB about the link's key
   linkCheck: createRateLimiter({ name: 'linkCheck', limit: 30, windowMs: 60 * 60_000 }),
+  // "Is this wrong?" on the page "Is it in Tamil?", per client: each is a count in the database
+  dubReport: createSharedRateLimiter({ name: 'dubReport', limit: 10, windowMs: 60 * 60_000 }),
   // Wrong owner codes, per client: always counted, like wrong edit codes
   ownerCode: createSharedRateLimiter({ name: 'ownerCode', limit: 10, windowMs: 60 * 60_000 }),
 }

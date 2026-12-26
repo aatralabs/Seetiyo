@@ -19,7 +19,7 @@ import { db } from '../db/index.js'
 import { derivedValue, forgetDerived } from '../db/derived.js'
 import { titles, languageClassifications, people, titlePeople, streamingProviders, titleStreaming, dubDetections } from '../db/schema.js'
 import { LanguageState } from '../language/index.js'
-import { dubThresholds, hasDubEvidence } from '../language/dub-signals.js'
+import { dubThresholds, hasDubEvidence, statesDub } from '../language/dub-signals.js'
 import { TMDB_IMAGE_BASE_URL } from '../tmdb/client.js'
 import { CatalogEngine, PREVIEW_COLUMNS, previewMeta, userFilterConditions, searchFold, rowsNeedPosters, notShortCondition } from './engine.js'
 import { notTvSerialCondition } from './tv-serials.js'
@@ -419,7 +419,7 @@ export const NEW_DAYS = 30
 const NEW_AT_MOST = 100
 export function newOnStreaming(language = 'ta') {
   const country = streamingCountry()
-  return derivedValue(`new-on-ott:${language}:${country}`, async () => {
+  return derivedValue(`new-on-streaming:${language}:${country}`, async () => {
     const [original, dubbed] = await Promise.all(['original', 'dubbed'].map((audio) => findNewOnStreaming(language, audio, country)))
     return { original, dubbed }
   })
@@ -445,6 +445,7 @@ async function findNewOnStreaming(language, audio, country) {
     return {
       ...title,
       services: [...subscription, ...free].map(shortName),
+      stated: audio === 'dubbed' && statesDub(signals), // in so many words, not only a sign on TMDB
       audio: audio === 'dubbed' && country === 'IN' && signals.audio_tamil ? shortName(serviceName(signals.audio_tamil).name) : null,
     }
   }).filter((title) => title.services.length > 0)

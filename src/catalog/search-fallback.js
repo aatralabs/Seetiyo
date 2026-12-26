@@ -26,7 +26,7 @@ import { titleId, TtlCache } from '../helpers.js'
 
 const PAGE_SIZE = 20
 const MAX_PAGES = 3
-const cache = new TtlCache(30 * 60_000, 500) // `${mediaType}:${query}` -> results
+const cache = new TtlCache(30 * 60_000, 500) // `${mediaType}:${pages}:${query}` -> results
 
 export function clearSearchFallbackCache() {
   cache.clear()
@@ -36,13 +36,14 @@ export function clearSearchFallbackCache() {
 // in TMDB's order. Every page is asked for at once; a page counts only while the one before was
 // full, so the same query always gives the same list (a page that is not needed may fail
 // without harm). { results, complete }: complete false when a page that was needed failed.
-async function tmdbMatches(query, mediaType) {
-  const cacheKey = `${mediaType}:${query.toLowerCase()}`
+// pages: how many are asked for.
+export async function tmdbMatches(query, mediaType, { pages: wanted = MAX_PAGES } = {}) {
+  const cacheKey = `${mediaType}:${wanted}:${query.toLowerCase()}`
   const hit = cache.get(cacheKey)
   if (hit) return { results: hit, complete: true }
 
   const fetchPage = (page) => (mediaType === 'tv' ? tmdbClient.searchSeries(query, { page }) : tmdbClient.searchMovie(query, { page }))
-  const pages = await Promise.all(Array.from({ length: MAX_PAGES }, (_, index) => fetchPage(index + 1).catch((error) => ({ error }))))
+  const pages = await Promise.all(Array.from({ length: wanted }, (_, index) => fetchPage(index + 1).catch((error) => ({ error }))))
   if (pages[0].error) throw pages[0].error
   const found = new Map()
   let complete = true
@@ -60,9 +61,11 @@ async function tmdbMatches(query, mediaType) {
       tmdb_id: item.id,
       media_type: mediaType,
       title: item.title || item.name,
+      original_title: item.original_title || item.original_name || null,
       overview: item.overview || null,
       release_date: item.release_date || item.first_air_date || null,
       vote_average: item.vote_average ?? null,
+      popularity: item.popularity ?? null,
       tmdb_language: item.original_language || null,
       poster_path: item.poster_path,
       backdrop_path: item.backdrop_path || null,
