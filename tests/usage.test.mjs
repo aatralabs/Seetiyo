@@ -6,7 +6,7 @@ import { usageCounts, jobRuns, refreshQueue } from '../src/db/schema.js'
 import app from '../src/api/index.js'
 import { CatalogEngine } from '../src/catalog/engine.js'
 import { SYNC_TASKS, runSync } from '../src/worker/tasks.js'
-import { requestCounts, rowKey, countUsage, pendingUsage, writeUsage } from '../src/api/usage.js'
+import { requestCounts, rowKey, countUsage, pendingUsage, usageDue, writeUsage } from '../src/api/usage.js'
 
 const DAY = '2000-01-02' // a day no other test writes
 const KIND = 'test_job_history'
@@ -74,6 +74,15 @@ describe('usage counts', () => {
     await writeUsage(DAY)
     const rows = await db.select().from(usageCounts).where(like(usageCounts.id, `${DAY}|%`))
     expect(rows.map((r) => [r.event, r.key, r.count]).sort()).toEqual([['row', 'ta_latest', 3], ['search', 'movie', 1]])
+  })
+
+  it('on Cloudflare they wait five minutes, and nothing is due when nothing was counted', async () => {
+    await writeUsage(DAY)
+    const later = Date.now() + 60 * 60_000
+    expect(usageDue(later)).toBe(false)
+    countUsage('row', 'ta_latest')
+    expect(usageDue(Date.now() + 4 * 60_000)).toBe(false)
+    expect(usageDue(Date.now() + 5 * 60_000)).toBe(true)
   })
 
   it('a failed write loses the counts without failing anything', async () => {

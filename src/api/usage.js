@@ -3,8 +3,10 @@
 // errors. Totals only (usage_counts): no addresses, no link ids, nothing about a person.
 //
 // Counts are added up in memory and written together: by a Node server every 30 seconds
-// (startUsageWrites), on Cloudflare by the first request after 30 seconds. A Cloudflare copy
-// that shuts down loses what it had not written yet, so counts there are close, not exact.
+// (startUsageWrites), on Cloudflare by the first request after five minutes: there many copies of
+// the Worker run at once, each with counts of its own, and every write is one of the day's
+// database queries. A copy that shuts down loses what it had not written yet, so counts there
+// are close, not exact.
 // On Cloudflare the cache in front of the Worker also answers repeat requests for rows,
 // details pages and manifests without running it: those are not counted at all.
 import { sql } from 'drizzle-orm'
@@ -15,6 +17,7 @@ import { BROWSE_CATALOGS } from '../catalog/browse.js'
 import { todayInIndia } from '../helpers.js'
 
 const WRITE_EVERY_MS = 30_000
+const WRITE_EVERY_ON_CLOUDFLARE_MS = 5 * 60_000
 const pending = new Map() // 'event\tkey' -> count
 let lastWrite = Date.now()
 
@@ -31,8 +34,9 @@ export function pendingUsage() {
   })
 }
 
+// On Cloudflare: whether this copy's counts have waited long enough to be written
 export function usageDue(now = Date.now()) {
-  return pending.size > 0 && now - lastWrite >= WRITE_EVERY_MS
+  return pending.size > 0 && now - lastWrite >= WRITE_EVERY_ON_CLOUDFLARE_MS
 }
 
 // Writes the counts kept in memory (one statement). A failure loses them: counts are a guide,

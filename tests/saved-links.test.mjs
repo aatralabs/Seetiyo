@@ -1,7 +1,7 @@
 // Saved links: settings kept on the server behind an install link that never changes, and the
 // edit code that changes them (src/config/saved-links.js, /api/config/saved/*, /s1.<id>/...)
 import { describe, it, expect, afterAll, afterEach, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import app, { clearManifestCache, rateLimiters } from '../src/api/index.js'
 import { TMDBClient } from '../src/tmdb/client.js'
 import { db } from '../src/db/index.js'
@@ -152,6 +152,23 @@ describe('a saved link', () => {
     expect((await app.request(`/s1.${'A'.repeat(21)}/manifest.json`)).status).toBe(404)
     // logs never show it
     expect(redactPath(`/s1.${made.link}/catalog/movie/ta_latest.json`)).toBe('/s1.<redacted>/catalog/movie/ta_latest.json')
+  })
+
+  it('the day it was used is written only when it is not there yet', async () => {
+    const usedOn = async (id) => (await db.select({ day: savedLinks.used_on }).from(savedLinks).where(eq(savedLinks.id, id)))[0].day
+    const update = vi.spyOn(db, 'update')
+    // noted today already, by another copy of the server: this one has no memory of it
+    const noted = await make({ rows: ['ta_latest'] })
+    await db.execute(sql`UPDATE saved_links SET used_on = current_date WHERE id = ${noted.link}`)
+    expect((await app.request(pathOf(noted.manifest_url))).status).toBe(200)
+    expect(update).not.toHaveBeenCalled()
+    // last used yesterday
+    const older = await make({ rows: ['ta_latest'] })
+    await db.execute(sql`UPDATE saved_links SET used_on = current_date - 1 WHERE id = ${older.link}`)
+    const before = await usedOn(older.link)
+    expect((await app.request(pathOf(older.manifest_url))).status).toBe(200)
+    await vi.waitFor(async () => expect(await usedOn(older.link) > before).toBe(true))
+    expect(update).toHaveBeenCalledTimes(1)
   })
 
   it('its setup page shows the settings without the keys, until the edit code is given', async () => {

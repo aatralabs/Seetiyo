@@ -167,8 +167,9 @@ export async function readSavedLink(id, { latest = false } = {}) {
   if (!LINK_ID_REGEX.test(String(id))) return null
   const hit = latest ? undefined : cache.get(id)
   if (hit !== undefined) return hit
-  const [row] = await db.select({ settings: savedLinks.settings, collectionsId: savedLinks.collections_id }).from(savedLinks)
+  const [row] = await db.select({ settings: savedLinks.settings, collectionsId: savedLinks.collections_id, usedToday: sql`${savedLinks.used_on} IS NOT DISTINCT FROM current_date` }).from(savedLinks)
     .where(latest ? and(eq(savedLinks.id, id), latestOnly) : eq(savedLinks.id, id)).limit(1)
+  if (row?.usedToday) rememberUsed(id) // noted already, perhaps by another copy of the server
   const config = row ? openConfig(row.settings, await getConfigSecret()) : null
   return cache.set(id, config ? { config, collectionsId: row.collectionsId } : null)
 }
@@ -269,11 +270,14 @@ async function forgetKeptAnswers(id, collectionsId) {
 const usedToday = new Map() // id -> 'YYYY-MM-DD'
 const USED_MAX = 20000
 
+function rememberUsed(id) {
+  if (usedToday.size >= USED_MAX) usedToday.clear()
+  usedToday.set(id, isoDate())
+}
+
 export function markSavedLinkUsed(id) {
-  const today = isoDate()
-  if (usedToday.get(id) === today) return
-  usedToday.set(id, today)
-  if (usedToday.size > USED_MAX) usedToday.clear()
+  if (usedToday.get(id) === isoDate()) return
+  rememberUsed(id)
   background(db.update(savedLinks).set({ used_on: sql`current_date` })
     .where(and(eq(savedLinks.id, id), sql`${savedLinks.used_on} IS DISTINCT FROM current_date`))
     .catch((error) => {
