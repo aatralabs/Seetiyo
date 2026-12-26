@@ -6,6 +6,7 @@
 // public/pages/in-tamil.css.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
+import { languageInEnglish } from '../helpers.js'
 
 export const IN_TAMIL_PATH = '/in-tamil'
 const KINDS = { movie: 'film', tv: 'series' }
@@ -14,15 +15,6 @@ export const answerPath = (type, tmdbId) => `${IN_TAMIL_PATH}/${KINDS[type]}/${t
 export function titleOfPath(kind, id) {
   const mediaType = Object.keys(KINDS).find((type) => KINDS[type] === kind)
   return mediaType && /^[1-9]\d{0,8}$/.test(id) ? { mediaType, tmdbId: Number(id) } : null
-}
-
-const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language' })
-function languageName(code) {
-  try {
-    return LANGUAGE_NAMES.of(code)
-  } catch {
-    return ''
-  }
 }
 
 // Each answer (src/language/tamil-answer.js): in full on a title's page, in a word under a poster,
@@ -42,7 +34,7 @@ const verdictOf = (title, answer) => {
   return { look: verdict.look, full: verdict.full(kind), short: verdict.short(kind), shared: verdict.shared }
 }
 const about = (title) => {
-  const language = title.language ? languageName(title.language) : ''
+  const language = title.language ? languageInEnglish(title.language) : ''
   const kind = KINDS[title.type]
   return [language ? `${language} ${kind}` : kind[0].toUpperCase() + kind.slice(1), title.year].filter(Boolean).join(', ')
 }
@@ -65,7 +57,7 @@ ${above}
 <span class="tile-about">${escapeHtml(about(title))}</span>${below}
 </a>
 </li>`
-const tiles = (list, more) => `<ul class="tiles">
+const tiles = (list, more) => `<ul class="title-tiles">
 ${list.map((title, i) => tile(title, i, more(title))).join('\n')}
 </ul>`
 
@@ -137,8 +129,8 @@ ${titles.length ? '' : MEANINGS}`
 ${searchForm()}
 </div>
 </div>
-${MEANINGS}
-${lately(recent, 12)}${setupBand}`
+${lately(recent, 12)}${MEANINGS}
+${setupBand}`
   }
   return frame({ head: { title: `${search ? `${search.query}: is it in Tamil?` : title} - Seetiyo`, styles: styles(assets), description, share: { baseUrl, path: IN_TAMIL_PATH, title }, indexable, pictures: true }, body, attribution, statusPage })
 }

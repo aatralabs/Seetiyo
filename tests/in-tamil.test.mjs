@@ -107,13 +107,14 @@ describe('Is it in Tamil?, the search', () => {
     expect(html).toContain('<meta name="robots" content="noindex, nofollow">')
   })
 
-  it('adds what TMDB finds, never twice, without adult or hidden titles; the exact name comes first', async () => {
+  it('adds what TMDB finds, never twice, without adult or hidden titles; the exact name comes before others as little known', async () => {
     await db.insert(corrections).values({ id: `hide:${idOf(GONE)}`, title_id: idOf(GONE), title: 'Hidden' })
     forgetCorrections()
     tmdbClient.searchMovie.mockResolvedValue([found(FRESH, 'Qyzzo'), found(LISTED, 'Again'), found(ADULT, 'Qyzzo Adult'), found(GONE, 'Qyzzo Hidden'), found(996010, 'Qyzzo X', { adult: true })])
     const { html } = await page('/in-tamil?q=Qyzzo')
     const links = [...html.matchAll(/href="\/in-tamil\/(film|series)\/(\d+)"/g)].map((m) => Number(m[2]))
-    expect(links[0]).toBe(FRESH)
+    expect(links.indexOf(FRESH)).toBeLessThan(links.indexOf(UNCHECKED))
+    expect(links.indexOf(FRESH)).toBeLessThan(links.indexOf(NONE))
     expect([...links].sort()).toEqual([LISTED, GUESS, NONE, TAMIL, SERIES, UNCHECKED, FRESH].sort())
     expect(html).not.toContain('looked only in our own library')
   })
@@ -148,6 +149,41 @@ describe('Is it in Tamil?, the search', () => {
     expect(tmdbClient.searchMovie).toHaveBeenCalledTimes(1)
   })
 
+  it('puts Tamil films, known dubs and famous films before others of the same name, and never a mere part of a name before a whole one', async () => {
+    tmdbClient.searchMovie.mockResolvedValue([
+      found(996021, 'Qyzzo Home', { popularity: 900 }), // more in the news than the Tamil film, and unknown to us
+      found(996022, 'Qyzzo Home', { popularity: 1, vote_count: 9000 }),
+      found(996023, 'Old Qyzzo Home', { popularity: 999, vote_count: 9000 }),
+    ])
+    const { html } = await page(`/in-tamil?q=${encodeURIComponent('qyzzo home')}`)
+    expect([...html.matchAll(/href="\/in-tamil\/film\/(\d+)"/g)].map((m) => Number(m[1]))).toEqual([TAMIL, 996022, 996021, 996023])
+    // a known dub that only starts with what was typed comes before an unknown title that is it in full
+    tmdbClient.searchMovie.mockResolvedValue([found(996024, 'Qyzzo', { popularity: 900 })])
+    clearSearchFallbackCache()
+    const links = [...(await page('/in-tamil?q=qyzzo')).html.matchAll(/href="\/in-tamil\/(?:film|series)\/(\d+)"/g)].map((m) => Number(m[1]))
+    expect(links.indexOf(LISTED)).toBeLessThan(links.indexOf(996024))
+    expect(links.indexOf(996024)).toBeLessThan(links.indexOf(NONE))
+  })
+
+  it('takes "and" for "&", a name without its "the", and aa for a', async () => {
+    const [stored] = [row({ n: 996011, title: 'Qyzzo & Qwerrt', language: 'ta' })]
+    await db.insert(titles).values(stored)
+    tmdbClient.searchMovie.mockResolvedValue([found(996025, 'Zzz', { popularity: 900 }), found(996026, 'The Qyzzo and the Qwerrt', { popularity: 1 })])
+    const links = async (query) => [...(await page(`/in-tamil?q=${encodeURIComponent(query)}`)).html.matchAll(/href="\/in-tamil\/film\/(\d+)"/g)].map((m) => Number(m[1]))
+    expect(await links('qyzzo and qwerrt')).toEqual([996011, 996026, 996025])
+    clearSearchFallbackCache()
+    tmdbClient.searchMovie.mockResolvedValue([found(996025, 'Zzz', { popularity: 900 }), found(996027, 'Bāqyzzali Two', { popularity: 1 })])
+    expect(await links('baaqyzzali')).toEqual([996027, 996025])
+    await db.delete(titles).where(eq(titles.id, idOf(996011)))
+  })
+
+  it('names the language as people do, and leaves out one that is none', async () => {
+    tmdbClient.searchMovie.mockResolvedValue([found(996028, 'Zqcanton', { original_language: 'cn' }), found(996029, 'Zqcanton', { original_language: 'xx' })])
+    const { html } = await page('/in-tamil?q=zqcanton')
+    expect(html).toContain('>Cantonese film, 2019<')
+    expect(html).toContain('>Film, 2019<')
+  })
+
   it('offers the closest names in the library for a spelling mistake', async () => {
     const { html } = await page(`/in-tamil?q=${encodeURIComponent('qyzo unchekced')}`)
     expect(html).toContain('Did you mean one of these?')
@@ -160,6 +196,8 @@ describe('Is it in Tamil?, the search', () => {
     expect(html).toContain('&lt;b&gt;zzqqxx')
     expect(html).not.toContain('<b>zzqqxx')
     expect(html).toContain('Nothing found')
+    // nor does what is left of it, with nothing in it, find everything
+    expect((await page(`/in-tamil?q=${encodeURIComponent('& and &')}`)).html).not.toContain('Qyzzo')
     // only dots or spaces is no search
     expect((await page('/in-tamil?q=...')).html).not.toContain('Nothing found')
   })
@@ -180,6 +218,7 @@ describe('Is it in Tamil?, the dubs new on streaming', () => {
     expect(dubbed.map((one) => [one.tmdb_id, one.stated])).toEqual(expect.arrayContaining([[996011, true], [996012, false]]))
     const { html } = await page()
     expect(html).toContain('/in-tamil/film/996011"')
+    expect(html.indexOf('id="recent-title"')).toBeLessThan(html.indexOf('id="meanings-title"')) // films first
     expect(html).not.toContain('/in-tamil/film/996012"')
     // and they follow an answer that would otherwise be the end of it
     expect((await page(`/in-tamil/film/${NONE}`)).html).toContain('/in-tamil/film/996011"')

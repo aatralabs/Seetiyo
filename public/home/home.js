@@ -1,6 +1,6 @@
 // Seetiyo home page: pictures of this server's films behind the top of the page (their
-// wide pictures, or on a screen held upright their posters) with their names, and a line on its
-// library, live from /api/status. The server writes the page
+// wide pictures, or on a screen held upright their posters) with their names, a line on its
+// library, live from /api/status, and one of its rows. The server writes the page
 // (src/api/home-page.js). No build step, no library; talks to this server only.
 (() => {
   'use strict'
@@ -29,20 +29,33 @@
     const rows = art.dataset.rows.split(' ').map((row) => fetch('/catalog/movie/' + encodeURIComponent(row) + '.json')
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => (json && Array.isArray(json.metas) ? json.metas : []))
-      .catch(() => [])
-      .then((metas) => shuffled(metas.filter((meta) => meta && typeof meta[field] === 'string' && TMDB_IMAGE.test(meta[field])))))
-    Promise.all(rows).then(([newest = [], ...others]) => {
+      .catch(() => []))
+    if (turn === 1) rows[0].then(sampleRow)
+    const films = rows.map((row) => row.then((metas) => shuffled(metas.filter((meta) => meta && typeof meta[field] === 'string' && TMDB_IMAGE.test(meta[field])))))
+    Promise.all(films).then(([newest = [], ...others]) => {
       const year = new Date().getFullYear()
       const known = others.flat()
       const ofThisYear = (film) => parseInt(film.releaseInfo, 10) >= year
       const fresh = shuffled([...newest, ...known.filter(ofThisYear)])
       const older = known.filter((film) => !ofThisYear(film))
-      const films = new Map()
+      const inTurn = new Map()
       while (fresh.length || older.length) {
-        for (const film of [...fresh.splice(0, NEW_FOR_EACH_OLDER), ...older.splice(0, 1)]) if (!films.has(film.id)) films.set(film.id, film)
+        for (const film of [...fresh.splice(0, NEW_FOR_EACH_OLDER), ...older.splice(0, 1)]) if (!inTurn.has(film.id)) inTurn.set(film.id, film)
       }
-      showFilms([...films.values()], field)
+      showFilms([...inTurn.values()], field)
     })
+  }
+
+  // The first of those rows as an app shows it: its posters in its order, the last one cut off by
+  // the edge where there are more to scroll to. Without them the section stays away
+  const SAMPLE_FILMS = 14
+  function sampleRow(metas) {
+    const films = metas.filter((meta) => meta && typeof meta.poster === 'string' && TMDB_IMAGE.test(meta.poster)).slice(0, SAMPLE_FILMS)
+    if (films.length < 4) return
+    $('sample-row').replaceChildren(...films.map((film) => el('li', {},
+      el('img', { src: film.poster.replace(/\/t\/p\/w\d+\//, '/t/p/w342/'), alt: '', width: 342, height: 513, loading: 'lazy' }),
+      el('span', {}, film.name))))
+    $('sample').hidden = false
   }
 
   function shuffled(list) {

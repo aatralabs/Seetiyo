@@ -31,16 +31,34 @@ const shownTitle = (row) => ({
   year: yearOf(row.release_date), language: row.tmdb_language, poster: row.poster_path, unreleased: !row.release_date || row.release_date > isoDate(),
 })
 
+// A name without what people leave out or write another way: "The Fast and the Furious" is
+// "fast & furious", "Bāhubali" is "baahubali"
+function loosely(name) {
+  const words = String(name || '').replace(/&/g, ' and ').replace(/(?<![\p{L}\p{N}])(?:the|an?|and)(?![\p{L}\p{N}])/giu, ' ')
+  return (searchFold(words) || searchFold(name)).replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/oo/g, 'u')
+}
+
 // How well a name fits what was typed: in full (4), its start (3), a part (1). "avengers" is
 // "The Avengers" in full.
-function fits(row, folded) {
-  return Math.max(...[row.title, row.original_title].map((name) => {
-    const [whole, bare] = [searchFold(name), searchFold(String(name || '').replace(/^(?:the|an?)\s+/i, ''))]
-    if (whole === folded || bare === folded) return 4
-    if (whole.startsWith(folded) || bare.startsWith(folded)) return 3
-    return whole.includes(folded) ? 1 : 0
-  }))
+function fits(row, query) {
+  return Math.max(...[row.title, row.original_title].flatMap((name) => [searchFold, loosely].map((fold) => {
+    const [whole, asked] = [fold(name), fold(query)]
+    return whole === asked ? 4 : whole.startsWith(asked) ? 3 : whole.includes(asked) ? 1 : 0
+  })))
 }
+
+// Its place among what was found: how well its name fits, and, when that is in full or its start,
+// what people here most likely mean: a Tamil film, then a known dub, then a famous title (up to
+// about 1.5 for ten thousand votes on TMDB). So "kalki" gives Kalki 2898-AD before a film that few
+// know and that has just this name; a mere part of a name never comes before a whole one.
+const MEANT = { tamil: 2.5, yes: 2 }
+function placeOf({ row, fit, answer }) {
+  const likely = (MEANT[answer?.kind] ?? 0) + Math.min(1.5, Math.log10((row.vote_count || 0) + 1) / 3)
+  return fit + (fit >= 3 ? likely : likely / 10)
+}
+
+// "fast and furious" is "Fast & Furious" in the library, and the other way round
+const spellings = (query) => [...new Set([query, query.replace(/(?<=\s)and(?=\s)/gi, ' '), query.replace(/&/g, ' and ')].map((one) => one.replace(/\s+/g, ' ')))].filter((one) => searchFold(one))
 
 // What people type around a name: "avengers endgame tamil dubbed", "is oppenheimer in tamil?",
 // "dune 2021", "dark season 2"
@@ -94,13 +112,12 @@ export async function searchTitles(query, options) {
   return { titles: await closestTitles(name), complete: asked.complete, close: true }
 }
 
-// The films and series with this name, ours and TMDB's, the best fit and best known first:
+// The films and series with this name, ours and TMDB's, the likeliest first (placeOf):
 // { titles: [{ …shownTitle, fit, answer }], complete }. year: those of that year come first.
 // answer: tamilAnswer()'s, or null for a title we don't store. complete false: TMDB was not asked (askTmdb false) or did not answer.
 // Adult and hidden titles are left out, and so is one without a poster.
 async function titlesNamed(query, { askTmdb = false, year = null } = {}) {
-  const folded = searchFold(query)
-  if (!folded) return { titles: [], complete: true }
+  if (!searchFold(query)) return { titles: [], complete: true }
   let complete = askTmdb
   const matches = !askTmdb ? [] : (await Promise.all(['movie', 'tv'].map(async (mediaType) => {
     try {
@@ -113,11 +130,11 @@ async function titlesNamed(query, { askTmdb = false, year = null } = {}) {
   }))).flat()
   const ids = matches.map((row) => titleId(row.media_type, row.tmdb_id))
   const { rows } = await db.execute(sql`SELECT h.hidden, found.* FROM (SELECT ${hiddenKeys} AS hidden) h LEFT JOIN (
-    SELECT t.id, t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language, t.is_adult, t.popularity, d.score, d.signals
+    SELECT t.id, t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language, t.is_adult, t.popularity, t.vote_count, d.score, d.signals
     FROM titles t LEFT JOIN dub_detections d ON d.id = t.id
     WHERE t.id = ANY(string_to_array(${ids.join(',')}, ',')) OR t.id IN (
       SELECT ${titles.id} FROM ${titles}
-      WHERE ${titles.search_key} LIKE '%' || search_fold(${query}) || '%' AND ${titles.is_adult} IS NOT TRUE AND COALESCE(${titles.poster_path}, '') <> ''
+      WHERE (${sql.join(spellings(query).map((one) => sql`${titles.search_key} LIKE '%' || search_fold(${one}) || '%'`), sql` OR `)}) AND ${titles.is_adult} IS NOT TRUE AND COALESCE(${titles.poster_path}, '') <> ''
       ORDER BY ${searchRelevanceSql(query)} DESC, ${titles.popularity} DESC NULLS LAST, ${titles.id} LIMIT ${SHOWN * 2})
   ) found ON true`)
   const hidden = new Set(rows[0].hidden)
@@ -126,9 +143,9 @@ async function titlesNamed(query, { askTmdb = false, year = null } = {}) {
   const ofYear = ({ row, fit }) => Number(year !== null && fit > 0 && yearOf(row.release_date) === year)
   const listed = all
     .filter((row) => !row.is_adult && row.poster_path)
-    .map((row) => ({ row, fit: fits(row, folded), answer: stored.has(row.id) || row.tmdb_language === 'ta' ? tamilAnswer(row, checkOf(row)) : undefined }))
+    .map((row) => ({ row, fit: fits(row, query), answer: stored.has(row.id) || row.tmdb_language === 'ta' ? tamilAnswer(row, checkOf(row)) : undefined }))
     .filter((one) => one.answer !== null)
-    .sort((a, b) => ofYear(b) - ofYear(a) || b.fit - a.fit || (b.row.popularity || 0) - (a.row.popularity || 0) || a.row.tmdb_id - b.row.tmdb_id)
+    .sort((a, b) => ofYear(b) - ofYear(a) || placeOf(b) - placeOf(a) || (b.row.popularity || 0) - (a.row.popularity || 0) || a.row.tmdb_id - b.row.tmdb_id)
     .slice(0, SHOWN)
   return { titles: listed.map(({ row, fit, answer }) => ({ ...shownTitle(row), fit, answer: answer ?? null })), complete }
 }

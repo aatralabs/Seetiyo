@@ -1,17 +1,20 @@
 // The home page (GET / in a browser): what Seetiyo is, for someone new, and the two ways in:
 // set it up, or change a setup made before. The top fills the window: a film from this
 // server's best known and newest behind the words, named beside them (public/home/home.js). Then
-// a line on the library, live from this server; the search of "Is it in Tamil?", to try something
-// before setting anything up; the apps Seetiyo works in, and where to get them; where the name
-// comes from; and short answers to the first questions, with the button again.
+// a line on the library, live from this server; one of its rows, as an app shows it; the search of
+// "Is it in Tamil?", to try something before setting anything up; the apps Seetiyo works in, and
+// where to get them; where the name comes from; and short answers to the first questions, with the button again.
 // Styled by public/configure/page.css, like every page.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter, siteName } from './page-shell.js'
 import { searchForm } from './in-tamil-page.js'
+import { ALL_CATALOGS } from '../catalog/engine.js'
 
 // The rows whose films take turns behind the top of the page, this server's own: the newest,
 // which a visit starts with and sees most of, and the best known
 export const HERO_ROWS = ['ta_latest', 'ta_mixed_popular']
+// The first of them is also shown as a row, as the apps show it
+const SAMPLE = ALL_CATALOGS.find((catalog) => catalog.id === HERO_ROWS[0]).name
 
 // The apps Seetiyo adds rows to, and where each one is got: their own sites
 export const APPS = [
@@ -53,10 +56,16 @@ ${pageHeader('home')}
 
 <p class="live" id="live" hidden><span class="wrap live-in"><span class="live-dot" aria-hidden="true"></span><span id="live-text"></span> <a href="/status">Server status</a></span></p>
 
+<section class="wrap sample" id="sample" aria-labelledby="sample-title" hidden>
+<h2 id="sample-title">Rows like this one.</h2>
+<p class="lead">${escapeHtml(SAMPLE)}, as it is right now. Pick the rows you want; they keep themselves up to date in your app.</p>
+<ul class="sample-row" id="sample-row" tabindex="0" aria-label="${escapeHtml(SAMPLE)}"></ul>
+</section>
+
 <section class="wrap try" aria-labelledby="try-title">
 <div>
 <h2 id="try-title">Is it in Tamil?</h2>
-<p class="lead">Look up any film or series, with or without an app. Or see <a href="/new">what is new on OTT</a>.</p>
+<p class="lead">Look up any film or series, with or without an app. Or see <a href="/new">what is new on&nbsp;OTT</a>.</p>
 </div>
 ${searchForm()}
 </section>

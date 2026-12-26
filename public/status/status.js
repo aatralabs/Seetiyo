@@ -39,6 +39,10 @@
     return node
   }
 
+  // A time that has been: the server's clock can run a little ahead of the visitor's, and "checked in
+  // a moment" is no time
+  const pastEl = (iso) => timeEl(new Date(Math.min(new Date(iso).getTime(), Date.now() - 1000)).toISOString())
+
   async function postJson(path, body) {
     let response
     try {
@@ -196,7 +200,7 @@
       $('state-text').textContent = text
       const checked = $('checked')
       checked.textContent = ''
-      checked.append(unreachable ? 'Last answer ' : 'Checked ', timeEl(s.checked_at), ` · version ${s.version}`)
+      checked.append(unreachable ? 'Last answer ' : 'Checked ', pastEl(s.checked_at), ` · version ${s.version}`)
 
       const known = s.state !== 'down'
       for (const id of ['library', 'updates']) $(id).hidden = !known
@@ -749,9 +753,7 @@
         db.tables.slice(0, 10).map((table) => [table.name, table.rows == null ? '–' : number(table.rows), bytes(table.bytes)]))
 
       $('stats-made').textContent = ''
-      // The server's clock can run a little ahead of the visitor's: never "as of in a moment"
-      const madeAt = Math.min(new Date(s.made_at).getTime(), Date.now() - 1000)
-      $('stats-made').append('as of ', timeEl(new Date(madeAt).toISOString()))
+      $('stats-made').append('as of ', pastEl(s.made_at))
     }
 
     // ---- Titles: the library, one title with everything stored about it, and corrections ----

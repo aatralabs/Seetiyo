@@ -95,6 +95,17 @@ export function titleId(mediaType, tmdbId) {
   return `${mediaType}_tmdb_${tmdbId}`
 }
 
+// A language of TMDB's in English: "Telugu"; '' for none ("xx") or a code nobody knows. TMDB's "cn"
+// is Cantonese, which is no code of the standard's.
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+export function languageInEnglish(code) {
+  try {
+    return code === 'cn' ? 'Cantonese' : LANGUAGE_NAMES.of(code) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export const IMDB_ID_PATTERN = /^tt\d+$/
 
 // The parts that have text, as paragraphs; undefined when none has

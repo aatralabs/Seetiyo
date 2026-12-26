@@ -65,6 +65,7 @@ export async function tmdbMatches(query, mediaType, { pages: wanted = MAX_PAGES 
       overview: item.overview || null,
       release_date: item.release_date || item.first_air_date || null,
       vote_average: item.vote_average ?? null,
+      vote_count: item.vote_count ?? null,
       popularity: item.popularity ?? null,
       tmdb_language: item.original_language || null,
       poster_path: item.poster_path,

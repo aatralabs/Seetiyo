@@ -214,6 +214,10 @@ describe('Configure API and configured install links', () => {
     expect(shown).toEqual(['ta_latest', 'ta_mixed_popular'])
     expect(html).toContain('<p class="hero-film" id="hero-film" hidden></p>')
     for (const id of shown) expect(catalogs, id).toContain(id)
+    // a row as the app shows it, filled in by the page's script from the first of those rows
+    const latest = (await json(await app.request('/manifest.json'))).catalogs.find((catalog) => catalog.id === shown[0])
+    expect(html).toContain('<section class="wrap sample" id="sample" aria-labelledby="sample-title" hidden>')
+    expect(html).toContain(`aria-label="${latest.name}"`)
     // a first thing to try, without the addon
     expect(html).toMatch(/<form class="ask" action="\/in-tamil" method="get" role="search">/)
     // where to get the apps, the library live from /api/status, and the first questions

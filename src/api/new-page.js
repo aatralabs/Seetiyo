@@ -8,16 +8,7 @@ import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
 import { answerPath } from './in-tamil-page.js'
 import { countryName } from '../catalog/streaming.js'
 import { NEW_DAYS } from '../catalog/browse.js'
-import { isoDate } from '../helpers.js'
-
-const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language' })
-function languageName(code) {
-  try {
-    return LANGUAGE_NAMES.of(code)
-  } catch {
-    return ''
-  }
-}
+import { isoDate, languageInEnglish } from '../helpers.js'
 
 const inUtc = (day, options) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' })
 // "in India", "in the United States"
@@ -35,7 +26,7 @@ const FIRST_POSTERS = 6
 // A dub leads to its answer on "Is it in Tamil?", which says where the Tamil audio is
 function release(title, country, index, dub) {
   const kind = title.type === 'tv' ? 'series' : 'film'
-  const language = title.language === 'ta' ? '' : languageName(title.language)
+  const language = title.language === 'ta' ? '' : languageInEnglish(title.language)
   const what = language ? `${language} ${kind}` : kind[0].toUpperCase() + kind.slice(1)
   const link = dub ? `href="${answerPath(title.type, title.tmdb_id)}"` : `href="https://www.themoviedb.org/${title.type}/${title.tmdb_id}/watch?locale=${country}" rel="noreferrer"`
   return `<li class="release">

@@ -22,17 +22,19 @@
 .meanings dd { margin: 10px 0 0; max-width: 34em; color: var(--muted); text-wrap: pretty; }
 
 .found { padding-top: 40px; }
-.tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 10px; }
-.tiles a { display: flex; flex-direction: column; color: var(--text); text-decoration: none; border-radius: 12px; outline-offset: 4px; }
+/* nothing under it but the foot of the page */
+:is(.found, .meanings):last-child { padding-bottom: 56px; }
+.title-tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 10px; }
+.title-tiles a { display: flex; flex-direction: column; color: var(--text); text-decoration: none; border-radius: 12px; outline-offset: 4px; }
 .tile-poster { display: block; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
 .tile-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.tiles .verdict-pill { margin-top: 10px; }
+.title-tiles .verdict-pill { margin-top: 10px; }
 .tile-where { margin-top: 2px; font-size: var(--fs-sm); line-height: 1.35; }
 .tile-name { margin-top: 6px; font-weight: 650; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
 .tile-about { margin-top: 2px; font-size: var(--fs-sm); color: var(--muted); }
-@media (hover: hover) { .tiles a:hover .tile-name { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; } }
+@media (hover: hover) { .title-tiles a:hover .tile-name { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; } }
 @media (max-width: 599px) {
-  .tiles .verdict-pill { padding: 3px 7px; font-size: var(--fs-xs); }
+  .title-tiles .verdict-pill { padding: 3px 7px; font-size: var(--fs-xs); }
   .tile-name { font-size: var(--fs-sm); }
   .tile-where, .tile-about { font-size: var(--fs-xs); }
 }
@@ -72,7 +74,7 @@
 .ask-add .lead { color: var(--text); margin: 0 0 24px; }
 
 @media (min-width: 600px) {
-  .tiles { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 28px 18px; }
+  .title-tiles { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 28px 18px; }
   .answer { display: grid; grid-template-columns: minmax(170px, 26%) minmax(0, 1fr); gap: 32px; align-items: start; }
   .answer-poster { max-width: 380px; }
 }
@@ -83,7 +85,7 @@
   .meanings { padding-top: 56px; }
   .meanings dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 24px; }
   .found { padding-top: 48px; }
-  .tiles { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 34px 20px; }
+  .title-tiles { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 34px 20px; }
   .ask-again { padding-top: 28px; }
   .answer { grid-template-columns: minmax(240px, 24%) minmax(0, 1fr); gap: 56px; padding-top: 36px; }
 }

@@ -70,8 +70,8 @@ img { max-width: 100%; }
 .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; border: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 /* For keyboard users: the first stop on every page, out of sight until focused */
-.skip { position: absolute; left: 8px; top: -60px; z-index: 30; padding: 10px 14px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; }
-.skip:focus { top: 8px; }
+.skip { position: absolute; left: 8px; top: 0; transform: translateY(-110%); z-index: 30; padding: 10px 14px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none; }
+.skip:focus { top: 8px; transform: none; }
 
 .wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); }
 /* The header stays at the top of the window while the page scrolls; what else sticks to the top
@@ -124,6 +124,8 @@ html::-webkit-scrollbar { display: none; }
   :root { --head-h: 61px; }
   .top-nav { display: none; }
   .top-phone { display: flex; align-items: center; gap: 4px; margin-right: -4px; }
+  /* text set very large on the device: these two grow only as far as the line has room */
+  .top-quick, .top-menu summary { font-size: min(var(--fs-sm), 5.4vw); }
   .logo { height: 28px; }
   /* it slides away while the page scrolls down and comes back when it scrolls up (pages/header.js) */
   .top { transition: transform .25s ease, background-color .25s ease, border-color .25s ease; }
@@ -439,9 +441,19 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
 .ask { display: flex; gap: 10px; margin-top: 22px; max-width: 46rem; }
 .ask .field { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 18px; font-size: var(--fs-lg); }
 .ask .btn { flex: none; min-height: 56px; padding: 0 22px; font-size: var(--fs-md); }
+.sample { padding-top: 48px; }
+/* one of this server's rows on the home page, as an app shows it: it scrolls sideways, and runs to
+   the window's edge, where the next poster shows a little */
+.sample-row { list-style: none; margin: 20px calc(-1 * var(--gutter)) 0; padding: 4px var(--gutter) 8px; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(118px, 13vw, 176px); gap: 14px; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--gutter); scroll-snap-type: x proximity; }
+.sample-row::-webkit-scrollbar { display: none; }
+.sample-row li { scroll-snap-align: start; min-width: 0; }
+.sample-row img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.sample-row span { display: block; margin-top: 8px; font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .try { padding-top: 56px; }
-.try h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; }
+:is(.sample, .try) h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; }
 @media (min-width: 960px) {
+  .sample { padding-top: 72px; }
+  .sample-row { gap: 20px; }
   .try { padding-top: 88px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 48px; }
   .try .ask { margin: 0; max-width: none; }
 }
