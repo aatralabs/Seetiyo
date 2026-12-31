@@ -542,6 +542,10 @@ export function renderConfigurePage({ rows, filterChoices = [], presets, initial
   // link ('link')
   const onCollections = start === 'collections'
   const onLink = start === 'link'
+  // the page's own screen first: search engines read Set up and Collections as two pages, and the
+  // script shows one screen at a time, wherever it stands
+  const screens = [make({ ownCode, filterChoices, requireKey }), collectionsScreen()]
+  if (onCollections) screens.reverse()
   const data = scriptJson({ rows, filterChoices, presets, initial, requireKey, notice, collections, ageLimits, discoverLists, saved, keptInLink, ownCode, start: onCollections || onLink ? start : 'make' })
   const title = onLink ? 'Your link - Seetiyo' : onCollections
     ? (fromLink ? 'Your collections - Seetiyo' : 'Tamil collections for Nuvio - Seetiyo')
@@ -553,8 +557,7 @@ ${pageHeader(onLink ? 'link' : onCollections ? 'collections' : 'configure')}
 <main id="main" class="wrap">
 <div class="notice" id="notice" role="status" hidden></div>
 <noscript><p class="notice">The setup needs JavaScript. Turn it on for this page, or use another browser.</p></noscript>
-${make({ ownCode, filterChoices, requireKey })}
-${collectionsScreen()}
+${screens.join('\n')}
 ${install({ ownCode })}
 ${change()}
 ${noLink()}

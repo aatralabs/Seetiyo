@@ -60,6 +60,13 @@ describe('search engines', () => {
     expect(home.match(/<meta name="description" content="([^"]+)">/)[1]).toMatch(/^A Tamil addon for Nuvio and Stremio: /)
     expect(home.slice(home.indexOf('<main'))).toContain('Seetiyo is a Tamil addon for Nuvio and Stremio')
     expect(titles.size).toBe(12) // a title and a description of its own each
+    // Set up and Collections are one page with two screens: each begins with its own, so that it
+    // is not read as the other over again
+    const firstHeading = async (path) => (await text(path)).match(/<h1[^>]*>([^<]+)<\/h1>/)[1]
+    expect(await firstHeading('/configure')).toBe('Make your home screen')
+    expect(await firstHeading('/collections')).toBe('Collections for Nuvio')
+    // "how to install the tamil addon in nuvio"
+    expect(await text('/help')).toContain('<title>How to install the Tamil addon in Nuvio and Stremio - Seetiyo</title>')
     for (const path of ['/status', '/owner']) expect(robots(await text(path)), path).toBe('noindex, nofollow')
     // the status page tests a row and the search of the plain manifest; what to try is in Help,
     // and every answer it leads to is there

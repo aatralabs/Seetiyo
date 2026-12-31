@@ -2,12 +2,12 @@
 // set it up, or change a setup made before. The top fills the window: a film from this
 // server's best known and newest behind the words, named beside them (public/home/home.js). Then
 // a line on the library, live from this server; one of its rows, as an app shows it; the search of
-// "Dub check", to try something before setting anything up; the apps Seetiyo works in, and
-// where to get them; where the name comes from; and short answers to the first questions, with the button again.
+// "Dub check", to try something before setting anything up, with the best known lists of dubs;
+// the apps Seetiyo works in, and where to get them; where the name comes from; and short answers to the first questions, with the button again.
 // Styled by public/configure/page.css, like every page.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter, siteName } from './page-shell.js'
-import { searchForm } from './dub-check-page.js'
+import { knownLists, searchForm } from './dub-check-page.js'
 import { ALL_CATALOGS } from '../catalog/engine.js'
 
 // The rows whose films take turns behind the top of the page, this server's own: the newest,
@@ -31,8 +31,8 @@ const ANSWERS = [
 ]
 
 // assets: { css, js } with versions; baseUrl: this server's address, for the link preview;
-// indexable: search engines may list it
-export function renderHomePage({ attribution, statusPage = null, baseUrl, indexable = false, assets = { css: '/configure/page.css', js: '/home/home.js' } }) {
+// indexable: search engines may list it; lists: dubLists()'s
+export function renderHomePage({ lists = [], attribution, statusPage = null, baseUrl, indexable = false, assets = { css: '/configure/page.css', js: '/home/home.js' } }) {
   return `${pageHead({ title: 'Seetiyo: Tamil addon for Nuvio and Stremio', styles: [assets.css], script: assets.js, share: { baseUrl, path: '/' }, indexable, pictures: true })}
 <body class="has-hero">${indexable ? `\n${siteName(baseUrl)}` : ''}
 ${pageHeader('home')}
@@ -67,7 +67,9 @@ ${pageHeader('home')}
 <h2 id="try-title">Dub check</h2>
 <p class="lead">Is it in Tamil? Look up any film or series, with or without an app. Or see <a href="/new">what is new on&nbsp;OTT</a>.</p>
 </div>
+<div class="try-ask">
 ${searchForm()}
+${knownLists(lists)}</div>
 </section>
 
 <section class="band apps" aria-labelledby="apps-title">

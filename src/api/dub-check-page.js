@@ -109,6 +109,24 @@ ${column('movie', 'Films')}${column('tv', 'Series')}</div>
 ` : ''
 }
 
+// The lists people look for by name, for the home page, with the way to all of them; '' when this
+// server has none of these. Its look: .ask-lists in public/configure/page.css
+const KNOWN_LISTS = { 'movie:en': 'Hollywood films', 'tv:ko': 'Korean dramas', 'tv:ja': 'Anime', 'movie:te': 'Telugu films', 'movie:ml': 'Malayalam films', 'movie:hi': 'Hindi films' }
+export const knownLists = (lists) => {
+  const links = Object.entries(KNOWN_LISTS).flatMap(([key, name]) => {
+    const list = lists.find(({ type, language }) => `${type}:${language}` === key)
+    return list ? [`<li><a href="${listPath(list)}">${name}</a></li>`] : []
+  })
+  return links.length ? `<div class="ask-lists">
+<h3 id="ask-lists-title">Dubbed into Tamil</h3>
+<ul aria-labelledby="ask-lists-title">
+${links.join('\n')}
+<li><a href="${DUB_CHECK_PATH}#languages-title">Every language</a></li>
+</ul>
+</div>
+` : ''
+}
+
 const setupBand = `<section class="band ask-add" aria-labelledby="ask-add-title">
 <div class="wrap">
 <h2 id="ask-add-title">Every Tamil dub we know, on your home screen.</h2>

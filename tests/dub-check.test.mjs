@@ -420,6 +420,43 @@ describe('the lists of dubs by language', () => {
     expect((await page('/dub-check/zulu-films')).html).toContain('<meta name="robots" content="noindex, nofollow">')
   })
 
+  // The home page is the one search engines and visitors know best
+  describe('on the home page', () => {
+    const KOREAN = Array.from({ length: 10 }, (_, i) => 996301 + i)
+    const remove = async () => {
+      await db.delete(dubDetections).where(inArray(dubDetections.tmdb_id, KOREAN))
+      await db.delete(titles).where(inArray(titles.tmdb_id, KOREAN))
+      await forgetDerivedValues()
+    }
+    afterEach(remove)
+
+    it('the best known are named, with the way to all of them', async () => {
+      await remove()
+      const before = (await page('/')).html
+      expect(before).not.toContain('korean-series') // none here: nothing leads to a page that is not there
+      expect(before).not.toContain('zulu-films') // not one people look for by name
+      await db.insert(titles).values(KOREAN.map((n) => row({ n, title: `Qyzzo Korean ${n}`, type: 'tv', language: 'ko' })))
+      await db.insert(dubDetections).values(KOREAN.map((n) => ({ id: idOf(n, 'tv'), tmdb_id: n, media_type: 'tv', score: 0.99, signals: { original_language: 'ko', listed_dub: true }, model_version: 'test' })))
+      await forgetDerivedValues()
+      const { html } = await page('/')
+      expect(html).toContain('<a href="/dub-check/korean-series">Korean dramas</a>')
+      expect(html).toContain('<a href="/dub-check#languages-title">Every language</a>')
+      expect((await page()).html).toContain('id="languages-title"')
+    })
+
+    it('are left out while the database is away, and the page still answers', async () => {
+      await forgetDerivedValues()
+      const execute = vi.spyOn(db, 'execute').mockImplementation(() => { throw new Error('the database is away') })
+      const select = vi.spyOn(db, 'select').mockImplementation(() => { throw new Error('the database is away') })
+      const { status, html } = await page('/')
+      execute.mockRestore()
+      select.mockRestore()
+      expect(status).toBe(200)
+      expect(html).toContain('id="ask-q"')
+      expect(html).not.toContain('Every language')
+    })
+  })
+
   it('are reached from Dub check and from each of their titles', async () => {
     const home = (await page()).html
     expect(home).toMatch(/<a href="\/dub-check\/zulu-films">Zulu <span[^>]*>62<\/span><\/a>/)

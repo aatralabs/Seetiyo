@@ -457,6 +457,12 @@ label, legend { font-size: var(--fs-sm); color: var(--muted); }
   .try { padding-top: 88px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 48px; }
   .try .ask { margin: 0; max-width: none; }
 }
+/* the best known lists of dubs, under it on the home page */
+.ask-lists { margin-top: 18px; }
+.ask-lists h3 { font-size: var(--fs-sm); font-weight: 650; color: var(--muted); }
+.ask-lists ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 22px; }
+.ask-lists a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 650; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+@media (hover: hover) { .ask-lists a:hover { text-decoration-color: currentColor; } }
 /* where the name comes from: the whistle large, in gold, beside the words */
 .name-band { background: radial-gradient(ellipse 60% 80% at 12% 50%, var(--glow), transparent 70%), var(--band); }
 .name-in { display: grid; gap: 24px; align-items: center; }

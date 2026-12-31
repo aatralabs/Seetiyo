@@ -180,10 +180,25 @@ routes.post(`${DUB_CHECK_PATH}/:kind/:id/report`, jsonBodyLimit(1024), async (c)
 })
 
 // The home page (src/api/home-page.js), for a browser at / (src/api/index.js answers / with
-// JSON for anything else): the same rules as the setup page
-export function homePage(c) {
+// JSON for anything else): the same rules as the setup page. It never waits long for the
+// database: without an answer it leaves out the lists of dubs.
+const LISTS_WAIT_MS = 1500
+async function listsSoon() {
+  let timer
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${LISTS_WAIT_MS} ms`)), LISTS_WAIT_MS) })
+  try {
+    return await Promise.race([dubLists(), late])
+  } catch (error) {
+    console.warn(`[home] without the lists of dubs: ${errorMessage(error)}`)
+    return []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+export async function homePage(c) {
   pageHeaders(c, { shared: true })
   return c.html(renderHomePage({
+    lists: await listsSoon(),
     attribution: DATA_ATTRIBUTION,
     statusPage: statusPageUrl(),
     baseUrl: publicBaseUrl(c),
