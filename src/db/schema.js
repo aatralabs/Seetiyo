@@ -284,7 +284,9 @@ export const remakeChecks = pgTable('remake_checks', {
 }).enableRLS()
 
 // Server-wide settings generated at runtime, e.g. the install-link encryption secret
-// when CONFIG_SECRET is not set (src/config/secret.js). Never exposed over HTTP.
+// when CONFIG_SECRET is not set (src/config/secret.js), and what the jobs remember between
+// runs. Never exposed over HTTP, but for the key search engines know the server by
+// (indexnow_key, src/api/search-engines.js), which opens nothing.
 export const appSettings = pgTable('app_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),

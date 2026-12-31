@@ -17,6 +17,7 @@ The terms below are what was understood on the date shown. Terms change: check t
 | Streaming Availability API (Movie of the Night) | Which titles have Tamil audio on a streaming service in India | The server's `STREAMING_AVAILABILITY_KEY` | Off without a key |
 | Wikidata | Finding the Wikipedia article for a TMDB id; films linked as "based on"; the IMDb id of films TMDB has none for | None | With the Wikipedia settings above; the ids: `WIKIDATA_IMDB_IDS=off` |
 | MDBList | Lists a user adds as home rows | Each user's own key, from the configure page. The server has none. | Used only by users who add a key |
+| IndexNow (Bing, Yandex and others) | Telling search engines which public pages changed, on a server they may list | A key the server makes itself | Off without `SEARCH_INDEXING=on`; `INDEXNOW=off` |
 
 The server contacts nothing else about titles. There is no streaming source, and no torrent or OTT site is contacted. One source is a list its author makes from the release names of a piracy site; the server reads only the list (see "The list of Tamil dubs").
 
@@ -108,6 +109,15 @@ The addon's logo, icons and background are files on the server itself (`public/`
 | Shown | The list as a home row. A title already in the database is shown with our own data; any other with the name and poster MDBList gives. |
 | Ratings | The server sends none. Nuvio shows MDBList ratings itself, from the IMDb id. |
 | Terms | The free tier allows about 1,000 requests a day for each key. Because every user brings their own key, one user's use never spends another's allowance. |
+
+## IndexNow
+
+| | |
+|---|---|
+| Requests | `POST https://api.indexnow.org/indexnow`, twice a day at most, and only from a server with `SEARCH_INDEXING=on` and an `https` `PUBLIC_URL` (`src/api/search-engines.js`). One message is passed on to every search engine that takes part. |
+| Sent | The server's address, its key, and the addresses of the public pages that changed. Nothing about its users, and none of their links. |
+| Kept | In `app_settings`: the key, and what the search engines were last told (the TMDB ids of the dubs with a page, and a short mark for each other page) |
+| Terms | [The protocol](https://www.indexnow.org/documentation) as of 2026-12-31: only pages just added, changed or removed, at most 10,000 in a message, and no repeats without a change |
 
 ## Not used
 

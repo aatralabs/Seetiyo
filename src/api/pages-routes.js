@@ -32,6 +32,7 @@ import {
   rateLimiters, DATA_ATTRIBUTION, requireUserKeys, searchIndexing, publicBaseUrl, linkBaseUrl, versionedAsset, pageHeaders, readJsonObject, jsonBodyLimit,
 } from './http.js'
 import { buildUserManifest } from './manifest.js'
+import { INDEXED_PAGES, isIndexNowKey } from './search-engines.js'
 import { ownerStats } from './stats.js'
 import { ownerChanges } from './changes.js'
 import { correctTitle, ownerCorrections, ownerReports, ownerTitle, ownerTitles } from './owner-titles.js'
@@ -194,9 +195,9 @@ export function homePage(c) {
 // ============ Search engines (SEARCH_INDEXING, src/api/http.js) ============
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
-// server that lets them be: the pages below, the lists of dubs by language, and the pages of
-// the dubs something states (listedDubs). Addresses alone, as for any page; while the database is out of reach, those below.
-const INDEXED_PAGES = ['/', '/new', '/dub-check', '/configure', '/collections', '/help']
+// server that lets them be: INDEXED_PAGES, the lists of dubs by language, and the pages of
+// the dubs something states (listedDubs). Addresses alone, as for any page; while the database is
+// out of reach, INDEXED_PAGES. What changed is also sent to them (src/api/search-engines.js).
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
 routes.get('/robots.txt', (c) => {
@@ -219,6 +220,12 @@ routes.get('/sitemap.xml', async (c) => {
 ${paths.map((path) => `<url><loc>${escapeXml(base + path)}</loc></url>`).join('\n')}
 </urlset>
 `)
+})
+
+// The key by which the search engines told of a change know this server
+routes.get('/:file{[0-9a-f]{32}\\.txt}', async (c) => {
+  const name = c.req.param('file').slice(0, -'.txt'.length)
+  return await isIndexNowKey(name) ? c.text(name) : c.notFound()
 })
 
 routes.get('/owner', (c) => {

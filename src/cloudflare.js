@@ -9,6 +9,7 @@ import pg from 'pg'
 import app from './api/index.js'
 import { setDatabase, databaseOver } from './db/index.js'
 import { setPublicFiles } from './api/public-files.js'
+import { tellSearchEngines } from './api/search-engines.js'
 import { shortErrorMessage, surviveLostConnections } from './db/health.js'
 import { setRuntime } from './runtime.js'
 import { startScheduledUpdate } from './worker/github-updates.js'
@@ -80,9 +81,11 @@ export default {
 
   // A Cron Trigger: every hour, clear the cache in front of the Worker when the
   // rows changed, through a request to the Worker itself (a clear made here clears nothing:
-  // src/worker/edge-cache.js); at the update times, start the update on GitHub
+  // src/worker/edge-cache.js), and tell search engines of changed pages when it is time
+  // (src/api/search-engines.js); at the update times, start the update on GitHub
   async scheduled(controller, env, ctx) {
     if (controller.cron === EDGE_CHECK_CRON) {
+      ctx.waitUntil(withDatabase(env, ctx, () => tellSearchEngines()))
       await checkEdgeCacheThroughSelf(ctx, env.TMDB_API_KEY)
       return
     }

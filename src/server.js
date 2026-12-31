@@ -11,6 +11,7 @@ import { databaseLocation, shortErrorMessage, waitForDatabase } from './db/healt
 import { wikimediaContact } from './language/wikimedia-agent.js'
 import { statusPageUrl } from './api/status.js'
 import { startUsageWrites } from './api/usage.js'
+import { tellSearchEngines } from './api/search-engines.js'
 
 setRuntime({ remoteAddress: (c) => getConnInfo(c).remote.address, networkAddress: homeNetworkAddress })
 
@@ -52,6 +53,10 @@ async function start() {
 
   // 4. Keeps catalogs and Tamil dub detection fresh (SCHEDULER=off to disable)
   scheduler = startScheduler({ onCatalogsChanged: clearManifestCache, startupWork })
+
+  // 5. Tells search engines which pages changed, on a server they may list (SEARCH_INDEXING);
+  //    asked every hour, it knows itself when it is time
+  setInterval(() => tellSearchEngines(), 60 * 60_000).unref()
 }
 
 // Docker kills the process 10 seconds after asking it to stop. A background job keeps a
