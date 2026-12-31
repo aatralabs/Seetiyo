@@ -33,7 +33,7 @@ const ANSWERS = [
 // assets: { css, js } with versions; baseUrl: this server's address, for the link preview;
 // indexable: search engines may list it
 export function renderHomePage({ attribution, statusPage = null, baseUrl, indexable = false, assets = { css: '/configure/page.css', js: '/home/home.js' } }) {
-  return `${pageHead({ title: 'Seetiyo: Tamil films, series and dubs in Nuvio and Stremio', styles: [assets.css], script: assets.js, share: { baseUrl, path: '/' }, indexable, pictures: true })}
+  return `${pageHead({ title: 'Seetiyo: Tamil addon for Nuvio and Stremio', styles: [assets.css], script: assets.js, share: { baseUrl, path: '/' }, indexable, pictures: true })}
 <body class="has-hero">${indexable ? `\n${siteName(baseUrl)}` : ''}
 ${pageHeader('home')}
 
@@ -43,12 +43,12 @@ ${pageHeader('home')}
 <div class="wrap hero-inner">
 <div class="hero-copy">
 <h1 id="hero-title">Cinema, right on your home screen.</h1>
-<p class="lead">Seetiyo adds rows of films and series to Nuvio and Stremio: new releases, dubs, festival hits and the films of your favourite stars<span class="roomy">, kept up to date by themselves</span>.</p>
+<p class="lead">Seetiyo is a Tamil addon for Nuvio and Stremio, with rows of new releases, dubs, festival hits and the films of your favourite stars<span class="roomy">, kept up to date by themselves</span>.</p>
 <div class="cta">
 <a class="btn primary big" href="/configure">Set up Seetiyo</a>
 <a class="btn big" href="/configure#change"><span>Change<span class="roomy"> an existing</span> setup</span></a>
 </div>
-<p class="hero-note">Tamil today; more Indian languages on the way.<span class="roomy"> No account.</span></p>
+<p class="hero-note">More Indian languages on the way.<span class="roomy"> No account.</span></p>
 </div>
 <p class="hero-film" id="hero-film" hidden></p>
 </div>

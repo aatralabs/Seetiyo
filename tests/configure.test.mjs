@@ -231,7 +231,7 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<link rel="canonical" href="http://localhost/">')
     expect(html).toContain('<meta property="og:image" content="http://localhost/brand/share.jpg">')
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
-    expect(html).toContain('<meta name="description" content="Tamil movies, series and dubs')
+    expect(html).toContain('<meta name="description" content="A Tamil addon for Nuvio and Stremio: movies, series and dubs')
     expect(html).toContain(`<span>Version ${VERSION}</span>`)
     for (const [path, type] of [['/brand/share.jpg', 'image/jpeg'], ['/fonts/baloo2-800-latin.woff2', 'font/woff2'], ['/home/home.js', 'text/javascript; charset=utf-8']]) {
       const file = await app.request(path)

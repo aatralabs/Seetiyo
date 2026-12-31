@@ -54,6 +54,11 @@ describe('search engines', () => {
       else expect(named, path).toBeNull()
     }
     for (const said of titles) expect(said).toContain('Tamil') // people search by language
+    // and by what it is: "tamil addon for stremio"
+    const home = await text('/')
+    expect(home).toContain('<title>Seetiyo: Tamil addon for Nuvio and Stremio</title>')
+    expect(home.match(/<meta name="description" content="([^"]+)">/)[1]).toMatch(/^A Tamil addon for Nuvio and Stremio: /)
+    expect(home.slice(home.indexOf('<main'))).toContain('Seetiyo is a Tamil addon for Nuvio and Stremio')
     expect(titles.size).toBe(12) // a title and a description of its own each
     for (const path of ['/status', '/owner']) expect(robots(await text(path)), path).toBe('noindex, nofollow')
     // the status page tests a row and the search of the plain manifest; what to try is in Help,

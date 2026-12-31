@@ -115,9 +115,9 @@ describe('telling search engines what changed', () => {
     await tell('2027-01-01T09:30:00Z', fetchImpl)
     await addDub(ADDED)
     await forgetDerivedValues()
-    const busy = engine(429)
-    for (const at of ['2027-01-01T14:30:00Z', '2027-01-01T15:30:00Z']) expect(await tell(at, busy), at).toBe(0)
-    expect(busy).toHaveBeenCalledTimes(1)
+    const refusing = engine(403)
+    for (const at of ['2027-01-01T14:30:00Z', '2027-01-01T15:30:00Z']) expect(await tell(at, refusing), at).toBe(0)
+    expect(refusing).toHaveBeenCalledTimes(1)
     await tell('2027-01-02T02:30:00Z', fetchImpl)
     expect(pathsOf(sentTo(fetchImpl, 1)).sort()).toEqual(['/dub-check/film/997021', '/dub-check/zulu-films'])
   })
@@ -127,6 +127,56 @@ describe('telling search engines what changed', () => {
     const fetchImpl = engine()
     expect(await tell('2027-01-01T10:30:00Z', fetchImpl)).toBe(0)
     expect(await tell('2027-01-01T14:30:00Z', fetchImpl)).toBe(7)
+  })
+
+  it('keeps what they answered, so that a refusal is seen and its reason known', async () => {
+    const said = async () => JSON.parse((await db.select().from(appSettings).where(eq(appSettings.key, 'indexnow')))[0].value).said
+    const warn = vi.fn()
+    const refuse = vi.fn(async () => new Response('{"errorCode":"UserForbiddedToAccessSite",\n"message":"Verify the site"}', { status: 403 }))
+    await tellSearchEngines({ now: new Date('2027-01-01T09:30:00Z'), fetchImpl: refuse, log: { ...quiet, warn } })
+    const reason = 'api.indexnow.org: 403 {"errorCode":"UserForbiddedToAccessSite", "message":"Verify the site"}'
+    expect(warn).toHaveBeenCalledWith(`[indexnow] 7 pages not sent: ${reason}`)
+    expect(await said()).toBe(reason)
+    await tell('2027-01-01T14:30:00Z', engine(202))
+    expect(await said()).toBe('api.indexnow.org: 202')
+  })
+
+  // The shared address refuses servers that send from a busy shared address, whatever they send
+  describe('when the shared address is too busy', () => {
+    const answers = (byHost) => vi.fn(async (address) => {
+      const { hostname } = new URL(address)
+      return new Response(byHost[hostname] === 429 ? '{"errorCode":"TooManyRequests"}' : null, { status: byHost[hostname] })
+    })
+    const asked = (fetchImpl) => fetchImpl.mock.calls.map(([address]) => address)
+    const kept = async () => JSON.parse((await db.select().from(appSettings).where(eq(appSettings.key, 'indexnow')))[0].value)
+
+    it('tells one of the other search engines the same, and no more of them once one took it', async () => {
+      const fetchImpl = answers({ 'api.indexnow.org': 429, 'searchadvisor.naver.com': 202, 'indexnow.yep.com': 200 })
+      expect(await tell('2027-01-01T09:30:00Z', fetchImpl)).toBe(7)
+      expect(asked(fetchImpl)).toEqual(['https://api.indexnow.org/indexnow', 'https://searchadvisor.naver.com/indexnow'])
+      expect(sentTo(fetchImpl, 1)).toEqual(sentTo(fetchImpl, 0))
+      expect((await kept()).said).toBe('api.indexnow.org: 429 {"errorCode":"TooManyRequests"}; searchadvisor.naver.com: 202')
+      expect(await tell('2027-01-01T10:30:00Z', fetchImpl)).toBe(0)
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+    })
+
+    it('waits for the next time when all of them are, or one says the message is wrong', async () => {
+      const busy = answers({ 'api.indexnow.org': 429, 'searchadvisor.naver.com': 429, 'indexnow.yep.com': 429 })
+      expect(await tell('2027-01-01T09:30:00Z', busy)).toBe(0)
+      expect(asked(busy)).toEqual(['https://api.indexnow.org/indexnow', 'https://searchadvisor.naver.com/indexnow', 'https://indexnow.yep.com/indexnow'])
+      expect(await tell('2027-01-01T10:30:00Z', busy)).toBe(0)
+      expect(busy).toHaveBeenCalledTimes(3)
+
+      const wrong = answers({ 'api.indexnow.org': 429, 'searchadvisor.naver.com': 403, 'indexnow.yep.com': 200 })
+      expect(await tell('2027-01-01T14:30:00Z', wrong)).toBe(0)
+      expect(wrong).toHaveBeenCalledTimes(2)
+      expect((await kept()).known).toBeNull()
+    })
+
+    it('tries again an hour later when the other one cannot be reached', async () => {
+      expect(await tell('2027-01-01T09:30:00Z', answers({ 'api.indexnow.org': 429, 'searchadvisor.naver.com': 503, 'indexnow.yep.com': 200 }))).toBe(0)
+      expect(await tell('2027-01-01T10:30:00Z', engine())).toBe(7)
+    })
   })
 
   it('begins anew at a new address', async () => {
@@ -141,6 +191,47 @@ describe('telling search engines what changed', () => {
     const execute = vi.spyOn(db, 'select').mockImplementation(() => { throw new Error('the database is away') })
     expect(await tell('2027-01-01T09:30:00Z', engine())).toBe(0)
     execute.mockRestore()
+  })
+})
+
+describe('the days in the sitemap', () => {
+  const daysOf = async () => Object.fromEntries([...(await (await app.request('/sitemap.xml')).text()).matchAll(/<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)].map((m) => [m[1].slice(BASE.length), m[2]]))
+
+  it('are those of the changes this server saw, and none for a page it has not seen change', async () => {
+    expect(await daysOf()).toEqual({})
+    const fetchImpl = engine()
+    await tell('2027-01-01T09:30:00Z', fetchImpl)
+    expect(await daysOf()).toEqual({}) // the first time says what is there, not when it came
+
+    await addDub(ADDED)
+    await forgetDerivedValues()
+    await tell('2027-01-01T14:30:00Z', fetchImpl)
+    expect(await daysOf()).toEqual({ '/dub-check/film/997021': '2027-01-01', '/dub-check/zulu-films': '2027-01-01' })
+
+    // nothing new: the days stay
+    await tell('2027-01-02T02:30:00Z', fetchImpl)
+    expect(await daysOf()).toEqual({ '/dub-check/film/997021': '2027-01-01', '/dub-check/zulu-films': '2027-01-01' })
+
+    // a page that is gone takes its day with it, and the list has a new one
+    await removeDub(ADDED)
+    await forgetDerivedValues()
+    await tell('2027-01-03T02:30:00Z', fetchImpl)
+    expect(await daysOf()).toEqual({ '/dub-check/zulu-films': '2027-01-03' })
+    const kept = JSON.parse((await db.select().from(appSettings).where(eq(appSettings.key, 'indexnow')))[0].value)
+    expect(Object.keys(kept.changed)).toEqual(['/dub-check/zulu-films'])
+  })
+
+  it('are none at another address, and on a server that tells nobody', async () => {
+    const fetchImpl = engine()
+    await tell('2027-01-01T09:30:00Z', fetchImpl)
+    await addDub(ADDED)
+    await forgetDerivedValues()
+    await tell('2027-01-01T14:30:00Z', fetchImpl)
+    vi.stubEnv('PUBLIC_URL', 'https://seetiyo.example.net')
+    expect(await (await app.request('/sitemap.xml')).text()).not.toContain('<lastmod>')
+    vi.stubEnv('PUBLIC_URL', BASE)
+    vi.stubEnv('INDEXNOW', 'off')
+    expect(await daysOf()).toEqual({})
   })
 })
 

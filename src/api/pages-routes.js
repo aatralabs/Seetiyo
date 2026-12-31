@@ -32,7 +32,7 @@ import {
   rateLimiters, DATA_ATTRIBUTION, requireUserKeys, searchIndexing, publicBaseUrl, linkBaseUrl, versionedAsset, pageHeaders, readJsonObject, jsonBodyLimit,
 } from './http.js'
 import { buildUserManifest } from './manifest.js'
-import { INDEXED_PAGES, isIndexNowKey } from './search-engines.js'
+import { changeDays, INDEXED_PAGES, isIndexNowKey } from './search-engines.js'
 import { ownerStats } from './stats.js'
 import { ownerChanges } from './changes.js'
 import { correctTitle, ownerCorrections, ownerReports, ownerTitle, ownerTitles } from './owner-titles.js'
@@ -196,8 +196,9 @@ export function homePage(c) {
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
 // server that lets them be: INDEXED_PAGES, the lists of dubs by language, and the pages of
-// the dubs something states (listedDubs). Addresses alone, as for any page; while the database is
-// out of reach, INDEXED_PAGES. What changed is also sent to them (src/api/search-engines.js).
+// the dubs something states (listedDubs); while the database is out of reach, INDEXED_PAGES. A
+// page this server saw change has the day of it. What changed is also sent to them
+// (src/api/search-engines.js).
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
 routes.get('/robots.txt', (c) => {
@@ -208,16 +209,16 @@ routes.get('/robots.txt', (c) => {
 routes.get('/sitemap.xml', async (c) => {
   if (!searchIndexing()) return c.notFound()
   const base = publicBaseUrl(c)
-  const [dubs, lists] = await Promise.all([listedDubs(), dubLists()]).catch((error) => {
+  const [dubs, lists, days] = await Promise.all([listedDubs(), dubLists(), changeDays()]).catch((error) => {
     console.warn(`[sitemap] without the dubs: ${errorMessage(error)}`)
-    return [null, []]
+    return [null, [], {}]
   })
   const paths = [...INDEXED_PAGES, ...namedLists(lists).map((list) => listPath(list)), ...['movie', 'tv'].flatMap((type) => (dubs?.[type] ?? []).map((id) => answerPath(type, id)))]
   c.header('Cache-Control', dubs ? 'public, max-age=3600' : 'no-store')
   c.header('Content-Type', 'application/xml; charset=utf-8')
   return c.body(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${paths.map((path) => `<url><loc>${escapeXml(base + path)}</loc></url>`).join('\n')}
+${paths.map((path) => `<url><loc>${escapeXml(base + path)}</loc>${days[path] ? `<lastmod>${days[path]}</lastmod>` : ''}</url>`).join('\n')}
 </urlset>
 `)
 })

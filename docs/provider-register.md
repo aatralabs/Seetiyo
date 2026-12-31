@@ -114,9 +114,9 @@ The addon's logo, icons and background are files on the server itself (`public/`
 
 | | |
 |---|---|
-| Requests | `POST https://api.indexnow.org/indexnow`, twice a day at most, and only from a server with `SEARCH_INDEXING=on` and an `https` `PUBLIC_URL` (`src/api/search-engines.js`). One message is passed on to every search engine that takes part. |
+| Requests | `POST https://api.indexnow.org/indexnow`, twice a day at most, and only from a server with `SEARCH_INDEXING=on` and an `https` `PUBLIC_URL` (`src/api/search-engines.js`). One message is passed on to every search engine that takes part. When that address is too busy (429), the same message goes to `https://searchadvisor.naver.com/indexnow`, then to `https://indexnow.yep.com/indexnow`. |
 | Sent | The server's address, its key, and the addresses of the public pages that changed. Nothing about its users, and none of their links. |
-| Kept | In `app_settings`: the key, and what the search engines were last told (the TMDB ids of the dubs with a page, and a short mark for each other page) |
+| Kept | In `app_settings`: the key, and what the search engines were last told (the TMDB ids of the dubs with a page, a short mark for each other page, and the day each page last changed) |
 | Terms | [The protocol](https://www.indexnow.org/documentation) as of 2026-12-31: only pages just added, changed or removed, at most 10,000 in a message, and no repeats without a change |
 
 ## Not used

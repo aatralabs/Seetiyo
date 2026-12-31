@@ -71,7 +71,7 @@ export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ 
 // The titles and descriptions of the pages say Tamil, unlike the pages themselves: people search
 // for it by language. Name each new language in them when its rows arrive
 export const SHARE_TITLE = 'Seetiyo: cinema, right on your home screen'
-export const SHARE_DESCRIPTION = 'Tamil movies, series and dubs, new releases and your favourite stars, as rows on your home screen in Nuvio and Stremio. No account, no sign-up.'
+export const SHARE_DESCRIPTION = 'A Tamil addon for Nuvio and Stremio: movies, series and dubs, new releases and your favourite stars, as rows on your home screen. No account, no sign-up.'
 
 // poster: { url, alt } of a page about one title, shown in place of that picture
 function shareTags({ baseUrl, path, title, description, poster = null }) {
