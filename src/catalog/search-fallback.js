@@ -8,6 +8,9 @@
 // - A title we store but our own search leaves out (a foreign film that isn't a detected dub)
 //   is added here with our data, so a title doesn't vanish from search once it was opened.
 //   One our search already showed is never repeated.
+// - A short name is also in many longer ones ("Them" in "The Matrix", as spaces don't count).
+//   When none of the first of our matches has just the name asked for, the well-known titles
+//   that have it come before them (namesakeMetas).
 // - The install link's preferences apply. For titles we don't store, TMDB search returns the
 //   release date and rating, so "hide upcoming", "released after" and "minimum rating" are
 //   exact. TMDB leaves titles it flags as adult out of search; with "Hide adult titles" on,
@@ -21,7 +24,7 @@
 import { hideKey } from '../db/corrections.js'
 import { tmdbClient } from '../tmdb/service.js'
 import { isAdultTitle } from '../language/adult.js'
-import { CatalogEngine, previewMeta, passesUserFilters, searchPrefs } from './engine.js'
+import { CatalogEngine, previewMeta, passesUserFilters, searchFold, searchPrefs } from './engine.js'
 import { titleId, TtlCache } from '../helpers.js'
 
 const PAGE_SIZE = 20
@@ -86,6 +89,23 @@ export async function searchFallbackMetas({ query, mediaType, catalogId, prefs =
   if (count <= 0) return []
   const { results: matches, complete } = await tmdbMatches(query, mediaType)
   if (!complete) onIncomplete()
+  return (await previewsOf(matches, { mediaType, catalogId, prefs, shownIds })).slice(start, start + count)
+}
+
+// The well-known titles whose whole name is what was searched for, best known first
+const WELL_KNOWN_VOTES = 100
+const MAX_NAMESAKES = 3
+export async function namesakeMetas({ query, mediaType, catalogId, prefs = {} }) {
+  const { results } = await tmdbMatches(query, mediaType)
+  const asked = searchFold(query)
+  const same = results.filter((row) => (row.vote_count ?? 0) >= WELL_KNOWN_VOTES && [row.title, row.original_title].some((name) => searchFold(name) === asked))
+    .sort((a, b) => b.vote_count - a.vote_count)
+  return (await previewsOf(same, { mediaType, catalogId, prefs })).slice(0, MAX_NAMESAKES)
+}
+
+// TMDB's matches as previews, in their order: without those hidden, those the preferences leave
+// out and those already shown; a title we store with our data
+async function previewsOf(matches, { mediaType, catalogId, prefs, shownIds = new Set() }) {
   if (matches.length === 0) return []
   const idOf = (row) => titleId(mediaType, row.tmdb_id)
   const wanted = searchPrefs(prefs)
@@ -94,11 +114,9 @@ export async function searchFallbackMetas({ query, mediaType, catalogId, prefs =
   for (const row of matches) {
     if (hidden.has(hideKey(idOf(row)))) continue
     const known = stored.get(idOf(row))
-    if (known) {
-      if (known.passes && !shownIds.has(known.meta.id)) metas.push(known.meta)
-    } else if (passesUserFilters(row, catalogId, wanted)) {
-      metas.push(previewMeta(row))
-    }
+    if (known ? !known.passes : !passesUserFilters(row, catalogId, wanted)) continue
+    const meta = known ? known.meta : previewMeta(row)
+    if (!shownIds.has(meta.id)) metas.push(meta)
   }
-  return metas.slice(start, start + count)
+  return metas
 }

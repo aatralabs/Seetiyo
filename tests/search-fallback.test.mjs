@@ -9,6 +9,7 @@ import { tmdbClient } from '../src/tmdb/service.js'
 import { clearSearchFallbackCache } from '../src/catalog/search-fallback.js'
 import { encryptConfig, normalizeConfig } from '../src/config/user-config.js'
 import { getConfigSecret } from '../src/config/secret.js'
+import { rateLimiters } from '../src/api/http.js'
 
 const STORED = 'movie_tmdb_994001'
 const HIDDEN = 'movie_tmdb_994002'
@@ -147,6 +148,92 @@ describe('search fallback', () => {
       await db.delete(languageClassifications).where(inArray(languageClassifications.title_id, ids))
       await db.delete(titles).where(inArray(titles.id, ids))
     }
+  })
+
+  // "Them" is also in "The Mosque", as a search leaves spaces out: many such titles of ours must
+  // not keep a series of just that name from the first page
+  describe('a well-known title with just the name searched for', () => {
+    const OURS = Array.from({ length: 25 }, (_, i) => `movie_tmdb_${997200 + i}`)
+    const STORED_THEM = 'movie_tmdb_997250'
+    const THEM = result(998100, { title: 'Them', original_language: 'en', vote_count: 502 })
+    const OTHERS = [result(998101, { title: 'Them', original_language: 'en', vote_count: 3 }), result(998102, { title: 'Killing Them', original_language: 'en', vote_count: 2575 })]
+    const store = async (id, title, tamil_audio = 'original') => {
+      await db.insert(titles).values({ id, tmdb_id: Number(id.split('_').at(-1)), title, media_type: 'movie', tmdb_language: tamil_audio === 'original' ? 'ta' : 'en', release_date: '2001-05-01', poster_path: '/v.jpg' })
+      await db.insert(languageClassifications).values({ id: `${id}-c`, title_id: id, tamil_audio, is_verified: true })
+    }
+    const pages = async () => {
+      const all = []
+      for (let skip = 0; skip < 60; skip += 20) all.push(...await search(`/catalog/movie/ta_search_movies/search=them&skip=${skip}.json`))
+      return all
+    }
+    beforeAll(async () => { for (const [i, id] of OURS.entries()) await store(id, `The Mosque ${i}`) })
+    afterAll(async () => {
+      await db.delete(languageClassifications).where(inArray(languageClassifications.title_id, OURS))
+      await db.delete(titles).where(inArray(titles.id, OURS))
+    })
+    afterEach(async () => {
+      await db.delete(languageClassifications).where(inArray(languageClassifications.title_id, [STORED_THEM]))
+      await db.delete(titles).where(inArray(titles.id, [STORED_THEM]))
+    })
+
+    it('comes first when a page of ours only holds the letters; a little known one stays at the end', async () => {
+      tmdbClient.serverApiKey = 'server-key'
+      spy = vi.spyOn(tmdbClient, 'searchMovie').mockResolvedValue([...OTHERS, THEM])
+      const first = await search('/catalog/movie/ta_search_movies/search=them.json')
+      expect(first.length).toBe(20)
+      expect(first[0]).toBe('tmdb:998100')
+      // every title exactly once across the pages
+      const all = await pages()
+      expect(all.length).toBe(28)
+      expect(new Set(all).size).toBe(28)
+      expect(all.slice(-2)).toEqual(['tmdb:998101', 'tmdb:998102'])
+    })
+
+    it('comes first too when it is one of ours, far down, and is there once', async () => {
+      tmdbClient.serverApiKey = 'server-key'
+      await store(STORED_THEM, 'Them', 'english_fallback')
+      spy = vi.spyOn(tmdbClient, 'searchMovie').mockResolvedValue([{ ...THEM, id: 997250 }])
+      const all = await pages()
+      expect(all[0]).toBe('tmdb:997250')
+      expect(all.length).toBe(26)
+      expect(new Set(all).size).toBe(26)
+    })
+
+    it('comes first too when ours are few, and TMDB is asked no more than before', async () => {
+      tmdbClient.serverApiKey = 'server-key'
+      spy = vi.spyOn(tmdbClient, 'searchMovie').mockResolvedValue([{ ...THEM, title: 'Mosque 2' }])
+      const take = vi.spyOn(rateLimiters.searchFallback, 'take')
+      delete process.env.RATE_LIMIT_DISABLED
+      // six of ours: The Mosque 2, and 20 to 24
+      const ids = await search('/catalog/movie/ta_search_movies/search=mosque%202.json')
+      process.env.RATE_LIMIT_DISABLED = 'true'
+      expect(take).toHaveBeenCalledTimes(1) // one search, however much of TMDB's answer it uses
+      take.mockRestore()
+      expect(ids.length).toBe(7)
+      expect(ids[0]).toBe('tmdb:998100')
+      expect(spy).toHaveBeenCalledTimes(3) // its three pages, once
+    })
+
+    it('is not asked for when one of the first of ours has that name, or the words are a person’s name', async () => {
+      tmdbClient.serverApiKey = 'server-key'
+      spy = vi.spyOn(tmdbClient, 'searchMovie').mockResolvedValue([THEM])
+      await store(STORED_THEM, 'Them')
+      expect((await search('/catalog/movie/ta_search_movies/search=them.json'))[0]).toBe('tmdb:997250')
+      expect(spy).not.toHaveBeenCalled()
+      const whole = await CatalogEngine.searchCatalogMatches('ta_search_movies', 'the mosque', {}, { upTo: 20 })
+      const matches = vi.spyOn(CatalogEngine, 'searchCatalogMatches').mockResolvedValue({ ...whole, person: true })
+      await search('/catalog/movie/ta_search_movies/search=them.json')
+      matches.mockRestore()
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('leaves our own results as they are when TMDB does not answer', async () => {
+      tmdbClient.serverApiKey = 'server-key'
+      spy = vi.spyOn(tmdbClient, 'searchMovie').mockRejectedValue(new Error('TMDB down'))
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      expect((await search('/catalog/movie/ta_search_movies/search=them.json')).length).toBe(20)
+      warn.mockRestore()
+    })
   })
 
   it('a stored title the preferences hide stays hidden', async () => {

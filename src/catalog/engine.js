@@ -923,13 +923,14 @@ const CatalogEngine = {
   },
 
   // Every match of a search in one search row, ranked: [{ id (the id the title is served
-  // under), titleId }]. Matching ignores case, accents, spaces and punctuation
+  // under), titleId, exact (the search is its whole name) }]. Matching ignores case, accents, spaces and punctuation
   // (titles.search_key).
   async searchCatalogAll(catalogId, query, prefs = {}) {
     return (await this.searchCatalogMatches(catalogId, query, prefs)).matches
   },
 
-  // The matches of a search, ranked, at least the first `upTo` of them: { matches, complete }.
+  // The matches of a search, ranked, at least the first `upTo` of them: { matches, complete, person }.
+  // person: the words are clearly someone's name.
   // The route pages through them and, past their end, through TMDB's matches
   // (search-fallback.js), which needs every match (complete: true): how many there are and
   // which titles they are. For the first pages the database ranks the matches by the best
@@ -941,7 +942,7 @@ const CatalogEngine = {
   // for the page shown.
   async searchCatalogMatches(catalogId, query, prefs = {}, { upTo = Infinity } = {}) {
     const catalog = catalogById(catalogId)
-    if (!catalog) return { matches: [], complete: true }
+    if (!catalog) return { matches: [], complete: true, person: false }
 
     const trimmedQuery = query ? query.trim() : ''
     // Validate query length: 200 Unicode code points max, never silently truncate
@@ -949,7 +950,7 @@ const CatalogEngine = {
       throw new Error(`Search query exceeds maximum length of ${MAX_SEARCH_QUERY_LENGTH} Unicode code points`)
     }
     // Nothing left to match with ("!!!"): no results, instead of every title
-    if (!searchFold(trimmedQuery)) return { matches: [], complete: true }
+    if (!searchFold(trimmedQuery)) return { matches: [], complete: true, person: false }
 
     prefs = searchPrefs(prefs)
     const mediaType = catalog.type === 'series' ? 'tv' : 'movie'
@@ -960,6 +961,7 @@ const CatalogEngine = {
     const languageBound = language.bound
     // A person's name finds their films and series too
     const people = await peopleNamed(trimmedQuery)
+    const person = Boolean(people?.clear)
     const relevance = searchRelevanceSql(trimmedQuery, people)
     // Every search row is ordered by popularity; another order would need its own window
     const sortedByPopularity = JSON.stringify(catalog.sort) === JSON.stringify({ popularity: -1 })
@@ -996,19 +998,19 @@ const CatalogEngine = {
       .filter((title) => title.is_verified === true && passesUserFilters(title, catalogId, prefs))
       .map((title) => ({ title, language: SEARCH_LANGUAGE_PRIORITY[title.tamil_audio] || 0, relevance: title.relevance }))
       .sort(compareSearchMatches)
-    const asMatches = (ranked) => ranked.map(({ title }) => ({ id: contentId(title), titleId: title.id }))
+    const asMatches = (ranked) => ranked.map(({ title, relevance }) => ({ id: contentId(title), titleId: title.id, exact: relevance === 4 }))
 
     if (window) {
       const rows = await read(window)
-      if (rows.length < window) return { matches: asMatches(rank(rows)), complete: true }
+      if (rows.length < window) return { matches: asMatches(rank(rows)), complete: true, person }
       const last = rows.at(-1)
       const bound = { language: last.language_bound, relevance: last.relevance, title: last }
       const ranked = rank(rows)
       const certain = ranked.findIndex((entry) => compareSearchMatches(entry, bound) >= 0)
       const sure = certain === -1 ? ranked.length : certain
-      if (sure >= upTo) return { matches: asMatches(ranked.slice(0, sure)), complete: false }
+      if (sure >= upTo) return { matches: asMatches(ranked.slice(0, sure)), complete: false, person }
     }
-    return { matches: asMatches(rank(await read(null))), complete: true }
+    return { matches: asMatches(rank(await read(null))), complete: true, person }
   },
 
   // Previews of these stored titles, in this order (one leaves the list if it is gone).

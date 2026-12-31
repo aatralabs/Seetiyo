@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { getCatalogType, CatalogEngine } from '../catalog/engine.js'
 import { withTmdbKey } from '../tmdb/key-context.js'
-import { searchFallbackMetas } from '../catalog/search-fallback.js'
+import { namesakeMetas, searchFallbackMetas } from '../catalog/search-fallback.js'
 import { browseCatalog, browseCatalogMetas, filterRowInfo, filterRowMetas } from '../catalog/browse.js'
 import { buildCollections, buildChosenCollections, collectionChoices, collectionKeys, readCollectionsCode } from '../catalog/collections.js'
 import { tmdbClient } from '../tmdb/service.js'
@@ -270,10 +270,20 @@ async function serveCatalog(c, { type, catalogId, search, genre = null, skip, al
       // Our own matches first (ranked); TMDB's matches follow where this page reaches past
       // their end. Fewer than the page are only ever given with every match (complete).
       const start = skip ?? (page - 1) * limit
-      const { matches: ours, complete } = await CatalogEngine.searchCatalogMatches(catalogId, trimmedSearch, prefs, { upTo: start + limit })
-      metas = await CatalogEngine.previewsInOrder(ours.slice(start, start + limit).map((match) => match.titleId))
+      const { matches, complete, person } = await CatalogEngine.searchCatalogMatches(catalogId, trimmedSearch, prefs, { upTo: start + limit })
+      const asked = { query: trimmedSearch, mediaType: type === 'series' ? 'tv' : 'movie', catalogId, prefs }
+      // None of the first few of ours has the very name searched for: the well-known titles that
+      // have it go before them (the same on every page, so that each title comes once)
+      const buried = matches.length >= FIRST_SEEN && !person && !matches.slice(0, FIRST_SEEN).some((match) => match.exact)
+      const namesakes = buried ? await searchTmdb(c, userKey, () => namesakeMetas(asked)) : []
+      const shownIds = new Set(namesakes.map((meta) => meta.id))
+      const ours = matches.filter((match) => !shownIds.has(match.id))
+      for (const match of ours) shownIds.add(match.id)
+      const from = Math.max(0, start - namesakes.length)
+      metas = namesakes.slice(start, start + limit)
+      metas = metas.concat(await CatalogEngine.previewsInOrder(ours.slice(from, from + limit - metas.length).map((match) => match.titleId)))
       if (metas.length < limit && complete) {
-        metas = metas.concat(await searchFallback(c, { catalogId, catalogType: type, query: trimmedSearch, prefs, userKey, ours, start: Math.max(0, start - ours.length), count: limit - metas.length }))
+        metas = metas.concat(await searchTmdb(c, userKey, () => searchFallbackMetas({ ...asked, shownIds, start: Math.max(0, from - ours.length), count: limit - metas.length, onIncomplete: incomplete(c) })))
       }
     } catch (error) {
       if (error.message && error.message.includes('exceeds maximum length')) {
@@ -289,28 +299,21 @@ async function serveCatalog(c, { type, catalogId, search, genre = null, skip, al
   return c.json({ metas })
 }
 
-// Titles from TMDB, in any language, to follow a search page that our database could
-// not fill (src/catalog/search-fallback.js). Never fails the search: no key, a rate limit or
-// a TMDB problem gives no extra results.
-// ours: all of our own results for this search (never repeated); start/count: the slice
-// wanted, counted within the fallback's own list.
-async function searchFallback(c, { catalogId, catalogType, query, prefs, userKey, ours, start, count }) {
+// How many results a phone or a TV shows of a search before one scrolls
+const FIRST_SEEN = 5
+
+// Titles from TMDB for a search (src/catalog/search-fallback.js). Never fails the search: no key,
+// a rate limit or a TMDB problem gives no extra results.
+async function searchTmdb(c, userKey, work) {
   if (!mayAskTmdb(userKey)) return []
-  if (takeTmdbLookup(c, userKey, 'searchFallback')) {
+  // a search counts once: what TMDB answered is kept for its second question
+  if (!c.get('searchCounted') && takeTmdbLookup(c, userKey, 'searchFallback')) {
     incomplete(c)()
     return []
   }
+  c.set('searchCounted', true)
   try {
-    return await withTmdbKey(userKey, () => searchFallbackMetas({
-      query,
-      mediaType: catalogType === 'series' ? 'tv' : 'movie',
-      catalogId,
-      prefs,
-      start,
-      count,
-      shownIds: new Set(ours.map((meta) => meta.id)),
-      onIncomplete: incomplete(c),
-    }))
+    return await withTmdbKey(userKey, work)
   } catch (error) {
     console.warn(`[search] TMDB fallback unavailable: ${error.message}`)
     incomplete(c)()

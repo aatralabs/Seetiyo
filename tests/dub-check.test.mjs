@@ -120,6 +120,30 @@ describe('Dub check, the search', () => {
     expect(html).not.toContain('looked only in our own library')
   })
 
+  it('a famous title with just this name comes before a known dub that begins with it', async () => {
+    const first = async (votes) => {
+      clearSearchFallbackCache()
+      tmdbClient.searchSeries.mockResolvedValue([found(996013, 'Qyzzo', { vote_count: votes })])
+      return Number((await page('/dub-check?q=qyzzo')).html.match(/href="\/dub-check\/(?:film|series)\/(\d+)"/)[1])
+    }
+    expect(await first(4000)).toBe(996013) // "Her" before "Hereditary"
+    expect(await first(40)).not.toBe(996013) // but not one that few know: "Kalki" is Kalki 2898-AD
+  })
+
+  it('a name that fits only across a space ("Them" in "The Matrix") comes after those that hold the word', async () => {
+    tmdbClient.searchMovie.mockResolvedValue([found(996011, 'Killing Qyzzoon Softly')])
+    tmdbClient.searchSeries.mockResolvedValue([found(996012, 'Qyzzoon', { vote_count: 502 })])
+    const linksFor = async (query) => [...(await page(`/dub-check?q=${encodeURIComponent(query)}`)).html.matchAll(/href="\/dub-check\/(film|series)\/(\d+)"/g)].map((m) => Number(m[2]))
+    // "Qyzzo <One>", a known dub, has these letters, across its space and into its next word
+    expect(await linksFor('qyzzoon')).toEqual([996012, 996011, LISTED])
+    // typed with the space, or to the end of the word, it is the start of that name
+    clearSearchFallbackCache()
+    tmdbClient.searchSeries.mockResolvedValue([])
+    tmdbClient.searchMovie.mockResolvedValue([found(996011, 'Killing Qyzzo One')])
+    expect((await linksFor('qyzzo on'))[0]).toBe(LISTED)
+    expect((await linksFor('qyzzoone'))[0]).toBe(LISTED)
+  })
+
   it('answers from the library alone when TMDB cannot be asked, and says so', async () => {
     tmdbClient.searchMovie.mockRejectedValue(new Error('down'))
     const { status, html } = await page('/dub-check?q=qyzzo')

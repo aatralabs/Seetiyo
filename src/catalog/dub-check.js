@@ -39,23 +39,56 @@ function loosely(name) {
   return (searchFold(words) || searchFold(name)).replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/oo/g, 'u')
 }
 
-// How well a name fits what was typed: in full (4), its start (3), a part (1). "avengers" is
-// "The Avengers" in full.
+// Where the words of a name end, counted in its folded letters: [3, 9] for "The Matrix"
+function wordEnds(name) {
+  let end = 0
+  return String(name || '').split(/[\s\p{P}\p{S}]+/u).map(searchFold).filter(Boolean).map((word) => (end += word.length))
+}
+
+// Whether a name holds what was typed only across a space that was not typed, and only a part of
+// the word there: "them" in "The Matrix". "spiderman" in "Spider-Man" has both words whole, and
+// "the ma" in "The Matrix" has the space.
+function onlyAcross(name, query) {
+  const [whole, asked] = [searchFold(name), searchFold(query)]
+  const ends = wordEnds(name)
+  const typed = new Set(wordEnds(query))
+  let from = whole.indexOf(asked)
+  if (from < 0) return false
+  for (; from >= 0; from = whole.indexOf(asked, from + 1)) {
+    const to = from + asked.length
+    const inside = ends.filter((end) => end > from && end < to)
+    const cutAtStart = from > 0 && !ends.includes(from)
+    const cutAtEnd = !ends.includes(to)
+    if (inside.length === 0 || !((cutAtStart && !typed.has(inside[0] - from)) || (cutAtEnd && !typed.has(inside.at(-1) - from)))) return false
+  }
+  return true
+}
+
+// How well a name fits what was typed: in full (4), its start (3), a part (1), only across a
+// space (0.5). "avengers" is "The Avengers" in full.
 function fits(row, query) {
   return Math.max(...[row.title, row.original_title].flatMap((name) => [searchFold, loosely].map((fold) => {
     const [whole, asked] = [fold(name), fold(query)]
-    return whole === asked ? 4 : whole.startsWith(asked) ? 3 : whole.includes(asked) ? 1 : 0
+    if (whole === asked) return 4
+    if (!whole.includes(asked)) return 0
+    return onlyAcross(name, query) ? 0.5 : whole.startsWith(asked) ? 3 : 1
   })))
 }
 
 // Its place among what was found: how well its name fits, and, when that is in full or its start,
 // what people here most likely mean: a Tamil film, then a known dub, then a famous title (up to
-// about 1.5 for ten thousand votes on TMDB). So "kalki" gives Kalki 2898-AD before a film that few
-// know and that has just this name; a mere part of a name never comes before a whole one.
+// about 1.5 for ten thousand votes on TMDB). One of these with just this name comes before those
+// that only begin with it: "her" gives Her before Hereditary. But "kalki"
+// gives Kalki 2898-AD before a film that few know and that has just this name. A mere part of a
+// name never comes before a whole one.
 const MEANT = { tamil: 2.5, yes: 2 }
+const FAMOUS_VOTES = 1000
+const WHOLE_NAME = 1.5
 function placeOf({ row, fit, answer }) {
-  const likely = (MEANT[answer?.kind] ?? 0) + Math.min(1.5, Math.log10((row.vote_count || 0) + 1) / 3)
-  return fit + (fit >= 3 ? likely : likely / 10)
+  const votes = row.vote_count || 0
+  const likely = (MEANT[answer?.kind] ?? 0) + Math.min(1.5, Math.log10(votes + 1) / 3)
+  const known = answer?.kind in MEANT || votes >= FAMOUS_VOTES
+  return fit + (fit === 4 && known ? WHOLE_NAME : 0) + (fit >= 3 ? likely : likely / 10)
 }
 
 // "fast and furious" is "Fast & Furious" in the library, and the other way round
