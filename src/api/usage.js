@@ -93,10 +93,17 @@ export function rowKey(id) {
   return 'other'
 }
 
+// Robots say so in their User-Agent (Googlebot, bingbot, a chat app fetching a link's preview).
+// Cubot makes phones.
+const CRAWLER = /(?<!cu)bot\b|crawl|spider|slurp|facebookexternalhit|whatsapp\//i
+export const isCrawler = (userAgent) => CRAWLER.test(userAgent || '')
+const VISITS = new Set(['new_page', 'in_tamil_page', 'in_tamil_answer', 'setup_page'])
+
 // The counts one answered request adds: [[event, key]]. area: rows, search, details,
-// manifest, collections, setup, new (the page /new), in_tamil (/in-tamil), status,
-// owner or other.
-export function requestCounts(method, path, status) {
+// manifest, collections, setup, new (the page /new), in_tamil (/dub-check), status,
+// owner or other. crawler: a search engine or another robot asked (isCrawler): of the pages for
+// everyone, it counts as that and not as a visit.
+export function requestCounts(method, path, status, { crawler = false } = {}) {
   if (FILE.test(path) || path === '/health') return []
   const link = LINK_PREFIX.exec(path)
   const rest = link ? path.slice(link[0].length) : path
@@ -125,21 +132,22 @@ export function requestCounts(method, path, status) {
   } else if (path === '/new') {
     area = 'new'
     if (ok) counts.push(['new_page', ''])
-  } else if (path === '/in-tamil' || path.startsWith('/in-tamil/')) {
+  } else if (path === '/dub-check' || path.startsWith('/dub-check/')) {
     // what was asked is never kept: only that the page, or an answer, was opened
     area = 'in_tamil'
-    if (ok && method === 'GET') counts.push([path === '/in-tamil' ? 'in_tamil_page' : 'in_tamil_answer', ''])
+    if (ok && method === 'GET') counts.push([path === '/dub-check' ? 'in_tamil_page' : 'in_tamil_answer', ''])
   } else if (rest === '/status' || rest.startsWith('/api/status') || rest === '/help') {
     area = 'status'
   } else if (rest === '/owner' || rest.startsWith('/api/owner')) {
     area = 'owner'
   }
+  if (crawler && VISITS.has(counts[0]?.[0])) counts.splice(0, 1, ['crawled', area])
   counts.unshift(['request', area])
   if (status >= 500) counts.push(['error', area])
   else if (status === 429) counts.push(['rate_limited', area])
   return counts
 }
 
-export function countRequest(method, path, status) {
-  for (const [event, key] of requestCounts(method, path, status)) countUsage(event, key)
+export function countRequest(method, path, status, userAgent) {
+  for (const [event, key] of requestCounts(method, path, status, { crawler: isCrawler(userAgent) })) countUsage(event, key)
 }

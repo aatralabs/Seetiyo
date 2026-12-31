@@ -1,4 +1,4 @@
-// The page "Is it in Tamil?" (GET /in-tamil, src/api/in-tamil-page.js): its search, the answer to one
+// The page "Dub check" (GET /dub-check, src/api/dub-check-page.js): its search, the answer to one
 // title, what visitors tell us is wrong (dub_reports), and the owner page's list of that
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
 import { eq, inArray, like } from 'drizzle-orm'
@@ -9,13 +9,14 @@ import { db } from '../src/db/index.js'
 import { titles, languageClassifications, dubDetections, dubReports, streamingProviders, titleStreaming, corrections } from '../src/db/schema.js'
 import { isoDateInDays } from '../src/helpers.js'
 import { forgetCorrections } from '../src/db/corrections.js'
-import { askedName } from '../src/catalog/in-tamil.js'
+import { askedName } from '../src/catalog/dub-check.js'
 import { clearSearchFallbackCache } from '../src/catalog/search-fallback.js'
 import { clearBrowseCache, newOnStreaming } from '../src/catalog/browse.js'
+import { forgetDerivedValues } from '../src/db/derived.js'
 import TMDBService, { tmdbClient } from '../src/tmdb/service.js'
 
 const OWNER = 'a-long-owner-code-for-tests'
-const page = async (path = '/in-tamil', init = {}) => {
+const page = async (path = '/dub-check', init = {}) => {
   const res = await app.request(path, { headers: { accept: 'text/html' }, ...init })
   return { res, status: res.status, html: await res.text() }
 }
@@ -82,20 +83,20 @@ afterAll(async () => {
   delete process.env.OWNER_CODE
 })
 
-describe('Is it in Tamil?, the search', () => {
+describe('Dub check, the search', () => {
   it('opens with the question, a search that works without a script, and what the answers mean', async () => {
     const { status, html } = await page()
     expect(status).toBe(200)
-    expect(html).toContain('<h1>Is it in Tamil?</h1>')
-    expect(html).toMatch(/<form[^>]* action="\/in-tamil"[^>]* role="search"/)
+    expect(html).toContain('<h1>Dub check</h1>')
+    expect(html).toMatch(/<form[^>]* action="\/dub-check"[^>]* role="search"/)
     expect(html).toMatch(/<input[^>]* name="q"/)
     for (const said of ['Yes', 'Probably', 'We don&rsquo;t know']) expect(html).toContain(said)
     expect(tmdbClient.searchMovie).not.toHaveBeenCalled()
   })
 
   it('finds films and series in any language, each with its answer and a page of its own', async () => {
-    const { html } = await page('/in-tamil?q=qyzzo')
-    const item = (n, kind = 'film') => html.match(new RegExp(`<a href="/in-tamil/${kind}/${n}"[\\s\\S]*?</a>`))?.[0]
+    const { html } = await page('/dub-check?q=qyzzo')
+    const item = (n, kind = 'film') => html.match(new RegExp(`<a href="/dub-check/${kind}/${n}"[\\s\\S]*?</a>`))?.[0]
     expect(item(LISTED)).toContain('Qyzzo &lt;One&gt; &amp; &quot;Co&quot;')
     expect(item(LISTED)).toContain('>Dubbed<')
     expect(item(GUESS)).toContain('>Probably<')
@@ -111,8 +112,8 @@ describe('Is it in Tamil?, the search', () => {
     await db.insert(corrections).values({ id: `hide:${idOf(GONE)}`, title_id: idOf(GONE), title: 'Hidden' })
     forgetCorrections()
     tmdbClient.searchMovie.mockResolvedValue([found(FRESH, 'Qyzzo'), found(LISTED, 'Again'), found(ADULT, 'Qyzzo Adult'), found(GONE, 'Qyzzo Hidden'), found(996010, 'Qyzzo X', { adult: true })])
-    const { html } = await page('/in-tamil?q=Qyzzo')
-    const links = [...html.matchAll(/href="\/in-tamil\/(film|series)\/(\d+)"/g)].map((m) => Number(m[2]))
+    const { html } = await page('/dub-check?q=Qyzzo')
+    const links = [...html.matchAll(/href="\/dub-check\/(film|series)\/(\d+)"/g)].map((m) => Number(m[2]))
     expect(links.indexOf(FRESH)).toBeLessThan(links.indexOf(UNCHECKED))
     expect(links.indexOf(FRESH)).toBeLessThan(links.indexOf(NONE))
     expect([...links].sort()).toEqual([LISTED, GUESS, NONE, TAMIL, SERIES, UNCHECKED, FRESH].sort())
@@ -121,9 +122,9 @@ describe('Is it in Tamil?, the search', () => {
 
   it('answers from the library alone when TMDB cannot be asked, and says so', async () => {
     tmdbClient.searchMovie.mockRejectedValue(new Error('down'))
-    const { status, html } = await page('/in-tamil?q=qyzzo')
+    const { status, html } = await page('/dub-check?q=qyzzo')
     expect(status).toBe(200)
-    expect(html).toContain(`/in-tamil/film/${LISTED}"`)
+    expect(html).toContain(`/dub-check/film/${LISTED}"`)
     expect(html).toContain('looked only in our own library')
   })
 
@@ -139,13 +140,13 @@ describe('Is it in Tamil?, the search', () => {
 
   it('looks for that name when what was typed finds nothing, the film of that year first', async () => {
     tmdbClient.searchMovie.mockImplementation(async (query) => (query === 'qyzzo' ? [found(996020, 'Qyzzo', { popularity: 900 }), found(FRESH, 'Qyzzo', { release_date: '2003-02-02', popularity: 1 })] : []))
-    const { html } = await page(`/in-tamil?q=${encodeURIComponent('qyzzo 2003 tamil dubbed')}`)
-    expect(html.match(/href="\/in-tamil\/film\/(\d+)"/)[1]).toBe(String(FRESH))
+    const { html } = await page(`/dub-check?q=${encodeURIComponent('qyzzo 2003 tamil dubbed')}`)
+    expect(html.match(/href="\/dub-check\/film\/(\d+)"/)[1]).toBe(String(FRESH))
     expect(html).toContain('Which one is it?')
     expect(html).toContain('value="qyzzo 2003 tamil dubbed"') // what they typed stays
     // a name that has such a word in it is found as it is
     tmdbClient.searchMovie.mockClear()
-    await page(`/in-tamil?q=${encodeURIComponent('qyzzo none')}`)
+    await page(`/dub-check?q=${encodeURIComponent('qyzzo none')}`)
     expect(tmdbClient.searchMovie).toHaveBeenCalledTimes(1)
   })
 
@@ -155,12 +156,12 @@ describe('Is it in Tamil?, the search', () => {
       found(996022, 'Qyzzo Home', { popularity: 1, vote_count: 9000 }),
       found(996023, 'Old Qyzzo Home', { popularity: 999, vote_count: 9000 }),
     ])
-    const { html } = await page(`/in-tamil?q=${encodeURIComponent('qyzzo home')}`)
-    expect([...html.matchAll(/href="\/in-tamil\/film\/(\d+)"/g)].map((m) => Number(m[1]))).toEqual([TAMIL, 996022, 996021, 996023])
+    const { html } = await page(`/dub-check?q=${encodeURIComponent('qyzzo home')}`)
+    expect([...html.matchAll(/href="\/dub-check\/film\/(\d+)"/g)].map((m) => Number(m[1]))).toEqual([TAMIL, 996022, 996021, 996023])
     // a known dub that only starts with what was typed comes before an unknown title that is it in full
     tmdbClient.searchMovie.mockResolvedValue([found(996024, 'Qyzzo', { popularity: 900 })])
     clearSearchFallbackCache()
-    const links = [...(await page('/in-tamil?q=qyzzo')).html.matchAll(/href="\/in-tamil\/(?:film|series)\/(\d+)"/g)].map((m) => Number(m[1]))
+    const links = [...(await page('/dub-check?q=qyzzo')).html.matchAll(/href="\/dub-check\/(?:film|series)\/(\d+)"/g)].map((m) => Number(m[1]))
     expect(links.indexOf(LISTED)).toBeLessThan(links.indexOf(996024))
     expect(links.indexOf(996024)).toBeLessThan(links.indexOf(NONE))
   })
@@ -169,7 +170,7 @@ describe('Is it in Tamil?, the search', () => {
     const [stored] = [row({ n: 996011, title: 'Qyzzo & Qwerrt', language: 'ta' })]
     await db.insert(titles).values(stored)
     tmdbClient.searchMovie.mockResolvedValue([found(996025, 'Zzz', { popularity: 900 }), found(996026, 'The Qyzzo and the Qwerrt', { popularity: 1 })])
-    const links = async (query) => [...(await page(`/in-tamil?q=${encodeURIComponent(query)}`)).html.matchAll(/href="\/in-tamil\/film\/(\d+)"/g)].map((m) => Number(m[1]))
+    const links = async (query) => [...(await page(`/dub-check?q=${encodeURIComponent(query)}`)).html.matchAll(/href="\/dub-check\/film\/(\d+)"/g)].map((m) => Number(m[1]))
     expect(await links('qyzzo and qwerrt')).toEqual([996011, 996026, 996025])
     clearSearchFallbackCache()
     tmdbClient.searchMovie.mockResolvedValue([found(996025, 'Zzz', { popularity: 900 }), found(996027, 'Bāqyzzali Two', { popularity: 1 })])
@@ -179,31 +180,31 @@ describe('Is it in Tamil?, the search', () => {
 
   it('names the language as people do, and leaves out one that is none', async () => {
     tmdbClient.searchMovie.mockResolvedValue([found(996028, 'Zqcanton', { original_language: 'cn' }), found(996029, 'Zqcanton', { original_language: 'xx' })])
-    const { html } = await page('/in-tamil?q=zqcanton')
+    const { html } = await page('/dub-check?q=zqcanton')
     expect(html).toContain('>Cantonese film, 2019<')
     expect(html).toContain('>Film, 2019<')
   })
 
   it('offers the closest names in the library for a spelling mistake', async () => {
-    const { html } = await page(`/in-tamil?q=${encodeURIComponent('qyzo unchekced')}`)
+    const { html } = await page(`/dub-check?q=${encodeURIComponent('qyzo unchekced')}`)
     expect(html).toContain('Did you mean one of these?')
-    expect(html).toContain(`/in-tamil/film/${UNCHECKED}"`)
-    expect(html).not.toContain(`/in-tamil/film/${ADULT}"`)
+    expect(html).toContain(`/dub-check/film/${UNCHECKED}"`)
+    expect(html).not.toContain(`/dub-check/film/${ADULT}"`)
   })
 
   it('says when nothing has that name, with what was typed made safe', async () => {
-    const { html } = await page(`/in-tamil?q=${encodeURIComponent('<b>zzqqxx')}`)
+    const { html } = await page(`/dub-check?q=${encodeURIComponent('<b>zzqqxx')}`)
     expect(html).toContain('&lt;b&gt;zzqqxx')
     expect(html).not.toContain('<b>zzqqxx')
     expect(html).toContain('Nothing found')
     // nor does what is left of it, with nothing in it, find everything
-    expect((await page(`/in-tamil?q=${encodeURIComponent('& and &')}`)).html).not.toContain('Qyzzo')
+    expect((await page(`/dub-check?q=${encodeURIComponent('& and &')}`)).html).not.toContain('Qyzzo')
     // only dots or spaces is no search
-    expect((await page('/in-tamil?q=...')).html).not.toContain('Nothing found')
+    expect((await page('/dub-check?q=...')).html).not.toContain('Nothing found')
   })
 })
 
-describe('Is it in Tamil?, the dubs new on streaming', () => {
+describe('Dub check, the dubs new on streaming', () => {
   it('are those with a yes alone', async () => {
     const day = isoDateInDays(-3)
     const NEW = [[996011, { ...INDIAN, listed_dub: true }], [996012, { ...INDIAN, tamil_overview: true }]]
@@ -217,22 +218,22 @@ describe('Is it in Tamil?, the dubs new on streaming', () => {
     const { dubbed } = await newOnStreaming('ta')
     expect(dubbed.map((one) => [one.tmdb_id, one.stated])).toEqual(expect.arrayContaining([[996011, true], [996012, false]]))
     const { html } = await page()
-    expect(html).toContain('/in-tamil/film/996011"')
+    expect(html).toContain('/dub-check/film/996011"')
     expect(html.indexOf('id="recent-title"')).toBeLessThan(html.indexOf('id="meanings-title"')) // films first
-    expect(html).not.toContain('/in-tamil/film/996012"')
+    expect(html).not.toContain('/dub-check/film/996012"')
     // and they follow an answer that would otherwise be the end of it
-    expect((await page(`/in-tamil/film/${NONE}`)).html).toContain('/in-tamil/film/996011"')
-    expect((await page(`/in-tamil/film/${LISTED}`)).html).not.toContain('/in-tamil/film/996011"')
+    expect((await page(`/dub-check/film/${NONE}`)).html).toContain('/dub-check/film/996011"')
+    expect((await page(`/dub-check/film/${LISTED}`)).html).not.toContain('id="recent-title"')
     // the page of new releases leads to the answer for a dub
-    expect((await page('/new')).html).toContain('<a href="/in-tamil/film/996011">')
+    expect((await page('/new')).html).toContain('<a href="/dub-check/film/996011">')
     await db.delete(dubDetections).where(inArray(dubDetections.tmdb_id, [996011, 996012]))
     await db.delete(titles).where(inArray(titles.tmdb_id, [996011, 996012]))
   })
 })
 
-describe('Is it in Tamil?, one title', () => {
+describe('Dub check, one title', () => {
   it('yes, with what says so, where it streams, and words for a shared link', async () => {
-    const { status, html } = await page(`/in-tamil/film/${LISTED}`)
+    const { status, html } = await page(`/dub-check/film/${LISTED}`)
     expect(status).toBe(200)
     expect(html).toContain('Yes, it is dubbed into Tamil.')
     expect(html).toContain('<li>Tamil audio on Netflix in India.</li>')
@@ -247,17 +248,17 @@ describe('Is it in Tamil?, one title', () => {
   })
 
   it('never says yes on the estimate alone, and does not say no when it does not know', async () => {
-    const guess = (await page(`/in-tamil/film/${GUESS}`)).html
+    const guess = (await page(`/dub-check/film/${GUESS}`)).html
     expect(guess).toContain('Probably, but nothing confirms it.')
     expect(guess).not.toContain('Yes, it is')
-    const none = (await page(`/in-tamil/film/${NONE}`)).html
+    const none = (await page(`/dub-check/film/${NONE}`)).html
     expect(none).toContain('We don&rsquo;t know of a Tamil dub.')
-    expect((await page(`/in-tamil/film/${TAMIL}`)).html).toContain('Yes, it is a Tamil film.')
+    expect((await page(`/dub-check/film/${TAMIL}`)).html).toContain('Yes, it is a Tamil film.')
   })
 
   it('has no page for an adult title, one TMDB does not know, or an address that is none', async () => {
     vi.spyOn(TMDBService, 'getTitleByTmdbId').mockResolvedValue(null)
-    for (const path of [`film/${ADULT}`, `film/${GONE}`, 'film/abc', `show/${LISTED}`, 'film/99999999999']) expect((await page(`/in-tamil/${path}`)).status, path).toBe(404)
+    for (const path of [`film/${ADULT}`, `film/${GONE}`, 'film/abc', `show/${LISTED}`, 'film/99999999999']) expect((await page(`/dub-check/${path}`)).status, path).toBe(404)
   })
 
   it('fetches and checks a title new to us, once', async () => {
@@ -268,28 +269,113 @@ describe('Is it in Tamil?, one title', () => {
       return stored
     })
     const details = vi.spyOn(tmdbClient, 'getMovieDubDetails').mockResolvedValue({ id: FRESH, title: 'Qyzzo Fresh', original_language: 'en', release_date: '2021-05-01', genres: [{ name: 'Drama' }], translations: { translations: [{ iso_639_1: 'ta', data: { overview: 'ஒரு கதை' } }] } })
-    const { status, html } = await page(`/in-tamil/film/${FRESH}`)
+    const { status, html } = await page(`/dub-check/film/${FRESH}`)
     expect(status).toBe(200)
     expect(html).toContain('It has a Tamil description on TMDB, as many dubbed titles do.')
     expect(html).not.toContain('Yes, it is')
-    await page(`/in-tamil/film/${FRESH}`)
+    await page(`/dub-check/film/${FRESH}`)
     expect(details).toHaveBeenCalledTimes(1)
   })
 
   it('says to try later when TMDB cannot be asked', async () => {
     vi.spyOn(TMDBService, 'getTitleByTmdbId').mockRejectedValue(new Error('down'))
-    const { status, html } = await page(`/in-tamil/film/${GONE}`)
+    const { status, html } = await page(`/dub-check/film/${GONE}`)
     expect(status).toBe(503)
     expect(html).toContain('could not look this one up')
     // a server that asks everyone for a key of their own looks nothing up here
     process.env.REQUIRE_USER_KEYS = 'true'
-    expect((await page(`/in-tamil/film/${GONE}`)).status).toBe(404)
+    expect((await page(`/dub-check/film/${GONE}`)).status).toBe(404)
+  })
+})
+
+describe('its address before it was called Dub check', () => {
+  it('leads to the new one for good, whatever was asked of it', async () => {
+    for (const path of ['', '?q=dune+2021', `/film/${LISTED}`, `/series/${SERIES}?said=thanks`]) {
+      const res = await app.request(`/in-tamil${path}`)
+      expect([res.status, res.headers.get('location')], path).toEqual([308, `/dub-check${path}`])
+    }
+    expect((await report(`/in-tamil/film/${GUESS}`, 'dub')).headers.get('location')).toBe(`/dub-check/film/${GUESS}/report`)
+    // never to another site
+    expect((await app.request('/in-tamil//example.org')).headers.get('location')).toBe('/dub-check//example.org')
+    expect((await app.request('/in-tamilx')).status).toBe(404)
+  })
+})
+
+describe('the pages search engines may list', () => {
+  const robots = (html) => html.match(/<meta name="robots" content="([^"]+)">/)[1]
+  const listed = async () => [...(await (await app.request('/sitemap.xml')).text()).matchAll(/<loc>http:\/\/localhost(\/dub-check\/[^<]+)<\/loc>/g)].map((m) => m[1])
+  const EXTRA = [
+    { n: 996031, title: 'Qyzzo Remade', signals: { ...INDIAN, listed_dub: true, tamil_remake: { tmdb_id: 1, title: 'Other' } }, score: 0.99 },
+    { n: 996032, title: 'Qyzzo Kept', signals: { ...INDIAN, tamil_remake: false, stated_dub: 'CBFC' }, score: 0.99 },
+    { n: 996033, title: 'Qyzzo Refused', signals: { ...INDIAN, listed_dub: true, owner_dub: false }, score: 0 },
+    { n: 996034, title: 'Qyzzo Later', signals: { ...INDIAN, listed_dub: true }, score: 0.99, more: { release_date: isoDateInDays(20) } },
+    { n: 996035, title: 'Qyzzo Bare', signals: { ...INDIAN, listed_dub: true }, score: 0.99, more: { poster_path: null } },
+    { n: 996036, title: 'Qyzzo Sign', signals: { ...INDIAN, tamil_overview: true, spoken_tamil: true }, score: 0.99 },
+    { n: 996037, title: 'Qyzzo Release', signals: { ...INDIAN, tamil_release: true }, score: 0.99, more: { vote_count: 900, overview: 'A <story> of its own.' } },
+    { n: 996038, title: 'Qyzzo Hinted', signals: { ...INDIAN, adult: true, listed_dub: true }, score: 0.99 },
+  ]
+  beforeEach(async () => {
+    for (const title of EXTRA) {
+      await db.insert(titles).values({ ...row(title), ...title.more })
+      await db.insert(dubDetections).values({ id: idOf(title.n), tmdb_id: title.n, media_type: 'movie', score: title.score, signals: title.signals, model_version: 'test' })
+    }
+    await forgetDerivedValues()
+    process.env.SEARCH_INDEXING = 'on'
+  })
+  afterEach(async () => {
+    await db.delete(dubDetections).where(inArray(dubDetections.tmdb_id, EXTRA.map((title) => title.n)))
+    await db.delete(titles).where(inArray(titles.tmdb_id, EXTRA.map((title) => title.n)))
+    await forgetDerivedValues()
+  })
+
+  it('are those of the dubs something states, in the sitemap and by their own word alike', async () => {
+    const inSitemap = await listed()
+    for (const [n, may, kind = 'film'] of [[LISTED, true], [SERIES, true, 'series'], [996032, true], [996037, true],
+      [GUESS, false], [NONE, false], [TAMIL, false], [UNCHECKED, false], [996031, false], [996033, false], [996034, false], [996035, false], [996036, false]]) {
+      const path = `/dub-check/${kind}/${n}`
+      expect(inSitemap.includes(path), `${path} in the sitemap`).toBe(may)
+      expect(robots((await page(path)).html), path).toBe(may ? 'index, follow' : 'noindex, nofollow')
+    }
+    for (const n of [ADULT, 996038]) {
+      expect(inSitemap).not.toContain(`/dub-check/film/${n}`)
+      expect((await page(`/dub-check/film/${n}`)).status).toBe(404)
+    }
+  })
+
+  it('are none on a server that keeps out of search', async () => {
+    delete process.env.SEARCH_INDEXING
+    const { html } = await page(`/dub-check/film/${LISTED}`)
+    expect(robots(html)).toBe('noindex, nofollow')
+    expect(html).not.toContain('application/ld+json')
+  })
+
+  it('say in their title and summary what people look for, and tell their story', async () => {
+    const { html } = await page('/dub-check/film/996037')
+    expect(html).toContain('<title>Is Qyzzo Release (2021) Tamil dubbed? Yes - Seetiyo</title>')
+    expect(html).toContain('<meta name="description" content="Yes. Qyzzo Release (Telugu film, 2021) is dubbed into Tamil. It has a Tamil release on TMDB.">')
+    expect(html).toContain('A &lt;story&gt; of its own.')
+    const data = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph']
+    expect(data[0]).toMatchObject({ '@type': 'BreadcrumbList' })
+    expect(data[0].itemListElement.map((one) => one.name)).toEqual(['Seetiyo', 'Dub check', 'Qyzzo Release'])
+    // and nothing of the dub: that is for people, on the page
+    expect(data[1]).toEqual({ '@type': 'Movie', name: 'Qyzzo Release', url: 'http://localhost/dub-check/film/996037', image: 'https://image.tmdb.org/t/p/w500/p996037.jpg', datePublished: '2021-05-01' })
+  })
+
+  it('lead to other dubs of their language and kind, by links a search engine follows', async () => {
+    const { html } = await page('/dub-check/film/996037')
+    const more = html.slice(html.indexOf('id="more-title"'))
+    expect(more).toContain('More Telugu films dubbed into Tamil')
+    expect(more).toContain(`<a href="/dub-check/film/${LISTED}">`)
+    expect(more).toContain('<a href="/dub-check/film/996032">')
+    for (const n of [GUESS, NONE, TAMIL, ADULT, 996031, 996033, 996034, 996036, 996037]) expect(more, n).not.toContain(`/dub-check/film/${n}"`)
+    // a guess leads to none of them
+    expect((await page(`/dub-check/film/${GUESS}`)).html).not.toContain('id="more-title"')
   })
 })
 
 describe('what visitors say is wrong', () => {
   it('is counted for the title, with nothing about who said it, and thanked for', async () => {
-    const path = `/in-tamil/film/${GUESS}`
+    const path = `/dub-check/film/${GUESS}`
     const res = await report(path, 'no-dub')
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe(`${path}?said=thanks#told`)
@@ -302,17 +388,17 @@ describe('what visitors say is wrong', () => {
   })
 
   it('is not taken from another site, for a Tamil or unknown title, or in other words', async () => {
-    expect((await report(`/in-tamil/film/${GUESS}`, 'dub', { 'sec-fetch-site': 'cross-site' })).status).toBe(403)
-    expect((await report(`/in-tamil/film/${GUESS}`, 'nonsense')).status).toBe(400)
-    expect((await report(`/in-tamil/film/${TAMIL}`, 'no-dub')).status).toBe(404)
-    expect((await report(`/in-tamil/film/${GONE}`, 'dub')).status).toBe(404)
-    expect((await report(`/in-tamil/film/${ADULT}`, 'dub')).status).toBe(404)
+    expect((await report(`/dub-check/film/${GUESS}`, 'dub', { 'sec-fetch-site': 'cross-site' })).status).toBe(403)
+    expect((await report(`/dub-check/film/${GUESS}`, 'nonsense')).status).toBe(400)
+    expect((await report(`/dub-check/film/${TAMIL}`, 'no-dub')).status).toBe(404)
+    expect((await report(`/dub-check/film/${GONE}`, 'dub')).status).toBe(404)
+    expect((await report(`/dub-check/film/${ADULT}`, 'dub')).status).toBe(404)
     expect(await db.select().from(dubReports)).toEqual([])
   })
 
   it('is on the owner page until dismissed or the title is corrected', async () => {
-    await report(`/in-tamil/film/${NONE}`, 'dub')
-    await report(`/in-tamil/series/${SERIES}`, 'no-dub')
+    await report(`/dub-check/film/${NONE}`, 'dub')
+    await report(`/dub-check/series/${SERIES}`, 'no-dub')
     expect((await owner({ code: 'wrong' })).status).toBe(403)
     const { data } = await owner()
     expect(data.reports.map(({ title_id, says, count, title, year, media_type, kind }) => ({ title_id, says, count, title, year, media_type, kind }))).toEqual(expect.arrayContaining([
@@ -323,14 +409,14 @@ describe('what visitors say is wrong', () => {
     const res = await app.request('/api/owner/corrections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: OWNER, action: 'dub', id: idOf(NONE) }) })
     expect(res.status).toBe(200)
     expect((await owner()).data.reports).toEqual([])
-    expect((await page(`/in-tamil/film/${NONE}`)).html).toContain('<li>Checked by hand.</li>')
+    expect((await page(`/dub-check/film/${NONE}`)).html).toContain('<li>Checked by hand.</li>')
   })
 })
 
 describe('the limit on what visitors say', () => {
   it('stops after ten an hour from one address, and says so', async () => {
     vi.stubEnv('RATE_LIMIT_DISABLED', 'false')
-    const path = `/in-tamil/film/${GUESS}`
+    const path = `/dub-check/film/${GUESS}`
     const said = []
     for (let i = 0; i < 11; i++) said.push((await report(path, 'dub')).headers.get('location'))
     expect(said.slice(0, 10)).toEqual(Array(10).fill(`${path}?said=thanks#told`))
@@ -345,9 +431,9 @@ describe('the limit on what visitors say', () => {
 
 describe('the page is counted', () => {
   it('as visits and as answers opened, never what was asked', () => {
-    expect(requestCounts('GET', '/in-tamil', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_page', '']])
-    expect(requestCounts('GET', '/in-tamil/film/27205', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_answer', '']])
-    expect(requestCounts('GET', '/in-tamil/film/27205', 404)).toEqual([['request', 'in_tamil']])
-    expect(requestCounts('POST', '/in-tamil/film/27205/report', 303)).toEqual([['request', 'in_tamil']])
+    expect(requestCounts('GET', '/dub-check', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_page', '']])
+    expect(requestCounts('GET', '/dub-check/film/27205', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_answer', '']])
+    expect(requestCounts('GET', '/dub-check/film/27205', 404)).toEqual([['request', 'in_tamil']])
+    expect(requestCounts('POST', '/dub-check/film/27205/report', 303)).toEqual([['request', 'in_tamil']])
   })
 })

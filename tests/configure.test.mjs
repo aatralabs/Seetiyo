@@ -219,7 +219,7 @@ describe('Configure API and configured install links', () => {
     expect(html).toContain('<section class="wrap sample" id="sample" aria-labelledby="sample-title" hidden>')
     expect(html).toContain(`aria-label="${latest.name}"`)
     // a first thing to try, without the addon
-    expect(html).toMatch(/<form class="ask" action="\/in-tamil" method="get" role="search">/)
+    expect(html).toMatch(/<form class="ask" action="\/dub-check" method="get" role="search">/)
     // where to get the apps, the library live from /api/status, and the first questions
     expect(html).toContain('<a class="text-link" href="https://nuvio.tv" rel="noreferrer">Get Nuvio')
     expect(html).toContain('<a class="text-link" href="https://www.stremio.com/downloads" rel="noreferrer">Get Stremio')

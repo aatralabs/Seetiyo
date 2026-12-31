@@ -241,7 +241,7 @@ export const corrections = pgTable('corrections', {
   made_at: timestamp('made_at', tz).defaultNow().notNull(),
 }).enableRLS()
 
-// What visitors of the page "Is it in Tamil?" said of a title (src/catalog/in-tamil.js), for the
+// What visitors of the page "Dub check" said of a title (src/catalog/dub-check.js), for the
 // owner page: says 'dub' (it has a Tamil dub) or 'no-dub', and how often. Nothing about who said
 // it. Gone once the owner dismisses it or corrects the title.
 export const dubReports = pgTable('dub_reports', {

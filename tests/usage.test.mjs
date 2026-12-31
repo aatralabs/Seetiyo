@@ -6,7 +6,7 @@ import { usageCounts, jobRuns, refreshQueue } from '../src/db/schema.js'
 import app from '../src/api/index.js'
 import { CatalogEngine } from '../src/catalog/engine.js'
 import { SYNC_TASKS, runSync } from '../src/worker/tasks.js'
-import { requestCounts, rowKey, countUsage, pendingUsage, usageDue, writeUsage } from '../src/api/usage.js'
+import { requestCounts, isCrawler, rowKey, countUsage, pendingUsage, usageDue, writeUsage } from '../src/api/usage.js'
 
 const DAY = '2000-01-02' // a day no other test writes
 const KIND = 'test_job_history'
@@ -39,6 +39,15 @@ describe('what a request counts as', () => {
     expect(requestCounts('POST', '/api/config', 200)).toEqual([['request', 'setup'], ['link_made', '']])
     expect(requestCounts('POST', '/api/config/saved/save', 200)).toEqual([['request', 'setup'], ['link_saved', '']])
     expect(requestCounts('POST', '/api/owner/status', 200)).toEqual([['request', 'owner']])
+  })
+
+  it('a robot reading a page is no visit', () => {
+    expect(requestCounts('GET', '/dub-check/film/5', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_answer', '']])
+    expect(requestCounts('GET', '/dub-check/film/5', 200, { crawler: true })).toEqual([['request', 'in_tamil'], ['crawled', 'in_tamil']])
+    expect(requestCounts('GET', '/dub-check/film/5', 404, { crawler: true })).toEqual([['request', 'in_tamil']])
+    expect(requestCounts('GET', '/catalog/movie/ta_latest.json', 200, { crawler: true })).toEqual([['request', 'rows'], ['row', 'ta_latest']])
+    for (const robot of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0)', 'WhatsApp/2.23.20.0', 'Baiduspider/2.0']) expect(isCrawler(robot), robot).toBe(true)
+    for (const person of ['Mozilla/5.0 (Linux; Android 13; CUBOT X70) Chrome/120', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140', '', undefined]) expect(isCrawler(person), person).toBe(false)
   })
 
   it('failures count as errors or limits, not as views; files and health checks not at all', () => {

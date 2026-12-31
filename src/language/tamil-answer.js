@@ -1,4 +1,4 @@
-// "Is it in Tamil?" for one title, in words, for the page of that name (src/api/in-tamil-page.js).
+// "Dub check" for one title, in words, for the page of that name (src/api/dub-check-page.js).
 // The evidence and the rules are those of the dubs in the rows (dub-signals.js); what differs is
 // that everything that states the dub is named, not only the strongest, and that a guess is
 // never a yes.

@@ -1,4 +1,4 @@
-// The page of what is new on OTT (/new), the page "Is it in Tamil?" (/in-tamil), the server status
+// The page of what is new on OTT (/new), the page "Dub check" (/dub-check), the server status
 // page (/status), the help page (/help) and the owner page (/owner), with what they ask of the
 // server (/api/status, /api/owner/…)
 // @ts-nocheck
@@ -14,12 +14,13 @@ import { renderStatusPage, renderOwnerPage } from './status-page.js'
 import { renderHelpPage } from './help-page.js'
 import { renderHomePage } from './home-page.js'
 import { renderNewPage } from './new-page.js'
-import { renderSearchPage, renderAnswerPage, renderLaterPage, IN_TAMIL_PATH, answerPath, titleOfPath } from './in-tamil-page.js'
-import { REPORTS, saveDubReport, searchTitles, titleAnswer } from '../catalog/in-tamil.js'
+import { renderSearchPage, renderAnswerPage, renderLaterPage, DUB_CHECK_PATH, answerPath, titleOfPath } from './dub-check-page.js'
+import { listedDubs, mayBeListed, REPORTS, saveDubReport, searchTitles, titleAnswer } from '../catalog/dub-check.js'
 import { mayAskTmdb, takeTmdbLookup } from './tmdb-lookups.js'
 import { searchFold } from '../catalog/engine.js'
 import { searchText } from '../helpers.js'
 import { newOnStreaming } from '../catalog/browse.js'
+import { errorMessage } from '../db/health.js'
 import { streamingCountry } from '../catalog/streaming.js'
 import { currentScheduler } from '../worker/scheduler.js'
 import { jobRunning } from '../worker/job-lock.js'
@@ -112,10 +113,10 @@ routes.get('/new', async (c) => {
   }))
 })
 
-// "Is it in Tamil?" (src/api/in-tamil-page.js): the question and its search (/in-tamil?q=…), and a
-// page for each title (/in-tamil/film/<TMDB id>, /in-tamil/series/<TMDB id>). For people: the answers
+// "Dub check" (src/api/dub-check-page.js): the question and its search (/dub-check?q=…), and a
+// page for each title (/dub-check/film/<TMDB id>, /dub-check/series/<TMDB id>). For people: the answers
 // are given as pages only, never as data (docs/provider-register.md, Streaming Availability API)
-const inTamilPage = (c, more) => {
+const dubCheckPage = (c, more) => {
   pageHeaders(c, { shared: true })
   return {
     ...more,
@@ -123,34 +124,39 @@ const inTamilPage = (c, more) => {
     attribution: DATA_ATTRIBUTION,
     statusPage: statusPageUrl(),
     baseUrl: publicBaseUrl(c),
-    assets: { css: versionedAsset('/configure/page.css'), ownCss: versionedAsset('/pages/in-tamil.css') },
+    assets: { css: versionedAsset('/configure/page.css'), ownCss: versionedAsset('/pages/dub-check.css') },
   }
 }
+// Its address until it was called Dub check: links sent on before still work
+routes.all('/in-tamil/*', (c) => {
+  const { pathname, search } = new URL(c.req.url)
+  return c.redirect(`${DUB_CHECK_PATH}${pathname.slice('/in-tamil'.length)}${search}`, 308)
+})
 // The dubs new on streaming that something states: what to look at next
 const dubsLately = async () => (await newOnStreaming('ta')).dubbed.filter((title) => title.stated)
 const mayAskFor = (c, kind) => mayAskTmdb(null) && !takeTmdbLookup(c, null, kind)
 
-routes.get(IN_TAMIL_PATH, async (c) => {
+routes.get(DUB_CHECK_PATH, async (c) => {
   const query = searchText(c.req.query('q')).slice(0, 100)
   const search = searchFold(query) ? { query, ...await searchTitles(query, { askTmdb: mayAskFor(c, 'searchFallback') }) } : null
   const recent = search ? [] : await dubsLately()
-  return c.html(renderSearchPage(inTamilPage(c, { search, recent, indexable: !search && searchIndexing() })))
+  return c.html(renderSearchPage(dubCheckPage(c, { search, recent, indexable: !search && searchIndexing() })))
 })
 
-routes.get(`${IN_TAMIL_PATH}/:kind/:id`, async (c) => {
+routes.get(`${DUB_CHECK_PATH}/:kind/:id`, async (c) => {
   const title = titleOfPath(c.req.param('kind'), c.req.param('id'))
   if (!title) return c.notFound()
   const found = await titleAnswer(title.mediaType, title.tmdbId, { mayAsk: () => mayAskFor(c, 'metaFill') })
-  if (found?.problem && !requireUserKeys() && mayAskTmdb(null)) return c.html(renderLaterPage(inTamilPage(c, {})), 503)
+  if (found?.problem && !requireUserKeys() && mayAskTmdb(null)) return c.html(renderLaterPage(dubCheckPage(c, {})), 503)
   if (!found || found.problem) return c.notFound()
   // an answer that is no yes is not the end of the page
   const recent = ['unknown', 'no'].includes(found.answer.kind) ? await dubsLately() : []
-  return c.html(renderAnswerPage(inTamilPage(c, { found, recent, said: c.req.query('said') })))
+  return c.html(renderAnswerPage(dubCheckPage(c, { found, recent, said: c.req.query('said'), indexable: searchIndexing() && mayBeListed(found) })))
 })
 
 // "Is this wrong?": a plain form on a title's page, { says }. Only from this server's own pages: a
 // browser says where a form was sent from (Sec-Fetch-Site)
-routes.post(`${IN_TAMIL_PATH}/:kind/:id/report`, jsonBodyLimit(1024), async (c) => {
+routes.post(`${DUB_CHECK_PATH}/:kind/:id/report`, jsonBodyLimit(1024), async (c) => {
   if ((c.req.header('sec-fetch-site') ?? 'same-origin') !== 'same-origin') return c.json({ error: 'Send this from the page itself.' }, 403)
   const title = titleOfPath(c.req.param('kind'), c.req.param('id'))
   if (!title) return c.notFound()
@@ -177,8 +183,9 @@ export function homePage(c) {
 // ============ Search engines (SEARCH_INDEXING, src/api/http.js) ============
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
-// server that lets them be
-const INDEXED_PAGES = ['/', '/new', '/in-tamil', '/configure', '/collections', '/help']
+// server that lets them be: the pages below, and the ones of the dubs something states
+// (listedDubs). Addresses alone, as for any page; while the database is out of reach, those below.
+const INDEXED_PAGES = ['/', '/new', '/dub-check', '/configure', '/collections', '/help']
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
 routes.get('/robots.txt', (c) => {
@@ -186,14 +193,19 @@ routes.get('/robots.txt', (c) => {
   return c.text(`User-agent: *\nAllow: /\n${searchIndexing() ? `\nSitemap: ${publicBaseUrl(c)}/sitemap.xml\n` : ''}`)
 })
 
-routes.get('/sitemap.xml', (c) => {
+routes.get('/sitemap.xml', async (c) => {
   if (!searchIndexing()) return c.notFound()
   const base = publicBaseUrl(c)
-  c.header('Cache-Control', 'public, max-age=3600')
+  const dubs = await listedDubs().catch((error) => {
+    console.warn(`[sitemap] without the dubs: ${errorMessage(error)}`)
+    return null
+  })
+  const paths = [...INDEXED_PAGES, ...['movie', 'tv'].flatMap((type) => (dubs?.[type] ?? []).map((id) => answerPath(type, id)))]
+  c.header('Cache-Control', dubs ? 'public, max-age=3600' : 'no-store')
   c.header('Content-Type', 'application/xml; charset=utf-8')
   return c.body(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${INDEXED_PAGES.map((path) => `<url><loc>${escapeXml(base + path)}</loc></url>`).join('\n')}
+${paths.map((path) => `<url><loc>${escapeXml(base + path)}</loc></url>`).join('\n')}
 </urlset>
 `)
 })

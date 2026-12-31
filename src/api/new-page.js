@@ -5,7 +5,7 @@
 // Styled by public/configure/page.css, like every page, and public/pages/new.css.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
-import { answerPath } from './in-tamil-page.js'
+import { answerPath } from './dub-check-page.js'
 import { countryName } from '../catalog/streaming.js'
 import { NEW_DAYS } from '../catalog/browse.js'
 import { isoDate, languageInEnglish } from '../helpers.js'
@@ -23,7 +23,7 @@ function serviceList(services) {
 // Posters the first screen shows are fetched at once, the rest as the page scrolls to them
 const FIRST_POSTERS = 6
 
-// A dub leads to its answer on "Is it in Tamil?", which says where the Tamil audio is
+// A dub leads to its answer on "Dub check", which says where the Tamil audio is
 function release(title, country, index, dub) {
   const kind = title.type === 'tv' ? 'series' : 'film'
   const language = title.language === 'ta' ? '' : languageInEnglish(title.language)

@@ -1,16 +1,16 @@
-// "Is it in Tamil?" (GET /in-tamil): type a film or a series and get the answer, for anyone, without
+// "Dub check" (GET /dub-check): type a film or a series and get the answer, for anyone, without
 // the addon. One page to ask on, which also lists what was found, and one page for each title,
 // with a link of its own to send on: the answer, what it rests on, where the title streams, and a
-// form to say it is wrong. What it knows comes from src/catalog/in-tamil.js.
+// form to say it is wrong. What it knows comes from src/catalog/dub-check.js.
 // It runs no script of its own. Styled by public/configure/page.css, like every page, and
-// public/pages/in-tamil.css.
+// public/pages/dub-check.css.
 
-import { escapeHtml, pageHead, pageHeader, siteFooter } from './page-shell.js'
+import { escapeHtml, pageHead, pageHeader, scriptJson, siteFooter } from './page-shell.js'
 import { languageInEnglish } from '../helpers.js'
 
-export const IN_TAMIL_PATH = '/in-tamil'
+export const DUB_CHECK_PATH = '/dub-check'
 const KINDS = { movie: 'film', tv: 'series' }
-export const answerPath = (type, tmdbId) => `${IN_TAMIL_PATH}/${KINDS[type]}/${tmdbId}`
+export const answerPath = (type, tmdbId) => `${DUB_CHECK_PATH}/${KINDS[type]}/${tmdbId}`
 // { mediaType, tmdbId } of a title's address, or null
 export function titleOfPath(kind, id) {
   const mediaType = Object.keys(KINDS).find((type) => KINDS[type] === kind)
@@ -40,7 +40,7 @@ const about = (title) => {
 }
 
 // Also on the home page. Its look: .ask in public/configure/page.css
-export const searchForm = (query = '') => `<form class="ask" action="${IN_TAMIL_PATH}" method="get" role="search">
+export const searchForm = (query = '') => `<form class="ask" action="${DUB_CHECK_PATH}" method="get" role="search">
 <label class="visually-hidden" for="ask-q">The name of a film or series</label>
 <input class="field" type="search" id="ask-q" name="q" value="${escapeHtml(query)}" placeholder="A film or series" required maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
 <button type="submit" class="btn primary">Look it up</button>
@@ -50,7 +50,7 @@ export const searchForm = (query = '') => `<form class="ask" action="${IN_TAMIL_
 const FIRST_POSTERS = 6
 const pill = (verdict) => `<span class="verdict-pill ${verdict.look}">${verdict.short}</span>`
 const tile = (title, index, { above = '', below = '' }) => `<li>
-<a href="${answerPath(title.type, title.tmdb_id)}" rel="nofollow">
+<a href="${answerPath(title.type, title.tmdb_id)}">
 <span class="tile-poster"><img src="https://image.tmdb.org/t/p/w342${escapeHtml(title.poster)}" alt="" width="342" height="513"${index < FIRST_POSTERS ? '' : ' loading="lazy"'}></span>
 ${above}
 <span class="tile-name">${escapeHtml(title.name)}</span>
@@ -68,6 +68,13 @@ ${tiles(recent.slice(0, most), (one) => (one.audio ? { below: `<span class="tile
 </section>
 ` : '')
 
+// Other dubs like the one a page is about, each leading to its answer; '' for none
+const more = (title, alike) => (alike.length ? `<section class="wrap found" aria-labelledby="more-title">
+<h2 id="more-title">More ${title.language ? escapeHtml(languageInEnglish(title.language)) : ''} ${title.type === 'tv' ? 'series' : 'films'} dubbed into Tamil</h2>
+${tiles(alike, () => ({}))}
+</section>
+` : '')
+
 const setupBand = `<section class="band ask-add" aria-labelledby="ask-add-title">
 <div class="wrap">
 <h2 id="ask-add-title">Every Tamil dub we know, on your home screen.</h2>
@@ -79,11 +86,11 @@ const setupBand = `<section class="band ask-add" aria-labelledby="ask-add-title"
 </div>
 </section>`
 
-const frame = ({ head, body, attribution, statusPage }) => `${pageHead(head)}
+const frame = ({ head, body, data = '', attribution, statusPage }) => `${pageHead(head)}
 <body>
-${pageHeader('in-tamil')}
+${data}${pageHeader('dub-check')}
 
-<main id="main" class="in-tamil">
+<main id="main" class="dub-check">
 ${body}
 </main>
 
@@ -104,7 +111,7 @@ const MEANINGS = `<section class="wrap meanings" aria-labelledby="meanings-title
 // The page to ask on. search: null, or { query, titles, complete, close } (searchTitles); recent: the
 // dubs new on streaming (newOnStreaming) that something states, shown before anything is asked
 export function renderSearchPage({ search, recent = [], attribution, statusPage = null, baseUrl, indexable = false, assets }) {
-  const title = 'Is it in Tamil? Look up any film or series'
+  const title = 'Dub check: is it in Tamil? Look up any film or series'
   const description = 'Type a film or series and see if it has a Tamil dub: what confirms it, which streaming service in India has the Tamil audio, and an honest “we don’t know” when nothing does.'
   let body
   if (search) {
@@ -113,7 +120,7 @@ export function renderSearchPage({ search, recent = [], attribution, statusPage 
     const near = close && titles.length ? `<p class="ask-note">Nothing is called &ldquo;${escapeHtml(query)}&rdquo; here. This is the closest we have.</p>\n` : ''
     const partly = complete ? '' : `<p class="ask-note">We looked only in our own library just now, so a film may be missing. Try again in a minute.</p>\n`
     body = `<div class="wrap ask-top asked">
-<h1>Is it in Tamil?</h1>
+<h1>Dub check</h1>
 ${searchForm(query)}
 </div>
 <section class="wrap found" aria-labelledby="found-title">
@@ -124,15 +131,15 @@ ${titles.length ? '' : MEANINGS}`
   } else {
     body = `<div class="ask-open">
 <div class="wrap ask-top">
-<h1>Is it in Tamil?</h1>
-<p class="lead">Type any film or series, from any country. You get the answer, what it rests on, and where to watch it.</p>
+<h1>Dub check</h1>
+<p class="lead">Is it in Tamil? Type any film or series, from any country. You get the answer, what it rests on, and where to watch it.</p>
 ${searchForm()}
 </div>
 </div>
 ${lately(recent, 12)}${MEANINGS}
 ${setupBand}`
   }
-  return frame({ head: { title: `${search ? `${search.query}: is it in Tamil?` : title} - Seetiyo`, styles: styles(assets), description, share: { baseUrl, path: IN_TAMIL_PATH, title }, indexable, pictures: true }, body, attribution, statusPage })
+  return frame({ head: { title: `${search ? `${search.query}: is it in Tamil?` : title} - Seetiyo`, styles: styles(assets), description, share: { baseUrl, path: DUB_CHECK_PATH, title }, indexable, pictures: true }, body, attribution, statusPage })
 }
 
 // What someone who knows better can say: the opposite of the answer; both of a guess
@@ -153,10 +160,20 @@ function tellUs(title, answer, said) {
 </form>`
 }
 
+// What a search engine reads of a title's page: where it stands on this site, and which film or
+// series it is about. The answer itself is only on the page, for people.
+const pageData = ({ title, baseUrl, path }) => `<script type="application/ld+json">${scriptJson({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'BreadcrumbList', itemListElement: [['Seetiyo', '/'], ['Dub check', DUB_CHECK_PATH], [title.name, path]].map(([name, at], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${baseUrl}${at}` })) },
+    { '@type': title.type === 'tv' ? 'TVSeries' : 'Movie', name: title.name, url: `${baseUrl}${path}`, image: `https://image.tmdb.org/t/p/w500${title.poster}`, datePublished: title.released },
+  ],
+})}</script>\n`
+
 // One title's page. found: titleAnswer()'s; recent: dubs to show under it, or none; said: 'thanks'
-// or 'later' after its form was sent
-export function renderAnswerPage({ found, recent = [], said = null, country, attribution, statusPage = null, baseUrl, assets }) {
-  const { title, answer, streaming } = found
+// or 'later' after its form was sent; indexable: search engines may list it (mayBeListed)
+export function renderAnswerPage({ found, recent = [], said = null, country, attribution, statusPage = null, baseUrl, indexable = false, assets }) {
+  const { title, answer, streaming, alike = [] } = found
   const verdict = verdictOf(title, answer)
   const path = answerPath(title.type, title.tmdb_id)
   const question = `Is ${title.name} in Tamil?`
@@ -176,22 +193,26 @@ ${title.poster ? `<div class="answer-poster"><img src="https://image.tmdb.org/t/
 ${reasons.length ? `<ul class="answer-why">
 ${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('\n')}
 </ul>
-` : ''}${again}${remake}${title.unreleased ? '<p class="answer-where">It is not out yet.</p>\n' : ''}${streaming ? `<p class="answer-where">${escapeHtml(streaming)}</p>\n` : ''}<div class="answer-ways">
+` : ''}${again}${remake}${title.unreleased ? '<p class="answer-where">It is not out yet.</p>\n' : ''}${streaming ? `<p class="answer-where">${escapeHtml(streaming)}</p>\n` : ''}${title.overview ? `<p class="answer-story">${escapeHtml(title.overview)}</p>\n` : ''}<div class="answer-ways">
 <a class="btn primary" href="https://www.themoviedb.org/${title.type}/${title.tmdb_id}/watch?locale=${country}" rel="noreferrer">Where to watch</a>
 <a class="btn" href="${escapeHtml(share)}" rel="noreferrer">Send on WhatsApp</a>
 </div>
 ${tellUs(title, answer, said)}
 </div>
 </article>
-${lately(recent, 6)}${setupBand}`
+${more(title, alike)}${lately(recent, 6)}${setupBand}`
   const shared = `${question} ${verdict.shared}`
-  return frame({ head: { title: `${question} - Seetiyo`, styles: styles(assets), description: [...answer.reasons, streaming].filter(Boolean).join(' '), share: { baseUrl, path, title: shared, poster: title.poster && { url: `https://image.tmdb.org/t/p/w500${title.poster}`, alt: `Poster of ${title.name}` } }, pictures: true }, body, attribution, statusPage })
+  // a dub's page says it in the words people search with
+  const dubbed = answer.kind === 'yes'
+  const name = `${title.name}${title.year ? ` (${title.year})` : ''}`
+  const description = [...(dubbed ? [`Yes. ${title.name} (${about(title)}) is dubbed into Tamil.`] : []), ...answer.reasons, streaming].filter(Boolean).join(' ')
+  return frame({ data: indexable ? pageData({ title, baseUrl, path }) : '', head: { title: `${dubbed ? `Is ${name} Tamil dubbed? Yes` : question} - Seetiyo`, indexable, styles: styles(assets), description, share: { baseUrl, path, title: shared, poster: title.poster && { url: `https://image.tmdb.org/t/p/w500${title.poster}`, alt: `Poster of ${title.name}` } }, pictures: true }, body, attribution, statusPage })
 }
 
 // A title we don't store, and TMDB could not be asked for it
 export function renderLaterPage({ attribution, statusPage = null, assets }) {
   return frame({
-    head: { title: 'Is it in Tamil? - Seetiyo', styles: styles(assets) },
+    head: { title: 'Dub check - Seetiyo', styles: styles(assets) },
     body: `<div class="wrap ask-top asked">
 <h1>We could not look this one up just now.</h1>
 <p class="lead">Wait a minute, then load this page again, or look up another.</p>

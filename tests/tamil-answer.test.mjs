@@ -1,4 +1,4 @@
-// The answer to "Is it in Tamil?" for one title (src/language/tamil-answer.js): the same evidence
+// The answer to "Dub check" for one title (src/language/tamil-answer.js): the same evidence
 // and the same rules as its details page in the apps
 import { describe, it, expect } from 'vitest'
 import { tamilAnswer } from '../src/language/tamil-answer.js'

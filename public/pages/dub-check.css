@@ -1,7 +1,7 @@
-/* "Is it in Tamil?" (/in-tamil, src/api/in-tamil-page.js), on top of the shared styles
+/* "Dub check" (/dub-check, src/api/dub-check-page.js), on top of the shared styles
    (public/configure/page.css): one big question to type into, and on a title's page the answer as
    the largest thing on it. Gold is a yes; a dashed gold line is a guess, a plain line not known. */
-.in-tamil + .site-foot { margin-top: 0; }
+.dub-check + .site-foot { margin-top: 0; }
 .ask-open { background: radial-gradient(ellipse 70% 120% at 18% 0%, var(--glow), transparent 70%); }
 .ask-top { padding-top: 36px; }
 .ask-open .ask-top { padding-bottom: 40px; }
@@ -64,6 +64,7 @@
 .answer-why li { padding: 9px 0; border-top: 1px solid var(--line); text-wrap: pretty; }
 .answer-why li:last-child { border-bottom: 1px solid var(--line); }
 .answer-where { margin-top: 16px; color: var(--muted); max-width: 40em; }
+.answer-story { margin-top: 16px; max-width: 40em; text-wrap: pretty; }
 .answer-ways { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .answer-ways .btn { min-height: 48px; padding: 0 20px; }
 .tell { margin-top: 32px; max-width: 40em; }

@@ -1,4 +1,4 @@
-// What the page "Is it in Tamil?" looks up (src/api/in-tamil-page.js): the films and series that
+// What the page "Dub check" looks up (src/api/dub-check-page.js): the films and series that
 // have a name (searchTitles), what is known about one of them (titleAnswer), and what visitors
 // say is wrong (saveDubReport; the owner page lists it, src/api/owner-titles.js). The answers
 // themselves: src/language/tamil-answer.js.
@@ -8,6 +8,7 @@
 
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
+import { derivedValue } from '../db/derived.js'
 import { hiddenKeys, hideKey, isHidden } from '../db/corrections.js'
 import { dubDetections, dubReports, titles, titleStreaming } from '../db/schema.js'
 import { errorMessage } from '../db/health.js'
@@ -28,7 +29,7 @@ const yearOf = (date) => Number((date || '').slice(0, 4)) || null
 const checkOf = (row) => (row.signals && !(row.signals.unchecked && !('owner_dub' in row.signals)) ? { score: row.score, signals: row.signals } : null)
 const shownTitle = (row) => ({
   id: titleId(row.media_type, row.tmdb_id), type: row.media_type, tmdb_id: row.tmdb_id, name: row.title, original_name: row.original_title,
-  year: yearOf(row.release_date), language: row.tmdb_language, poster: row.poster_path, unreleased: !row.release_date || row.release_date > isoDate(),
+  year: yearOf(row.release_date), language: row.tmdb_language, poster: row.poster_path, released: row.release_date || null, unreleased: !row.release_date || row.release_date > isoDate(),
 })
 
 // A name without what people leave out or write another way: "The Fast and the Furious" is
@@ -93,7 +94,7 @@ async function closestTitles(name) {
     ) near WHERE close >= ${CLOSE} ORDER BY round(close::numeric, 1) DESC, popularity DESC NULLS LAST, id LIMIT ${CLOSEST}`)
     return rows.map((row) => ({ ...shownTitle(row), answer: tamilAnswer(row, checkOf(row)) })).filter((one) => one.answer)
   } catch (error) {
-    console.warn(`[in-tamil] no close names: ${errorMessage(error)}`)
+    console.warn(`[dub-check] no close names: ${errorMessage(error)}`)
     return []
   }
 }
@@ -123,7 +124,7 @@ async function titlesNamed(query, { askTmdb = false, year = null } = {}) {
     try {
       return (await tmdbMatches(query, mediaType, { pages: 1 })).results
     } catch (error) {
-      console.warn(`[in-tamil] TMDB search unavailable: ${error.message}`)
+      console.warn(`[dub-check] TMDB search unavailable: ${error.message}`)
       complete = false
       return []
     }
@@ -154,7 +155,7 @@ async function storedTitle(id) {
   const [row] = await db.select({
     tmdb_id: titles.tmdb_id, media_type: titles.media_type, title: titles.title, original_title: titles.original_title,
     release_date: titles.release_date, poster_path: titles.poster_path, tmdb_language: titles.tmdb_language, is_adult: titles.is_adult,
-    score: dubDetections.score, signals: dubDetections.signals, ...streamingColumns(),
+    overview: titles.overview, vote_count: titles.vote_count, score: dubDetections.score, signals: dubDetections.signals, ...streamingColumns(),
   }).from(titles)
     .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
     .leftJoin(titleStreaming, eq(titleStreaming.title_id, titles.id))
@@ -165,7 +166,7 @@ async function storedTitle(id) {
 // The title's dub check, waited for a few seconds: a slower one goes on by itself. Whether it is done.
 async function checked(mediaType, tmdbId) {
   const check = background(detectTitleDub(mediaType, tmdbId).then(() => true, (error) => {
-    console.warn(`[in-tamil] check of ${titleId(mediaType, tmdbId)} failed: ${error.message}`)
+    console.warn(`[dub-check] check of ${titleId(mediaType, tmdbId)} failed: ${error.message}`)
     return false
   }))
   let timer
@@ -175,7 +176,40 @@ async function checked(mediaType, tmdbId) {
   return done
 }
 
-// One title and its answer: { title: shownTitle, answer, streaming: its line or null }; null when
+// ============ The pages search engines may list ============
+
+// Those of the dubs something states (statesDub, as tamilAnswer's yes), of titles that are out and
+// have a poster. An estimate is never among them: what a search engine shows is read as a fact.
+const said = (key) => sql`d.signals->>${key} = 'true'`
+const listedSql = () => sql`(t.is_adult IS NOT TRUE AND t.tmdb_language IS DISTINCT FROM 'ta' AND COALESCE(t.poster_path, '') <> ''
+  AND COALESCE(t.release_date, '') <> '' AND t.release_date <= ${isoDate()}
+  AND COALESCE(d.signals->>'owner_dub', '') <> 'false'
+  AND (${said('owner_dub')} OR (${said('adult')} IS NOT TRUE AND jsonb_typeof(d.signals->'tamil_remake') IS DISTINCT FROM 'object'))
+  AND (${sql.join(['owner_dub', 'listed_dub', 'wikipedia_tamil_dub', 'tamil_release'].map(said), sql` OR `)}
+    OR COALESCE(d.signals->>'audio_tamil', '') <> '' OR COALESCE(d.signals->>'stated_dub', '') <> ''))`
+export const mayBeListed = ({ title, answer }) => answer.kind === 'yes' && Boolean(title.poster) && !title.unreleased
+
+// { movie: [TMDB id], tv: [TMDB id] }, the best known first, for the sitemap. Kept as a derived value.
+export const listedDubs = () => derivedValue('listed-dubs:ta', async () => {
+  const { rows } = await db.execute(sql`SELECT t.media_type, jsonb_agg(t.tmdb_id ORDER BY COALESCE(t.vote_count, 0) DESC, t.id) AS ids
+    FROM titles t JOIN dub_detections d ON d.id = t.id WHERE ${listedSql()} GROUP BY t.media_type`)
+  return { movie: [], tv: [], ...Object.fromEntries(rows.map((row) => [row.media_type, row.ids])) }
+})
+
+// Other such dubs of the same language and kind: the next best known after this one, and after the
+// last of them the first again, so that every page is reached from another
+const ALIKE = 6
+async function dubsLike(row) {
+  const place = sql`(COALESCE(t.vote_count, 0), t.id)`
+  const { rows } = await db.execute(sql`SELECT t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language
+    FROM titles t JOIN dub_detections d ON d.id = t.id
+    WHERE t.media_type = ${row.media_type} AND t.tmdb_language = ${row.tmdb_language} AND t.tmdb_id <> ${row.tmdb_id} AND ${listedSql()}
+    ORDER BY ${place} < (${row.vote_count || 0}, ${titleId(row.media_type, row.tmdb_id)}) DESC, ${place} DESC LIMIT ${ALIKE}`)
+  return rows.map(shownTitle)
+}
+
+// One title and its answer: { title: shownTitle and its overview, answer, streaming: its line or
+// null, alike: other dubs like it, for one that may be listed }; null when
 // there is none to show (TMDB doesn't know it; adult; hidden). mayAsk(): called once, before
 // TMDB is asked for anything, and says whether it may be; when it may not, or TMDB fails, a title
 // we don't store gives { problem: true }, and one we do its answer from what is known.
@@ -189,7 +223,7 @@ export async function titleAnswer(mediaType, tmdbId, { mayAsk = () => true } = {
     try {
       row = await TMDBService.getTitleByTmdbId(tmdbId, mediaType)
     } catch (error) {
-      console.warn(`[in-tamil] ${id} could not be fetched: ${errorMessage(error)}`)
+      console.warn(`[dub-check] ${id} could not be fetched: ${errorMessage(error)}`)
       return { problem: true }
     }
     // TMDBService keeps what it fetched for a while: a title hidden since is still among it
@@ -200,7 +234,9 @@ export async function titleAnswer(mediaType, tmdbId, { mayAsk = () => true } = {
     row = await storedTitle(id) ?? row
   }
   const answer = tamilAnswer(row, checkOf(row))
-  return answer && { title: shownTitle(row), answer, streaming: streamingLineOf(row) }
+  if (!answer) return null
+  const found = { title: { ...shownTitle(row), overview: row.overview || null }, answer, streaming: streamingLineOf(row) }
+  return { ...found, alike: mayBeListed(found) ? await dubsLike(row) : [] }
 }
 
 // ============ What visitors say is wrong ============

@@ -2,12 +2,12 @@
 // set it up, or change a setup made before. The top fills the window: a film from this
 // server's best known and newest behind the words, named beside them (public/home/home.js). Then
 // a line on the library, live from this server; one of its rows, as an app shows it; the search of
-// "Is it in Tamil?", to try something before setting anything up; the apps Seetiyo works in, and
+// "Dub check", to try something before setting anything up; the apps Seetiyo works in, and
 // where to get them; where the name comes from; and short answers to the first questions, with the button again.
 // Styled by public/configure/page.css, like every page.
 
 import { escapeHtml, pageHead, pageHeader, siteFooter, siteName } from './page-shell.js'
-import { searchForm } from './in-tamil-page.js'
+import { searchForm } from './dub-check-page.js'
 import { ALL_CATALOGS } from '../catalog/engine.js'
 
 // The rows whose films take turns behind the top of the page, this server's own: the newest,
@@ -64,8 +64,8 @@ ${pageHeader('home')}
 
 <section class="wrap try" aria-labelledby="try-title">
 <div>
-<h2 id="try-title">Is it in Tamil?</h2>
-<p class="lead">Look up any film or series, with or without an app. Or see <a href="/new">what is new on&nbsp;OTT</a>.</p>
+<h2 id="try-title">Dub check</h2>
+<p class="lead">Is it in Tamil? Look up any film or series, with or without an app. Or see <a href="/new">what is new on&nbsp;OTT</a>.</p>
 </div>
 ${searchForm()}
 </section>

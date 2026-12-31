@@ -1,12 +1,12 @@
 // The library as the owner page shows it: every stored title, found by name, kind, language and
 // year (ownerTitles); everything stored about one of them (ownerTitle); what visitors said of the
-// answers on the page "Is it in Tamil?" (ownerReports); and the owner's corrections to it
+// answers on the page "Dub check" (ownerReports); and the owner's corrections to it
 // (correctTitle; src/db/corrections.js says how they are kept).
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { allCorrections, deleteCorrection, dubKey, hideKey, remakeKey, saveCorrection } from '../db/corrections.js'
 import { catalogResults, titles } from '../db/schema.js'
-import { forgetDubReports } from '../catalog/in-tamil.js'
+import { forgetDubReports } from '../catalog/dub-check.js'
 import { ALL_CATALOGS, dubLabel } from '../catalog/engine.js'
 import { titleStreamingLine } from '../catalog/streaming.js'
 import { explainDub, recordDubChanges, shownSql } from '../language/dub-changes.js'
@@ -165,7 +165,7 @@ const correctionsOf = (made, title) => [...made.values()].filter((row) => row.ti
 // Every correction, newest first
 export const ownerCorrections = async () => [...(await allCorrections()).values()].sort((a, b) => b.made_at - a.made_at)
 
-// What visitors said is wrong on the page "Is it in Tamil?" (dub_reports), the last first, each with
+// What visitors said is wrong on the page "Dub check" (dub_reports), the last first, each with
 // what the title is here now: [{ title_id, title, year, media_type, says, count, last_at, kind }].
 // dismiss: a title's id, whose reports are dropped first.
 const REPORTS_AT_MOST = 100

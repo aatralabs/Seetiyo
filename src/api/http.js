@@ -35,7 +35,7 @@ export const rateLimiters = {
   findCode: createSharedRateLimiter({ name: 'findCode', limit: 20, windowMs: 60 * 60_000 }),
   // "Check my link" on the status page: each may ask TMDB about the link's key
   linkCheck: createRateLimiter({ name: 'linkCheck', limit: 30, windowMs: 60 * 60_000 }),
-  // "Is this wrong?" on the page "Is it in Tamil?", per client: each is a count in the database
+  // "Is this wrong?" on the page "Dub check", per client: each is a count in the database
   dubReport: createSharedRateLimiter({ name: 'dubReport', limit: 10, windowMs: 60 * 60_000 }),
   // Wrong owner codes, per client: always counted, like wrong edit codes
   ownerCode: createSharedRateLimiter({ name: 'ownerCode', limit: 10, windowMs: 60 * 60_000 }),

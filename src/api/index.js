@@ -40,7 +40,7 @@ const app = new Hono()
 // Counted for the owner page's statistics (usage.js): first, so it sees every answer as sent
 app.use('*', async (c, next) => {
   await next()
-  countRequest(c.req.method, c.req.path, c.res.status)
+  countRequest(c.req.method, c.req.path, c.res.status, c.req.header('user-agent'))
   if (ON_CLOUDFLARE && usageDue()) background(writeUsage())
 })
 // What apps read (manifests, rows, details, collections, covers) is open to every origin, for
