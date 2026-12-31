@@ -133,9 +133,9 @@ export function requestCounts(method, path, status, { crawler = false } = {}) {
     area = 'new'
     if (ok) counts.push(['new_page', ''])
   } else if (path === '/dub-check' || path.startsWith('/dub-check/')) {
-    // what was asked is never kept: only that the page, or an answer, was opened
+    // what was asked is never kept: only that the page (or a list on it), or an answer, was opened
     area = 'in_tamil'
-    if (ok && method === 'GET') counts.push([path === '/dub-check' ? 'in_tamil_page' : 'in_tamil_answer', ''])
+    if (ok && method === 'GET') counts.push([/^\/dub-check\/(?:film|series)\//.test(path) ? 'in_tamil_answer' : 'in_tamil_page', ''])
   } else if (rest === '/status' || rest.startsWith('/api/status') || rest === '/help') {
     area = 'status'
   } else if (rest === '/owner' || rest.startsWith('/api/owner')) {

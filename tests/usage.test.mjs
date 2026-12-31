@@ -44,6 +44,7 @@ describe('what a request counts as', () => {
   it('a robot reading a page is no visit', () => {
     expect(requestCounts('GET', '/dub-check/film/5', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_answer', '']])
     expect(requestCounts('GET', '/dub-check/film/5', 200, { crawler: true })).toEqual([['request', 'in_tamil'], ['crawled', 'in_tamil']])
+    expect(requestCounts('GET', '/dub-check/korean-series', 200)).toEqual([['request', 'in_tamil'], ['in_tamil_page', '']])
     expect(requestCounts('GET', '/dub-check/film/5', 404, { crawler: true })).toEqual([['request', 'in_tamil']])
     expect(requestCounts('GET', '/catalog/movie/ta_latest.json', 200, { crawler: true })).toEqual([['request', 'rows'], ['row', 'ta_latest']])
     for (const robot of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0)', 'WhatsApp/2.23.20.0', 'Baiduspider/2.0']) expect(isCrawler(robot), robot).toBe(true)

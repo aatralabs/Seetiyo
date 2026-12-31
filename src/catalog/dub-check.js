@@ -196,6 +196,26 @@ export const listedDubs = () => derivedValue('listed-dubs:ta', async () => {
   return { movie: [], tv: [], ...Object.fromEntries(rows.map((row) => [row.media_type, row.ids])) }
 })
 
+// Those dubs as lists, one for each language and kind that has LIST_MIN or more: [{ type, language,
+// count }], films before series, the longest first. Kept as a derived value.
+const LIST_MIN = 10
+export const LIST_PAGE = 60
+export const dubLists = () => derivedValue('dub-lists:ta', async () => {
+  const { rows } = await db.execute(sql`SELECT t.media_type AS type, t.tmdb_language AS language, count(*)::int AS count
+    FROM titles t JOIN dub_detections d ON d.id = t.id WHERE ${listedSql()} AND t.tmdb_language IS NOT NULL
+    GROUP BY 1, 2 HAVING count(*) >= ${LIST_MIN} ORDER BY t.media_type, count(*) DESC, t.tmdb_language`)
+  return rows
+})
+
+// The titles on one page of a list (1 is the first), the best known first
+export async function dubsOfList({ type, language }, page = 1) {
+  const { rows } = await db.execute(sql`SELECT t.tmdb_id, t.media_type, t.title, t.original_title, t.release_date, t.poster_path, t.tmdb_language
+    FROM titles t JOIN dub_detections d ON d.id = t.id
+    WHERE t.media_type = ${type} AND t.tmdb_language = ${language} AND ${listedSql()}
+    ORDER BY COALESCE(t.vote_count, 0) DESC, t.id LIMIT ${LIST_PAGE} OFFSET ${(page - 1) * LIST_PAGE}`)
+  return rows.map(shownTitle)
+}
+
 // Other such dubs of the same language and kind: the next best known after this one, and after the
 // last of them the first again, so that every page is reached from another
 const ALIKE = 6

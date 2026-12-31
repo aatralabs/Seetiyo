@@ -14,8 +14,8 @@ import { renderStatusPage, renderOwnerPage } from './status-page.js'
 import { renderHelpPage } from './help-page.js'
 import { renderHomePage } from './home-page.js'
 import { renderNewPage } from './new-page.js'
-import { renderSearchPage, renderAnswerPage, renderLaterPage, DUB_CHECK_PATH, answerPath, titleOfPath } from './dub-check-page.js'
-import { listedDubs, mayBeListed, REPORTS, saveDubReport, searchTitles, titleAnswer } from '../catalog/dub-check.js'
+import { renderSearchPage, renderAnswerPage, renderLaterPage, renderListPage, DUB_CHECK_PATH, answerPath, listOfPath, listPath, namedLists, titleOfPath } from './dub-check-page.js'
+import { dubLists, dubsOfList, listedDubs, LIST_PAGE, mayBeListed, REPORTS, saveDubReport, searchTitles, titleAnswer } from '../catalog/dub-check.js'
 import { mayAskTmdb, takeTmdbLookup } from './tmdb-lookups.js'
 import { searchFold } from '../catalog/engine.js'
 import { searchText } from '../helpers.js'
@@ -139,8 +139,19 @@ const mayAskFor = (c, kind) => mayAskTmdb(null) && !takeTmdbLookup(c, null, kind
 routes.get(DUB_CHECK_PATH, async (c) => {
   const query = searchText(c.req.query('q')).slice(0, 100)
   const search = searchFold(query) ? { query, ...await searchTitles(query, { askTmdb: mayAskFor(c, 'searchFallback') }) } : null
-  const recent = search ? [] : await dubsLately()
-  return c.html(renderSearchPage(dubCheckPage(c, { search, recent, indexable: !search && searchIndexing() })))
+  const [recent, lists] = search ? [[], []] : await Promise.all([dubsLately(), dubLists()])
+  return c.html(renderSearchPage(dubCheckPage(c, { search, recent, lists, indexable: !search && searchIndexing() })))
+})
+
+// A list of dubs by language, sixty titles to a page: /dub-check/korean-series?page=2
+routes.get(`${DUB_CHECK_PATH}/:list`, async (c) => {
+  const lists = await dubLists()
+  const list = listOfPath(lists, c.req.param('list'))
+  const page = Number(c.req.query('page') ?? 1)
+  const pages = list && Math.ceil(list.count / LIST_PAGE)
+  if (!list || !Number.isInteger(page) || page < 1 || page > pages) return c.notFound()
+  const titles = await dubsOfList(list, page)
+  return c.html(renderListPage(dubCheckPage(c, { list, page, pages, titles, lists, indexable: searchIndexing() })))
 })
 
 routes.get(`${DUB_CHECK_PATH}/:kind/:id`, async (c) => {
@@ -151,7 +162,7 @@ routes.get(`${DUB_CHECK_PATH}/:kind/:id`, async (c) => {
   if (!found || found.problem) return c.notFound()
   // an answer that is no yes is not the end of the page
   const recent = ['unknown', 'no'].includes(found.answer.kind) ? await dubsLately() : []
-  return c.html(renderAnswerPage(dubCheckPage(c, { found, recent, said: c.req.query('said'), indexable: searchIndexing() && mayBeListed(found) })))
+  return c.html(renderAnswerPage(dubCheckPage(c, { found, recent, lists: found.alike.length ? await dubLists() : [], said: c.req.query('said'), indexable: searchIndexing() && mayBeListed(found) })))
 })
 
 // "Is this wrong?": a plain form on a title's page, { says }. Only from this server's own pages: a
@@ -183,8 +194,8 @@ export function homePage(c) {
 // ============ Search engines (SEARCH_INDEXING, src/api/http.js) ============
 // Every page may be fetched, so a search engine sees each page's own "noindex"; the sitemap
 // names only the pages that may be listed, at this server's own address, and only on a
-// server that lets them be: the pages below, and the ones of the dubs something states
-// (listedDubs). Addresses alone, as for any page; while the database is out of reach, those below.
+// server that lets them be: the pages below, the lists of dubs by language, and the pages of
+// the dubs something states (listedDubs). Addresses alone, as for any page; while the database is out of reach, those below.
 const INDEXED_PAGES = ['/', '/new', '/dub-check', '/configure', '/collections', '/help']
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch])
 
@@ -196,11 +207,11 @@ routes.get('/robots.txt', (c) => {
 routes.get('/sitemap.xml', async (c) => {
   if (!searchIndexing()) return c.notFound()
   const base = publicBaseUrl(c)
-  const dubs = await listedDubs().catch((error) => {
+  const [dubs, lists] = await Promise.all([listedDubs(), dubLists()]).catch((error) => {
     console.warn(`[sitemap] without the dubs: ${errorMessage(error)}`)
-    return null
+    return [null, []]
   })
-  const paths = [...INDEXED_PAGES, ...['movie', 'tv'].flatMap((type) => (dubs?.[type] ?? []).map((id) => answerPath(type, id)))]
+  const paths = [...INDEXED_PAGES, ...namedLists(lists).map((list) => listPath(list)), ...['movie', 'tv'].flatMap((type) => (dubs?.[type] ?? []).map((id) => answerPath(type, id)))]
   c.header('Cache-Control', dubs ? 'public, max-age=3600' : 'no-store')
   c.header('Content-Type', 'application/xml; charset=utf-8')
   return c.body(`<?xml version="1.0" encoding="UTF-8"?>

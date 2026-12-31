@@ -373,6 +373,67 @@ describe('the pages search engines may list', () => {
   })
 })
 
+describe('the lists of dubs by language', () => {
+  // Zulu films enough for a second page, and series too few for a list
+  const FILMS = Array.from({ length: 62 }, (_, i) => ({ n: 996100 + i, title: `Qyzzo Zulu ${i}`, language: 'zu', votes: 1000 - i }))
+  const SHOWS = Array.from({ length: 9 }, (_, i) => ({ n: 996200 + i, title: `Qyzzo Zulu show ${i}`, type: 'tv', language: 'zu', votes: 5 }))
+  const NOT = { n: 996190, title: 'Qyzzo Zulu guess', language: 'zu', votes: 9000 }
+  const numbers = [...FILMS, ...SHOWS, NOT].map((title) => title.n)
+  const links = (html) => [...html.matchAll(/<a href="\/dub-check\/film\/(\d+)">/g)].map((m) => Number(m[1]))
+  beforeAll(async () => {
+    await db.insert(titles).values([...FILMS, ...SHOWS, NOT].map((title) => ({ ...row(title), vote_count: title.votes })))
+    await db.insert(dubDetections).values([...FILMS, ...SHOWS, NOT].map((title) => ({ id: idOf(title.n, title.type), tmdb_id: title.n, media_type: title.type || 'movie', score: 0.99, signals: title === NOT ? INDIAN : { ...INDIAN, listed_dub: true }, model_version: 'test' })))
+    await forgetDerivedValues()
+  })
+  afterAll(async () => {
+    await db.delete(dubDetections).where(inArray(dubDetections.tmdb_id, numbers))
+    await db.delete(titles).where(inArray(titles.tmdb_id, numbers))
+    await forgetDerivedValues()
+  })
+
+  it('name the dubs something states, the best known first, sixty to a page', async () => {
+    const { status, html } = await page('/dub-check/zulu-films')
+    expect(status).toBe(200)
+    expect(html).toContain('<h1>Zulu films dubbed into Tamil</h1>')
+    expect(links(html)).toEqual(FILMS.slice(0, 60).map((title) => title.n))
+    expect(html).toContain('href="/dub-check/zulu-films?page=2"')
+    const second = (await page('/dub-check/zulu-films?page=2')).html
+    expect(links(second)).toEqual([996160, 996161])
+    expect(second).toContain('href="/dub-check/zulu-films"')
+    expect(second).not.toContain('page=3')
+  })
+
+  it('are pages of their own for search engines, each with its title, summary and address', async () => {
+    process.env.SEARCH_INDEXING = 'on'
+    const { html } = await page('/dub-check/zulu-films?page=1')
+    expect(html).toContain('<title>Zulu films dubbed into Tamil - Seetiyo</title>')
+    expect(html).toContain('<link rel="canonical" href="http://localhost/dub-check/zulu-films">')
+    expect(html).toContain('<meta name="robots" content="index, follow">')
+    expect(html).toContain('<meta name="description" content="62 Tamil dubbed Zulu films, the best known first: Qyzzo Zulu 0, Qyzzo Zulu 1, Qyzzo Zulu 2 and more. Each with what confirms its dub and where it streams.">')
+    const second = (await page('/dub-check/zulu-films?page=2')).html
+    expect(second).toContain('<title>Zulu films dubbed into Tamil, page 2 - Seetiyo</title>')
+    expect(second).toContain('<link rel="canonical" href="http://localhost/dub-check/zulu-films?page=2">')
+    const sitemap = await (await app.request('/sitemap.xml')).text()
+    expect(sitemap).toContain('<loc>http://localhost/dub-check/zulu-films</loc>')
+    expect(sitemap).not.toContain('zulu-series')
+    delete process.env.SEARCH_INDEXING
+    expect((await page('/dub-check/zulu-films')).html).toContain('<meta name="robots" content="noindex, nofollow">')
+  })
+
+  it('are reached from Dub check and from each of their titles', async () => {
+    const home = (await page()).html
+    expect(home).toMatch(/<a href="\/dub-check\/zulu-films">Zulu <span[^>]*>62<\/span><\/a>/)
+    expect(home).not.toContain('zulu-series')
+    expect((await page('/dub-check/film/996105')).html).toContain('<a class="text-link" href="/dub-check/zulu-films">See all 62</a>')
+    // too few for a list: the title's page has no link to one
+    expect((await page('/dub-check/series/996200')).html).not.toContain('zulu-series')
+  })
+
+  it('are none for few titles, a language nobody knows or a page past the last', async () => {
+    for (const path of ['zulu-series', 'klingon-films', 'zulu', 'films', 'zulu-films?page=3', 'zulu-films?page=0', 'zulu-films?page=x']) expect((await page(`/dub-check/${path}`)).status, path).toBe(404)
+  })
+})
+
 describe('what visitors say is wrong', () => {
   it('is counted for the title, with nothing about who said it, and thanked for', async () => {
     const path = `/dub-check/film/${GUESS}`

@@ -23,7 +23,7 @@
 
 .found { padding-top: 40px; }
 /* nothing under it but the foot of the page */
-:is(.found, .meanings):last-child { padding-bottom: 56px; }
+:is(.found, .meanings, .languages):last-child { padding-bottom: 56px; }
 .title-tiles { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 10px; }
 .title-tiles a { display: flex; flex-direction: column; color: var(--text); text-decoration: none; border-radius: 12px; outline-offset: 4px; }
 .tile-poster { display: block; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
@@ -38,6 +38,23 @@
   .tile-name { font-size: var(--fs-sm); }
   .tile-where, .tile-about { font-size: var(--fs-xs); }
 }
+
+.see-all { margin-top: 18px; }
+
+/* the lists by language: names in rows that fill the width, each with how many it has */
+.languages { padding-top: 40px; }
+.languages h2 { font-family: var(--display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1.12; letter-spacing: -.01em; }
+.language-lists { display: grid; gap: 28px; margin-top: 18px; }
+.language-lists h3 { font-size: var(--fs-md); font-weight: 650; color: var(--muted); }
+.language-lists ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); column-gap: 20px; }
+.language-lists a { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 650; text-decoration: none; }
+.language-lists a[aria-current] { border-bottom: 2px solid var(--accent); }
+.list-count { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .language-lists a:hover { color: var(--link); border-bottom-color: var(--accent); } }
+.list-top h1 { font-size: clamp(2.2rem, 1.5rem + 3vw, 4rem); max-width: 16em; text-wrap: balance; }
+.list-found { padding-top: 12px; }
+.list-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 32px; color: var(--muted); }
+.list-pages .btn { min-height: 48px; padding: 0 22px; }
 
 .ask-again { padding-top: 16px; }
 .ask-again .ask { margin-top: 0; }
@@ -83,7 +100,9 @@
   .ask-top { padding-top: 72px; }
   .ask-open .ask-top { padding-bottom: 64px; }
   .asked { padding-top: 44px; }
-  .meanings { padding-top: 56px; }
+  .meanings, .languages { padding-top: 56px; }
+  .language-lists { grid-template-columns: 1fr 1fr; gap: 56px; }
+  .list-found { padding-top: 16px; }
   .meanings dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 24px; }
   .found { padding-top: 48px; }
   .title-tiles { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 34px 20px; }

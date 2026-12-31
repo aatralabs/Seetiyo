@@ -17,6 +17,18 @@ export function titleOfPath(kind, id) {
   return mediaType && /^[1-9]\d{0,8}$/.test(id) ? { mediaType, tmdbId: Number(id) } : null
 }
 
+// The lists of dubs by language (dubLists): "Korean dramas and series" at /dub-check/korean-series.
+// A few have the name people look for them by.
+const LIST_NAMES = { 'movie:en': 'Hollywood and other English films', 'tv:ja': 'Anime and other Japanese series', 'tv:ko': 'Korean dramas and series' }
+const SHORT_NAMES = { 'tv:ja': 'Anime, Japanese' }
+const kindsOf = (type) => (type === 'tv' ? 'series' : 'films')
+const listName = ({ type, language }) => LIST_NAMES[`${type}:${language}`] ?? `${languageInEnglish(language)} ${kindsOf(type)}`
+const listSlug = ({ type, language }) => `${languageInEnglish(language).toLowerCase().replace(/[^a-z]+/g, '-')}-${kindsOf(type)}`
+export const listPath = (list, page = 1) => `${DUB_CHECK_PATH}/${listSlug(list)}${page > 1 ? `?page=${page}` : ''}`
+// The lists that have a page: those of a language with a name
+export const namedLists = (lists) => lists.filter((list) => languageInEnglish(list.language))
+export const listOfPath = (lists, slug) => namedLists(lists).find((list) => listSlug(list) === slug) ?? null
+
 // Each answer (src/language/tamil-answer.js): in full on a title's page, in a word under a poster,
 // in a shared link's title, and how sure it is (its look: yes, maybe or open)
 const VERDICTS = {
@@ -68,12 +80,34 @@ ${tiles(recent.slice(0, most), (one) => (one.audio ? { below: `<span class="tile
 </section>
 ` : '')
 
-// Other dubs like the one a page is about, each leading to its answer; '' for none
-const more = (title, alike) => (alike.length ? `<section class="wrap found" aria-labelledby="more-title">
-<h2 id="more-title">More ${title.language ? escapeHtml(languageInEnglish(title.language)) : ''} ${title.type === 'tv' ? 'series' : 'films'} dubbed into Tamil</h2>
+// Other dubs like the one a page is about, each leading to its answer; '' for none. list: the list
+// they are from, or null
+const more = (title, alike, list) => (alike.length ? `<section class="wrap found" aria-labelledby="more-title">
+<h2 id="more-title">More ${title.language ? escapeHtml(languageInEnglish(title.language)) : ''} ${kindsOf(title.type)} dubbed into Tamil</h2>
 ${tiles(alike, () => ({}))}
-</section>
+${list ? `<p class="see-all"><a class="text-link" href="${listPath(list)}">See all ${list.count.toLocaleString('en-IN')}</a></p>\n` : ''}</section>
 ` : '')
+
+// The way to every list, films and series apart; '' for none. current: the one being shown
+const byLanguage = (lists, current = null) => {
+  const named = namedLists(lists)
+  const column = (type, heading) => {
+    const own = named.filter((list) => list.type === type)
+    return own.length ? `<div>
+<h3>${heading}</h3>
+<ul>
+${own.map((list) => `<li><a href="${listPath(list)}"${list === current ? ' aria-current="page"' : ''}>${escapeHtml(SHORT_NAMES[`${list.type}:${list.language}`] ?? languageInEnglish(list.language))} <span class="list-count">${list.count.toLocaleString('en-IN')}</span></a></li>`).join('\n')}
+</ul>
+</div>
+` : ''
+  }
+  return named.length ? `<section class="wrap languages" aria-labelledby="languages-title">
+<h2 id="languages-title">Tamil dubs by language</h2>
+<div class="language-lists">
+${column('movie', 'Films')}${column('tv', 'Series')}</div>
+</section>
+` : ''
+}
 
 const setupBand = `<section class="band ask-add" aria-labelledby="ask-add-title">
 <div class="wrap">
@@ -110,7 +144,7 @@ const MEANINGS = `<section class="wrap meanings" aria-labelledby="meanings-title
 
 // The page to ask on. search: null, or { query, titles, complete, close } (searchTitles); recent: the
 // dubs new on streaming (newOnStreaming) that something states, shown before anything is asked
-export function renderSearchPage({ search, recent = [], attribution, statusPage = null, baseUrl, indexable = false, assets }) {
+export function renderSearchPage({ search, recent = [], lists = [], attribution, statusPage = null, baseUrl, indexable = false, assets }) {
   const title = 'Dub check: is it in Tamil? Look up any film or series'
   const description = 'Type a film or series and see if it has a Tamil dub: what confirms it, which streaming service in India has the Tamil audio, and an honest “we don’t know” when nothing does.'
   let body
@@ -136,10 +170,33 @@ ${titles.length ? '' : MEANINGS}`
 ${searchForm()}
 </div>
 </div>
-${lately(recent, 12)}${MEANINGS}
+${lately(recent, 12)}${byLanguage(lists)}${MEANINGS}
 ${setupBand}`
   }
   return frame({ head: { title: `${search ? `${search.query}: is it in Tamil?` : title} - Seetiyo`, styles: styles(assets), description, share: { baseUrl, path: DUB_CHECK_PATH, title }, indexable, pictures: true }, body, attribution, statusPage })
+}
+
+// One page of a list. titles: dubsOfList()'s; lists: every list, this one among them
+export function renderListPage({ list, page, pages, titles, lists, attribution, statusPage = null, baseUrl, indexable = false, assets }) {
+  const name = `${listName(list)} dubbed into Tamil`
+  const path = listPath(list, page)
+  const title = `${name}${page > 1 ? `, page ${page}` : ''}`
+  const description = `${list.count.toLocaleString('en-IN')} Tamil dubbed ${listName(list)}, the best known first: ${titles.slice(0, 3).map((one) => one.name).join(', ')} and more. Each with what confirms its dub and where it streams.`
+  const step = (to, words, rel) => (to >= 1 && to <= pages ? `<a class="btn" href="${listPath(list, to)}" rel="${rel}">${words}</a>` : '')
+  const body = `<div class="wrap ask-top list-top">
+<p><a class="text-link" href="${DUB_CHECK_PATH}">Dub check</a></p>
+<h1>${escapeHtml(name)}</h1>
+<p class="lead">${list.count.toLocaleString('en-IN')} titles whose Tamil dub a source confirms, the best known first. Open one to see which source, and where it streams.</p>
+</div>
+<section class="wrap found list-found" aria-label="${escapeHtml(title)}">
+${tiles(titles, () => ({}))}
+${pages > 1 ? `<nav class="list-pages" aria-label="Pages of this list">${step(page - 1, 'Previous', 'prev')}<span>Page ${page} of ${pages}</span>${step(page + 1, 'Next', 'next')}</nav>\n` : ''}</section>
+${byLanguage(lists, list)}${setupBand}`
+  return frame({
+    data: indexable ? `<script type="application/ld+json">${scriptJson({ '@context': 'https://schema.org', ...breadcrumbs(baseUrl, [[listName(list), listPath(list)]]) })}</script>\n` : '',
+    head: { title: `${title} - Seetiyo`, indexable, styles: styles(assets), description, share: { baseUrl, path, title }, pictures: true },
+    body, attribution, statusPage,
+  })
 }
 
 // What someone who knows better can say: the opposite of the answer; both of a guess
@@ -160,20 +217,27 @@ function tellUs(title, answer, said) {
 </form>`
 }
 
+// Where a page under Dub check stands on this site, for search engines
+const breadcrumbs = (baseUrl, below) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [['Seetiyo', '/'], ['Dub check', DUB_CHECK_PATH], ...below].map(([name, at], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${baseUrl}${at}` })),
+})
+
 // What a search engine reads of a title's page: where it stands on this site, and which film or
 // series it is about. The answer itself is only on the page, for people.
-const pageData = ({ title, baseUrl, path }) => `<script type="application/ld+json">${scriptJson({
+const pageData = ({ title, list, baseUrl, path }) => `<script type="application/ld+json">${scriptJson({
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'BreadcrumbList', itemListElement: [['Seetiyo', '/'], ['Dub check', DUB_CHECK_PATH], [title.name, path]].map(([name, at], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${baseUrl}${at}` })) },
+    breadcrumbs(baseUrl, [...(list ? [[listName(list), listPath(list)]] : []), [title.name, path]]),
     { '@type': title.type === 'tv' ? 'TVSeries' : 'Movie', name: title.name, url: `${baseUrl}${path}`, image: `https://image.tmdb.org/t/p/w500${title.poster}`, datePublished: title.released },
   ],
 })}</script>\n`
 
-// One title's page. found: titleAnswer()'s; recent: dubs to show under it, or none; said: 'thanks'
+// One title's page. lists: dubLists()'s, for the one it is in; found: titleAnswer()'s; recent: dubs to show under it, or none; said: 'thanks'
 // or 'later' after its form was sent; indexable: search engines may list it (mayBeListed)
-export function renderAnswerPage({ found, recent = [], said = null, country, attribution, statusPage = null, baseUrl, indexable = false, assets }) {
+export function renderAnswerPage({ found, recent = [], lists = [], said = null, country, attribution, statusPage = null, baseUrl, indexable = false, assets }) {
   const { title, answer, streaming, alike = [] } = found
+  const list = namedLists(lists).find((one) => one.type === title.type && one.language === title.language) ?? null
   const verdict = verdictOf(title, answer)
   const path = answerPath(title.type, title.tmdb_id)
   const question = `Is ${title.name} in Tamil?`
@@ -200,13 +264,13 @@ ${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('\n')}
 ${tellUs(title, answer, said)}
 </div>
 </article>
-${more(title, alike)}${lately(recent, 6)}${setupBand}`
+${more(title, alike, list)}${lately(recent, 6)}${setupBand}`
   const shared = `${question} ${verdict.shared}`
   // a dub's page says it in the words people search with
   const dubbed = answer.kind === 'yes'
   const name = `${title.name}${title.year ? ` (${title.year})` : ''}`
   const description = [...(dubbed ? [`Yes. ${title.name} (${about(title)}) is dubbed into Tamil.`] : []), ...answer.reasons, streaming].filter(Boolean).join(' ')
-  return frame({ data: indexable ? pageData({ title, baseUrl, path }) : '', head: { title: `${dubbed ? `Is ${name} Tamil dubbed? Yes` : question} - Seetiyo`, indexable, styles: styles(assets), description, share: { baseUrl, path, title: shared, poster: title.poster && { url: `https://image.tmdb.org/t/p/w500${title.poster}`, alt: `Poster of ${title.name}` } }, pictures: true }, body, attribution, statusPage })
+  return frame({ data: indexable ? pageData({ title, list, baseUrl, path }) : '', head: { title: `${dubbed ? `Is ${name} Tamil dubbed? Yes` : question} - Seetiyo`, indexable, styles: styles(assets), description, share: { baseUrl, path, title: shared, poster: title.poster && { url: `https://image.tmdb.org/t/p/w500${title.poster}`, alt: `Poster of ${title.name}` } }, pictures: true }, body, attribution, statusPage })
 }
 
 // A title we don't store, and TMDB could not be asked for it
