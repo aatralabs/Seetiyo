@@ -23,6 +23,9 @@ const hooks = {
   purgeCached: async () => {},
   // Clears its answers that carry any of these tags (src/worker/edge-tags.js), after a correction
   purgeTags: async () => {},
+  // (tmdbId, fetchedAt) => a series' episode list as fetched at that time, out of a cache every
+  // visitor shares (src/worker/episode-cache.js); null where there is none: the database is read
+  keptEpisodes: null,
 }
 
 export function setRuntime(overrides) {
@@ -35,3 +38,4 @@ export const background = (promise) => hooks.background(promise)
 export const edgeCaching = () => hooks.edgeCache
 export const purgeCached = (pathPrefixes) => hooks.purgeCached(pathPrefixes)
 export const purgeTags = (tags) => hooks.purgeTags(tags)
+export const keptEpisodes = () => hooks.keptEpisodes

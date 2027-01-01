@@ -6,8 +6,9 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { dubDetections, remakeLinks, titleDetails, titles, titleStreaming } from '../db/schema.js'
-import { keptColumns, keptDetails } from '../tmdb/details-store.js'
+import { keptColumns, keptDetails, leftOutVideos } from '../tmdb/details-store.js'
 import { titleId } from '../helpers.js'
+import { edgeCaching } from '../runtime.js'
 import { streamingColumns, streamingCountry, streamingLineOf } from './streaming.js'
 
 const TITLE_COLUMNS = {
@@ -53,15 +54,18 @@ const REMAKES = sql`CASE WHEN ${titles.media_type} = 'movie' THEN (
 
 // An episode list stored in more bytes than this (a daily show with thousands of episodes: up to
 // some MB as text) is left out of the page's read. TMDBService.getSeriesVideos then reads it, and
-// only in a process that does not have it in memory.
+// only in a process that does not have it in memory. On Cloudflare every list is left out: there
+// it is read once for everyone (src/worker/episode-cache.js).
 const LONG_LIST_BYTES = 100_000
-const longList = sql`COALESCE(pg_column_size(${titleDetails.videos}) > ${LONG_LIST_BYTES}, false)`
+const leftOut = () => (edgeCaching()
+  ? sql`(${titleDetails.videos} IS NOT NULL)`
+  : sql`COALESCE(pg_column_size(${titleDetails.videos}) > ${LONG_LIST_BYTES}, false)`)
 
 // The stored title with this TMDB id or IMDb id (films and series are numbered separately, so
 // mediaType, 'movie' or 'tv', is part of either), or null:
 //   { title, extras, videos, detection, remakes, streamingLine() }
-//   extras, videos: { value, fresh, fetchedAt }, or null when none are kept; videos undefined when
-//     the list is a long one, not read here
+//   extras, videos: { value, fresh, fetchedAt }, or null when none are kept; videos with read()
+//     and no value when the list was left out
 //   detection: { score, signals } or null
 // Never answered from a cache in front of the database (keptColumns calls now()), so a title
 // stored a moment ago is found.
@@ -74,8 +78,8 @@ export async function readTitlePage({ tmdbId, imdbId, mediaType }) {
     ...streamingColumns(country),
     ...keptColumns('extras'),
     ...keptColumns('videos'),
-    videos_text: sql`CASE WHEN NOT ${longList} THEN ${titleDetails.videos}::text END`,
-    videos_long: longList,
+    videos_text: sql`CASE WHEN NOT ${leftOut()} THEN ${titleDetails.videos}::text END`,
+    videos_left_out: leftOut(),
     remakes: REMAKES,
   })
     .from(titles)
@@ -88,7 +92,7 @@ export async function readTitlePage({ tmdbId, imdbId, mediaType }) {
   return {
     title: row.title,
     extras: keptDetails(row, 'extras'),
-    videos: row.videos_long ? undefined : keptDetails(row, 'videos'),
+    videos: row.videos_left_out ? leftOutVideos(row.title.tmdb_id, { fresh: row.videos_fresh, fetchedAt: row.videos_fetched_at }) : keptDetails(row, 'videos'),
     detection: row.dub_score === null ? null : { score: row.dub_score, signals: row.dub_signals },
     remakes: row.remakes ?? [],
     streamingLine: () => streamingLineOf(row, country),

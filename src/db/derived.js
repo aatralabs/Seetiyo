@@ -97,6 +97,29 @@ async function checkRevision({ now = false } = {}) {
   await readRevisionSoon()
 }
 
+// Whether a stored value may be used: worked out under this revision, less than a day ago and
+// after this process last forgot them (one from the future was stored before a clock was put
+// back: not to be trusted)
+function usable(updatedAt, madeUnder, revision) {
+  if (!updatedAt || madeUnder !== revision) return false
+  const at = new Date(updatedAt).getTime()
+  const age = Date.now() - at
+  return age >= 0 && age < STORED_MS && at > forgottenAt
+}
+
+// A part of the value kept under key, picked in the database, so that a long list of which a
+// request needs a few entries is not sent whole: a hosted database counts what it sends.
+// pick: SQL that makes the part from the stored row (value -> 'value' is the value itself).
+// undefined when nothing that may be used is kept: derivedValue then works it out and keeps it.
+export async function keptPart(key, pick) {
+  const readAt = Date.now()
+  const { rows: [row] } = await db.execute(sql`SELECT ${revisionSql} AS revision, (value ->> 'revision')::bigint AS made_under, updated_at, ${pick} AS part
+    FROM (SELECT 1) one LEFT JOIN derived_values ON key = ${key} WHERE ${latestOnly}`)
+  const revision = Number(row.revision)
+  seeRevision(revision, readAt)
+  return usable(row.updated_at, Number(row.made_under), revision) ? row.part : undefined
+}
+
 // The value kept under key, or build()'s, kept for next time. build must return plain JSON.
 export async function derivedValue(key, build) {
   if (memory.get(key) !== undefined) {
@@ -135,12 +158,9 @@ export async function derivedValue(key, build) {
     const forgottenMeanwhile = generation !== begun
     seeRevision(revision, readAt)
     const startedIn = forgottenMeanwhile ? NaN : generation
-    const row = rows[0].updated_at ? { value: rows[0].value, updatedAt: new Date(rows[0].updated_at) } : null
-    const age = row ? Date.now() - row.updatedAt.getTime() : Infinity
     let value
-    // (a value from the future is one stored before a clock was put back: not to be trusted)
-    if (row && row.value?.revision === revision && age >= 0 && age < STORED_MS && row.updatedAt.getTime() > forgottenAt) {
-      value = row.value.value
+    if (usable(rows[0].updated_at, rows[0].value?.revision, revision)) {
+      value = rows[0].value.value
     } else {
       value = await build()
       // the library changed while this was worked out: give it, but do not keep it

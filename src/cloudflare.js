@@ -14,6 +14,7 @@ import { shortErrorMessage, surviveLostConnections } from './db/health.js'
 import { setRuntime } from './runtime.js'
 import { startScheduledUpdate } from './worker/github-updates.js'
 import { clearEdgeCacheIfDue, EDGE_CHECK_CRON, isEdgeCheck, answerEdgeCheck, checkEdgeCacheThroughSelf } from './worker/edge-cache.js'
+import { answerEpisodes, askEpisodes } from './worker/episode-cache.js'
 import publicEtags from './generated/public-files.json' with { type: 'json' }
 
 // Each request's own database connection, late work and Cloudflare context
@@ -36,6 +37,7 @@ setRuntime({
   edgeCache: true,
   purgeCached: (pathPrefixes) => purge({ pathPrefixes }),
   purgeTags: (tags) => purge({ tags }),
+  keptEpisodes: (tmdbId, fetchedAt) => askEpisodes(requests.getStore()?.ctx.exports?.episodeLists, tmdbId, fetchedAt),
 })
 setDatabase(() => requests.getStore().database())
 
@@ -68,6 +70,12 @@ async function withDatabase(env, ctx, work) {
       return opened.pool.end()
     }))
   }
+}
+
+// An inner part of the Worker, which only the Worker itself can ask (ctx.exports): the episode
+// lists, kept for everyone by the cache in front of it (src/worker/episode-cache.js)
+export const episodeLists = {
+  fetch: (request, env, ctx) => withDatabase(env, ctx, () => answerEpisodes(request)),
 }
 
 export default {

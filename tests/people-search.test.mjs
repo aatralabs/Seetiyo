@@ -1,13 +1,13 @@
 // Search by a person's name: their films and series are found, in English or Tamil letters, and
 // a search for a title still gives its titles first
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import app from '../src/api/index.js'
 import { CatalogEngine } from '../src/catalog/engine.js'
 import { nameSounds } from '../src/catalog/name-sound.js'
-import { peopleNamed } from '../src/catalog/people-search.js'
+import { meantBy, peopleNamed } from '../src/catalog/people-search.js'
 import { STAR_NAMES } from '../src/catalog/star-names.js'
-import { db } from '../src/db/index.js'
-import { forgetDerivedValues } from '../src/db/derived.js'
+import { db, pool } from '../src/db/index.js'
+import { derivedValue, forgetDerivedValues } from '../src/db/derived.js'
 import { titles, languageClassifications, people, titlePeople } from '../src/db/schema.js'
 import { clearClassifications } from './setup/fixtures.mjs'
 
@@ -159,5 +159,39 @@ describe('search by a person', () => {
     const all = await page(0)
     expect(all.slice(0, 6)).toEqual(await found('vijay'))
     expect((await page(2)).slice(0, 4)).toEqual(all.slice(2, 6))
+  })
+})
+
+describe('who a search may mean is picked in the database', () => {
+  // [person, how well known, names by sound], best known first, as the list is kept: the first 600
+  // count as well known, and the others are found by the whole name alone
+  const names = ['visay|talapati visay', 'a r rahman|ala raka rahman', 'sivakartikeyan', 'yuvan sankar rasa', 'sankar', 'surya', 's s surya', 'anirut ravisantar']
+  const list = Array.from({ length: 1500 }, (_, index) => [5000 + index, 3000 - index,
+    names[index] ?? (index === 700 ? ['Rare Person', 'Other Rare'].map((name) => nameSounds(name).join(' ')).join('|') : index === 701 ? 'visay' : `filler${index} someone${index}`)])
+  beforeAll(async () => {
+    await forgetDerivedValues()
+    await derivedValue('searched-people', async () => list)
+  })
+  afterAll(forgetDerivedValues)
+
+  it.each(['Vijay', 'thalapathy vijay', 'ar rahman', 'rahman', 'ala rahman', 'siva', 'sivakarthi', 'karthikeyan', 'shankar', 'yuvan raja', 'raja yuvan', 'suriya', 'rare person', 'rare', 'other rare', 'anirudh', 'someone5', 'nobody at all', '100%', "o'neil_"])('%s: the same people as from the whole list', async (query) => {
+    expect(await peopleNamed(query)).toEqual(meantBy([...list.entries()], query))
+  })
+
+  it('finds them at all: the star, a part of a name, and someone little known by the whole name only', async () => {
+    // (and a namesake, by the whole name)
+    expect(await peopleNamed('Vijay')).toEqual({ ids: [5000, 5701], clear: true })
+    expect((await peopleNamed('yuvan raja')).ids).toEqual([5003])
+    expect((await peopleNamed('other rare')).ids).toEqual([5700])
+    expect(await peopleNamed('rare')).toBeNull()
+  })
+
+  it('the list itself is not sent', async () => {
+    const asked = vi.spyOn(pool, 'query')
+    await peopleNamed('vijay')
+    const answers = await Promise.all(asked.mock.results.map(({ value }) => value))
+    asked.mockRestore()
+    expect(answers).toHaveLength(1)
+    expect(JSON.stringify(answers[0].rows).length).toBeLessThan(1000)
   })
 })

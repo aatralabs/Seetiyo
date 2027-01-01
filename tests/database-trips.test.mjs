@@ -124,7 +124,7 @@ describe('the page of a stored title is read in one trip', () => {
     expect(again.result.meta.videos).toEqual(videos)
     expect(again.made).toHaveLength(1)
     // the page's own read never carries it
-    expect((await CatalogEngine.storedPage('tt9980020', 'series')).videos).toBeUndefined()
+    expect((await CatalogEngine.storedPage('tt9980020', 'series')).videos.text).toBeUndefined()
   })
 
   // (text that does not compress: what counts for a long one is the stored size)

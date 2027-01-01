@@ -674,9 +674,15 @@ const TMDBService = {
     const { value, stale } = await dedupe(`videos:${tmdbId}`, async () => {
       const cached = await cache.get(cacheKey)
       if (cached) return { value: cached }
-      const kept = read !== undefined ? read : await storedVideos(tmdbId).catch(() => null)
-      const age = kept ? Date.now() - kept.fetchedAt?.getTime() : NaN
-      if (!kept || (!kept.fresh && !(age < STALE_VIDEOS_MS))) return { value: await ask() }
+      const stored = () => storedVideos(tmdbId).catch(() => null)
+      const ageOf = (list) => Date.now() - list.fetchedAt?.getTime()
+      const usable = (list) => Boolean(list) && (list.fresh || ageOf(list) < STALE_VIDEOS_MS)
+      let kept = read !== undefined ? read : await stored()
+      // one the page's read left out is read now that it is of use (or, when another has taken
+      // its place since, the one there is now)
+      if (usable(kept) && kept.read) kept = await kept.read().catch(() => null) ?? await stored()
+      if (!usable(kept)) return { value: await ask() }
+      const age = ageOf(kept)
       const fresh = kept.fresh || (kept.text.length > HUGE_LIST_CHARS && age < HUGE_VIDEOS_MS)
       const videos = kept.text.length > LONG_LIST_CHARS ? new JsonText(kept.text) : kept.value
       if (fresh) await cache.set(cacheKey, videos, 3600)

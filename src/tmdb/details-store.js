@@ -14,7 +14,9 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { titles, titleDetails } from '../db/schema.js'
+import { errorMessage } from '../db/health.js'
 import { titleId } from '../helpers.js'
+import { keptEpisodes } from '../runtime.js'
 import { REFRESH_AFTER_DAYS } from './storage-limit.js'
 
 const DAY_MS = 24 * 60 * 60_000
@@ -71,15 +73,14 @@ export const keptColumns = (kind) => ({
   [`${kind}_fresh`]: sql`COALESCE(${titleDetails[`${kind}_fresh_until`]} > now(), false)`,
   [`${kind}_fetched_at`]: titleDetails[`${kind}_fetched_at`],
 })
-export function keptDetails(row, kind) {
-  const text = row?.[`${kind}_text`]
+export const keptDetails = (row, kind) => keptText(row?.[`${kind}_text`], { fresh: row?.[`${kind}_fresh`], fetchedAt: row?.[`${kind}_fetched_at`] })
+function keptText(text, when) {
   if (!text || text === 'null') return null
   let value
   return {
     get value() { return value ??= JSON.parse(text) },
     text,
-    fresh: row[`${kind}_fresh`],
-    fetchedAt: row[`${kind}_fetched_at`],
+    ...when,
   }
 }
 
@@ -92,6 +93,32 @@ async function stored(kind, mediaType, tmdbId) {
 // null when nothing is. Out of date is fresh: false
 export const storedExtras = (mediaType, tmdbId) => stored('extras', mediaType, tmdbId)
 export const storedVideos = (tmdbId) => stored('videos', 'tv', tmdbId)
+
+// An episode list a page's read left out: when it was fetched, and read(), which reads it, or
+// gives null when another has taken its place. Out of the cache every visitor shares where there
+// is one (on Cloudflare), else out of the database.
+export const leftOutVideos = (tmdbId, when) => ({
+  ...when,
+  read: async () => keptText(await sharedEpisodes(tmdbId, when.fetchedAt), when),
+})
+async function sharedEpisodes(tmdbId, fetchedAt) {
+  const ask = keptEpisodes()
+  if (!ask) return storedEpisodes(tmdbId, fetchedAt)
+  try {
+    return await ask(tmdbId, fetchedAt)
+  } catch (error) {
+    console.warn(`[details] the shared episodes of tv/${tmdbId} could not be had: ${errorMessage(error)}`)
+    return storedEpisodes(tmdbId, fetchedAt)
+  }
+}
+
+// The JSON text of a series' episode list as fetched at that time (a Date, to the millisecond),
+// or null when that one is not kept
+export async function storedEpisodes(tmdbId, fetchedAt) {
+  const [row] = await db.select({ text: sql`${titleDetails.videos}::text` }).from(titleDetails)
+    .where(and(eq(titleDetails.title_id, titleId('tv', tmdbId)), sql`date_trunc('milliseconds', ${titleDetails.videos_fetched_at}) = ${fetchedAt.toISOString()}::timestamptz`)).limit(1)
+  return row?.text ?? null
+}
 
 // Keeps what was fetched, until ms from now, with the time it was fetched (tx: a transaction to
 // write in). A title not stored yet keeps nothing: there is no title for the row to belong to.

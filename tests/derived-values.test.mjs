@@ -1,10 +1,10 @@
 // Values worked out from the whole library (src/db/derived.js): one worked out while the
 // library changed is given but not kept, in this process or in another one
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
-import { eq, inArray } from 'drizzle-orm'
-import { db } from '../src/db/index.js'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { db, pool } from '../src/db/index.js'
 import { derivedValues } from '../src/db/schema.js'
-import { derivedValue, forgetDerived, forgetDerivedValues, REVISION_KEY } from '../src/db/derived.js'
+import { derivedValue, forgetDerived, forgetDerivedValues, keptPart, REVISION_KEY } from '../src/db/derived.js'
 
 const KEY = 'test:derived-race'
 const OTHER_KEY = 'test:derived-race-2'
@@ -25,6 +25,42 @@ afterAll(async () => {
   vi.restoreAllMocks()
   await db.delete(derivedValues).where(inArray(derivedValues.key, [KEY, OTHER_KEY]))
   await otherDatabase.pool.end()
+})
+
+describe('a part of a kept value', () => {
+  const wanted = sql`(SELECT jsonb_agg(each) FROM jsonb_array_elements(value -> 'value') each WHERE each ->> 'name' = ${'wanted'})`
+  const list = [{ name: 'wanted', n: 1 }, ...Array.from({ length: 500 }, (_, n) => ({ name: `other ${n}`, text: 'x'.repeat(100) }))]
+
+  it('is picked in the database: the whole value is not sent', async () => {
+    await forgetDerivedValues()
+    await derivedValue(KEY, async () => list)
+    const asked = vi.spyOn(pool, 'query')
+    expect(await keptPart(KEY, wanted)).toEqual([{ name: 'wanted', n: 1 }])
+    const answers = await Promise.all(asked.mock.results.map(({ value }) => value))
+    asked.mockRestore()
+    expect(answers).toHaveLength(1)
+    expect(JSON.stringify(answers[0].rows).length).toBeLessThan(500)
+  })
+
+  it('is undefined when nothing is kept, or what is kept is from before a rebuild or a day old', async () => {
+    await forgetDerivedValues()
+    expect(await keptPart(KEY, wanted)).toBeUndefined()
+    await derivedValue(KEY, async () => list)
+    expect(await keptPart(KEY, wanted)).toHaveLength(1)
+    await db.update(derivedValues).set({ updated_at: new Date(Date.now() - 25 * 60 * 60_000) }).where(eq(derivedValues.key, KEY))
+    expect(await keptPart(KEY, wanted)).toBeUndefined()
+    await db.update(derivedValues).set({ updated_at: new Date() }).where(eq(derivedValues.key, KEY))
+    await db.update(derivedValues).set({ value: sql`to_jsonb((${derivedValues.value} #>> '{}')::bigint + 1)` }).where(eq(derivedValues.key, REVISION_KEY))
+    expect(await keptPart(KEY, wanted)).toBeUndefined()
+  })
+
+  it('reading one sees a rebuild by another process, so what is in memory from before it is not used', async () => {
+    await forgetDerivedValues()
+    await derivedValue(KEY, async () => ({ n: 'old' }))
+    await other.forgetDerivedValues()
+    await keptPart(OTHER_KEY, sql`value`)
+    expect(await derivedValue(KEY, async () => ({ n: 'new' }))).toEqual({ n: 'new' })
+  })
 })
 
 describe('derived values', () => {

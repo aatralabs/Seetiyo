@@ -2,7 +2,8 @@
 // engine's search then counts their films and series as matches (engine.js).
 //
 // - Everyone with MIN_TITLES stored titles is kept as one derived value (src/db/derived.js):
-//   their names by sound (name-sound.js), best known first. A search reads that list, no table.
+//   their names by sound (name-sound.js), best known first. The database picks from that list
+//   the few a search may mean (possible): the whole of it, hundreds of KB, is never sent.
 // - A whole name counts as much as a title that starts with the words ("clear"). A part of a
 //   name ("anirudh") or its start ("rajini") counts less, so that a search for a title keeps
 //   its titles first.
@@ -12,11 +13,12 @@
 
 import { sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
-import { derivedValue } from '../db/derived.js'
+import { derivedValue, keptPart } from '../db/derived.js'
 import { titles, languageClassifications, people, titlePeople } from '../db/schema.js'
 import { nameSounds } from './name-sound.js'
 import { STAR_NAMES } from './star-names.js'
 
+const LIST = 'searched-people'
 const MIN_TITLES = 3
 // How many of them count as well known
 const KNOWN = 600
@@ -34,7 +36,7 @@ const MIN_START = 5
 // known first: a lead counts in full, the tenth name of a cast a tenth, and a much-watched
 // title more than an obscure one; Tamil titles ten times, as Tamil people are looked for here
 function searchedPeople() {
-  return derivedValue('searched-people', async () => {
+  return derivedValue(LIST, async () => {
     const { rows } = await db.execute(sql`
       SELECT p.id, p.name, sum((ln(2 + COALESCE(t.vote_count, 0)) / (CASE WHEN tp.role = 'cast' THEN 1 + tp.position ELSE 1 END)
         * (CASE WHEN c.tamil_audio = 'original' THEN 10 ELSE 1 END))::numeric)::float AS known
@@ -70,14 +72,35 @@ function closeness(sounds, asked, joined) {
   return best
 }
 
+// The entries of the list a search may mean, as [place in the list, entry]: no one meantBy finds
+// is missing, and it decides. Someone well known is one whose names hold the search's sound or
+// all its words; anyone else has it as a whole name.
+async function possible(asked, joined) {
+  const names = sql`replace(person ->> 2, ' ', '')`
+  const some = await keptPart(LIST, sql`(
+    SELECT COALESCE(jsonb_agg(jsonb_build_array(at - 1, person) ORDER BY at), '[]')
+    FROM jsonb_array_elements(value -> 'value') WITH ORDINALITY list(person, at)
+    WHERE CASE WHEN at <= ${KNOWN}
+      THEN position(${joined} IN ${names}) > 0 OR (${sql.join(asked.map((word) => sql`position(${word} IN person ->> 2) > 0`), sql` AND `)})
+      ELSE position(${`|${joined}|`} IN '|' || ${names} || '|') > 0 END)`)
+  return some ?? [...(await searchedPeople()).entries()]
+}
+
 // The people a search means: { ids, clear }, best first; clear when it is the whole name of a
 // well-known person. null for none.
 export async function peopleNamed(query) {
   const asked = nameSounds(query)
   const joined = asked.join('')
+  return joined.length < MIN_SOUND ? null : meantBy(await possible(asked, joined), query)
+}
+
+// The same, from entries of the list, each with its place in it
+export function meantBy(entries, query) {
+  const asked = nameSounds(query)
+  const joined = asked.join('')
   if (joined.length < MIN_SOUND) return null
   const found = []
-  for (const [index, [id, known, names]] of (await searchedPeople()).entries()) {
+  for (const [index, [id, known, names]] of entries) {
     const fit = index < KNOWN ? Math.max(...names.split('|').map((each) => closeness(each, asked, joined)))
       : names.split('|').some((each) => each.replaceAll(' ', '') === joined) ? 3 : 0
     if (fit) found.push({ id, fit, worth: known * WORTH[fit], isKnown: index < KNOWN })
