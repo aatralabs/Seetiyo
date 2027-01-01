@@ -107,7 +107,8 @@ describe('"Hide adult titles" preference', () => {
     expect(passesUserFilters({ is_adult: null }, 'ta_latest', { hide_adult: true })).toBe(true)
     expect(passesUserFilters({ is_adult: true }, 'ta_latest', {})).toBe(true)
 
-    const year = new Date().getFullYear()
+    // last year's films are in the row too, and out on every day the tests run
+    const year = new Date().getFullYear() - 1
     await db.insert(titles).values([
       { id: ids[0], tmdb_id: 993101, title: 'Adult Film', media_type: 'movie', tmdb_language: 'ta', release_date: `${year}-01-02`, poster_path: '/a.jpg', is_adult: true },
       { id: ids[1], tmdb_id: 993102, title: 'Family Film', media_type: 'movie', tmdb_language: 'ta', release_date: `${year}-01-03`, poster_path: '/b.jpg', is_adult: false },

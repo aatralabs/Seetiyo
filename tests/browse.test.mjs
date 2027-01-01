@@ -29,7 +29,8 @@ const TITLES = [
   [996004, 'movie', 'Old Classic', '1965-05-05', ['Drama'], 50, 8, [[LEGEND, 'cast', 0], [NAMESAKE, 'cast', 1]]],
   [996005, 'movie', 'Not Out Yet', '2999-01-01', ['Action'], 0, 0, [[STAR, 'cast', 0]]],
   [996006, 'movie', 'Adult Film', '2024-02-02', ['Drama', 'Romance'], 5, 4, [[COMEDIAN, 'cast', 0], [NAMESAKE, 'cast', 1]], { is_adult: true }],
-  [996007, 'movie', 'New Hit', `${THIS_YEAR}-01-10`, ['Comedy'], 500, 7, [[STAR, 'cast', 0], [COMEDIAN, 'cast', 1], [DIRECTOR, 'director', 0], [OTHER_COMPOSER, 'composer', 0]]],
+  // the first day of the year, so that it is out on every day the tests run
+  [996007, 'movie', 'New Hit', `${THIS_YEAR}-01-01`, ['Comedy'], 500, 7, [[STAR, 'cast', 0], [COMEDIAN, 'cast', 1], [DIRECTOR, 'director', 0], [OTHER_COMPOSER, 'composer', 0]]],
   // never listed: a short film, a Hindi film, and a Tamil one whose classification is not verified
   [996010, 'movie', 'Short Film', '2020-01-01', ['Action'], 3, 8, [[STAR, 'cast', 0], [DIRECTOR, 'director', 0]], { runtime: 12 }],
   [996008, 'movie', 'Hindi Film', '2020-01-01', ['Action'], 999, 8, [[STAR, 'cast', 0]], { tmdb_language: 'hi', tamil_audio: 'unknown', is_verified: false }],
