@@ -15,7 +15,7 @@
 // year first, and the birthday lists go star by star.
 
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm'
-import { db } from '../db/index.js'
+import { db, latestOnly } from '../db/index.js'
 import { derivedValue, forgetDerived } from '../db/derived.js'
 import { titles, languageClassifications, people, titlePeople, streamingProviders, titleStreaming, dubDetections } from '../db/schema.js'
 import { LanguageState } from '../language/index.js'
@@ -193,6 +193,9 @@ function facetCondition({ media, facet, value }) {
   return sql`EXISTS (SELECT 1 FROM ${titlePeople} WHERE ${titlePeople.title_id} = ${titles.id} AND ${titlePeople.person_id} = ${value} AND ${inArray(titlePeople.role, roles)})`
 }
 
+// The reads of a list are never answered from a cache in front of the database (latestOnly): what
+// they give may be kept for hours for everyone (src/worker/shared-answers.js)
+
 // One page of a list, as poster previews. Best known first: by number of TMDB votes, which
 // puts the films everyone has seen ahead of this week's releases (the Latest and Popular
 // rows are where those are). Festival releases go year by year, the latest first, and best
@@ -209,7 +212,7 @@ async function listTitles(spec, { skip = 0, limit = 20, prefs = {} } = {}) {
   const readPrefs = spec.facet === 'year' ? { ...prefs, min_year: null } : prefs
   const rows = await db.select(PREVIEW_COLUMNS).from(titles)
     .innerJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
-    .where(and(...conditions, ...userFilterConditions(null, readPrefs)))
+    .where(and(...conditions, ...userFilterConditions(null, readPrefs), latestOnly))
     .orderBy(...(spec.facet === 'festival' ? [sql`left(${titles.release_date}, 4) DESC`] : []), sql`COALESCE(${titles.vote_count}, 0) DESC`, sql`COALESCE(${titles.popularity}, 0) DESC`, titles.tmdb_id, titles.id)
     .limit(Math.min(Math.max(limit, 1), 100))
     .offset(Math.max(skip, 0))
@@ -293,7 +296,7 @@ async function birthdayListing(spec, span, prefs, today) {
   const credits = await db.select({ person_id: titlePeople.person_id, id: titles.id, votes: titles.vote_count, weight: creditWeight.mapWith(Number) }).from(titlePeople)
     .innerJoin(titles, eq(titles.id, titlePeople.title_id))
     .innerJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
-    .where(and(inArray(titlePeople.person_id, stars.map((star) => star.id)), inArray(titlePeople.role, EVERY_ROLE), ...eligibleConditions(spec), ...userFilterConditions(null, prefs)))
+    .where(and(inArray(titlePeople.person_id, stars.map((star) => star.id)), inArray(titlePeople.role, EVERY_ROLE), ...eligibleConditions(spec), ...userFilterConditions(null, prefs), latestOnly))
     .groupBy(titlePeople.person_id, titles.id)
   credits.sort((a, b) => b.weight - a.weight || (b.votes ?? 0) - (a.votes ?? 0) || a.id.localeCompare(b.id))
   const filmsOf = new Map()
@@ -399,7 +402,7 @@ async function streamingTitleIds(spec, prefs, { skip = 0, limit = 20 } = {}) {
     .leftJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
     .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
     .innerJoin(titleStreaming, eq(titleStreaming.title_id, titles.id))
-    .where(and(...eligibleConditions(spec), onService, ...userFilterConditions(null, prefs)))
+    .where(and(...eligibleConditions(spec), onService, ...userFilterConditions(null, prefs), latestOnly))
     .orderBy(sql`${day} DESC`, sql`coalesce(${titles.popularity}, 0) DESC`, sql`${titles.id} COLLATE "C"`)
     .limit(Math.min(Math.max(limit, 1), 100))
     .offset(Math.max(skip, 0))
@@ -503,11 +506,17 @@ export function streamingOffered(language = 'ta', audio = 'original') {
 async function findStreamingOffered(language, audio, country) {
   const [providers, rows] = await Promise.all([
     db.select({ id: streamingProviders.id, name: streamingProviders.name, logo_path: streamingProviders.logo_path }).from(streamingProviders).orderBy(streamingProviders.id),
-    db.select({ media_type: titles.media_type, services: sql`${titleStreaming.providers} -> ${country}::text` }).from(titles)
+    // counted by the database: how many titles of each kind are on the same providers
+    db.select({
+      media_type: titles.media_type,
+      ids: sql`ARRAY(SELECT id::int FROM jsonb_object_keys(${titleStreaming.providers} -> ${country}::text) AS provider(id) ORDER BY 1)`,
+      titles: sql`count(*)::int`,
+    }).from(titles)
       .leftJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
       .leftJoin(dubDetections, eq(dubDetections.id, titles.id))
       .innerJoin(titleStreaming, eq(titleStreaming.title_id, titles.id))
-      .where(and(...eligibleConditions({ language, media: 'x', audio }), sql`jsonb_typeof(${titleStreaming.providers} -> ${country}::text) = 'object'`)),
+      .where(and(...eligibleConditions({ language, media: 'x', audio }), sql`jsonb_typeof(${titleStreaming.providers} -> ${country}::text) = 'object'`))
+      .groupBy(sql`1`, sql`2`),
   ])
   const groups = serviceGroups(providers)
   const keyOfProvider = new Map()
@@ -516,18 +525,17 @@ async function findStreamingOffered(language, audio, country) {
   const counts = new Map() // service key -> { movies, series }
   const titlesOfProvider = new Map() // provider id -> number of titles
   for (const row of rows) {
-    const ids = Object.keys(row.services || {}).map(Number)
-    if (ids.length === 0) continue
+    if (row.ids.length === 0) continue
     const kind = row.media_type === 'tv' ? 'series' : 'movies'
-    all[kind] += 1
+    all[kind] += row.titles
     const keys = new Set()
-    for (const id of ids) {
-      titlesOfProvider.set(id, (titlesOfProvider.get(id) || 0) + 1)
+    for (const id of row.ids) {
+      titlesOfProvider.set(id, (titlesOfProvider.get(id) || 0) + row.titles)
       if (keyOfProvider.has(id)) keys.add(keyOfProvider.get(id))
     }
     for (const key of keys) {
       const count = counts.get(key) || { movies: 0, series: 0 }
-      count[kind] += 1
+      count[kind] += row.titles
       counts.set(key, count)
     }
   }
@@ -581,7 +589,7 @@ export function clearBrowseCache() {
 
 // Genres that have titles, in TMDB's (alphabetical) order
 async function genreOptions(catalog) {
-  const rows = await db.select({ genres: titles.genres }).from(titles)
+  const rows = await db.selectDistinct({ genres: titles.genres }).from(titles)
     .innerJoin(languageClassifications, eq(languageClassifications.title_id, titles.id))
     .where(and(...eligibleConditions(catalog)))
   const used = new Set()
@@ -832,6 +840,16 @@ export async function filterRowMetas(info, paging = {}) {
   if (info.facet !== 'ott') return listTitles(info, paging)
   const ids = await serviceIds(info.language, info.value)
   return ids === undefined ? [] : listStreamingTitles({ ...info, value: ids }, paging)
+}
+
+// A page of any row or list that is not a search: a Discover list (genre: what was chosen in it), a
+// filter as a row, or a row the update jobs build. null when there is no such row.
+export async function listMetas({ catalogId, genre = null, skip, limit, prefs }) {
+  const paging = { skip, limit, prefs }
+  const browse = browseCatalog(catalogId)
+  if (browse) return browseCatalogMetas(browse, genre, paging)
+  const filterRow = filterRowInfo(catalogId)
+  return filterRow ? filterRowMetas(filterRow, paging) : CatalogEngine.getCatalogResults(catalogId, limit, 1, skip, prefs)
 }
 
 // ============ For the configure page ============

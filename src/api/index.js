@@ -10,7 +10,7 @@ import { db } from '../db/index.js'
 import { getCatalogType, CatalogEngine } from '../catalog/engine.js'
 import { withTmdbKey } from '../tmdb/key-context.js'
 import { namesakeMetas, searchFallbackMetas } from '../catalog/search-fallback.js'
-import { browseCatalog, browseCatalogMetas, filterRowInfo, filterRowMetas } from '../catalog/browse.js'
+import { browseCatalog, filterRowInfo, listMetas } from '../catalog/browse.js'
 import { buildCollections, buildChosenCollections, collectionChoices, collectionKeys, readCollectionsCode } from '../catalog/collections.js'
 import { tmdbClient } from '../tmdb/service.js'
 import {
@@ -18,6 +18,8 @@ import {
   listRowInfo,
 } from '../config/user-config.js'
 import { readSavedLink, readSavedCollections, markSavedLinkUsed } from '../config/saved-links.js'
+import { readSharedVersion } from '../db/shared-version.js'
+import { sharedAnswer } from '../worker/shared-answers.js'
 import { getListRowMetas } from '../mdblist/list-rows.js'
 import { getConfigSecret } from '../config/secret.js'
 import { publicFile, servePublicFile, brandPictures } from './public-files.js'
@@ -247,8 +249,7 @@ async function serveCatalog(c, { type, catalogId, search, genre = null, skip, al
     // A Discover list fills a whole screen, so it comes 100 at a time (the apps' own page
     // size); a row on Home comes 20 at a time like the other rows
     const { limit, page } = parsePaginationParams(c.req.query('limit') ?? (browse ? '100' : undefined), c.req.query('page'))
-    const paging = { skip: skip ?? (page - 1) * limit, limit, prefs }
-    return c.json({ metas: browse ? await browseCatalogMetas(browse, genre, paging) : await filterRowMetas(filterRow, paging) })
+    return listAnswer(c, { catalogId, genre, skip: skip ?? (page - 1) * limit, limit, prefs })
   }
 
   // The row must exist, with the type asked for
@@ -264,40 +265,55 @@ async function serveCatalog(c, { type, catalogId, search, genre = null, skip, al
     return c.json({ metas: [] })
   }
 
+  // Persisted catalog_results (read-only)
+  if (!trimmedSearch) return listAnswer(c, { catalogId, skip: skip ?? (page - 1) * limit, limit, prefs })
+
   let metas
-  if (trimmedSearch) {
-    try {
-      // Our own matches first (ranked); TMDB's matches follow where this page reaches past
-      // their end. Fewer than the page are only ever given with every match (complete).
-      const start = skip ?? (page - 1) * limit
-      const { matches, complete, person } = await CatalogEngine.searchCatalogMatches(catalogId, trimmedSearch, prefs, { upTo: start + limit })
-      const asked = { query: trimmedSearch, mediaType: type === 'series' ? 'tv' : 'movie', catalogId, prefs }
-      // None of the first few of ours has the very name searched for: the well-known titles that
-      // have it go before them (the same on every page, so that each title comes once)
-      const buried = matches.length >= FIRST_SEEN && !person && !matches.slice(0, FIRST_SEEN).some((match) => match.exact)
-      const namesakes = buried ? await searchTmdb(c, userKey, () => namesakeMetas(asked)) : []
-      const shownIds = new Set(namesakes.map((meta) => meta.id))
-      const ours = matches.filter((match) => !shownIds.has(match.id))
-      for (const match of ours) shownIds.add(match.id)
-      const from = Math.max(0, start - namesakes.length)
-      metas = namesakes.slice(start, start + limit)
-      metas = metas.concat(await CatalogEngine.previewsInOrder(ours.slice(from, from + limit - metas.length).map((match) => match.titleId)))
-      if (metas.length < limit && complete) {
-        metas = metas.concat(await searchTmdb(c, userKey, () => searchFallbackMetas({ ...asked, shownIds, start: Math.max(0, from - ours.length), count: limit - metas.length, onIncomplete: incomplete(c) })))
-      }
-    } catch (error) {
-      if (error.message && error.message.includes('exceeds maximum length')) {
-        return c.json({ error: error.message }, 400)
-      }
-      throw error
+  try {
+    // Our own matches first (ranked); TMDB's matches follow where this page reaches past
+    // their end. Fewer than the page are only ever given with every match (complete).
+    const start = skip ?? (page - 1) * limit
+    const { matches, complete, person, previews } = await ownMatches(c, { catalogId, query: trimmedSearch, start, limit, prefs })
+    const asked = { query: trimmedSearch, mediaType: type === 'series' ? 'tv' : 'movie', catalogId, prefs }
+    // None of the first few of ours has the very name searched for: the well-known titles that
+    // have it go before them (the same on every page, so that each title comes once)
+    const buried = matches.length >= FIRST_SEEN && !person && !matches.slice(0, FIRST_SEEN).some((match) => match.exact)
+    const namesakes = buried ? await searchTmdb(c, userKey, () => namesakeMetas(asked)) : []
+    const shownIds = new Set(namesakes.map((meta) => meta.id))
+    const ours = matches.filter((match) => !shownIds.has(match.id))
+    for (const match of ours) shownIds.add(match.id)
+    const from = Math.max(0, start - namesakes.length)
+    metas = namesakes.slice(start, start + limit)
+    const shown = ours.slice(from, from + limit - metas.length).map((match) => match.titleId)
+    metas = metas.concat(shown.every((id) => previews?.[id]) ? shown.map((id) => previews[id]) : await CatalogEngine.previewsInOrder(shown))
+    if (metas.length < limit && complete) {
+      metas = metas.concat(await searchTmdb(c, userKey, () => searchFallbackMetas({ ...asked, shownIds, start: Math.max(0, from - ours.length), count: limit - metas.length, onIncomplete: incomplete(c) })))
     }
-  } else {
-    // Persisted catalog_results (read-only)
-    metas = await CatalogEngine.getCatalogResults(catalogId, limit, page, skip, prefs)
+  } catch (error) {
+    if (error.message && error.message.includes('exceeds maximum length')) {
+      return c.json({ error: error.message }, 400)
+    }
+    throw error
   }
 
   return c.json({ metas })
 }
+
+// A page of a row or a list: on Cloudflare the one every link with the same preferences is given
+// (src/worker/shared-answers.js), else read here
+async function listAnswer(c, list) {
+  const shared = await sharedAnswer('list', list, sharedVersionOf(c))
+  return shared === null ? c.json({ metas: await listMetas(list) }) : c.body(shared, 200, JSON_TYPE)
+}
+// What a search finds among the titles we store (searchCatalogMatches), from there as well, then
+// with the previews of the page by title id: most of them are the ones shown
+async function ownMatches(c, { catalogId, query, start, limit, prefs }) {
+  const shared = await sharedAnswer('search', { catalogId, query, start, limit, prefs }, sharedVersionOf(c))
+  return shared === null ? CatalogEngine.searchCatalogMatches(catalogId, query, prefs, { upTo: start + limit }) : JSON.parse(shared)
+}
+// The version of what links share: read with a saved link's settings, else when it is asked for
+const sharedVersionOf = (c) => c.get('savedLink')?.sharedVersion ?? readSharedVersion
+const JSON_TYPE = { 'Content-Type': 'application/json' }
 
 // How many results a phone or a TV shows of a search before one scrolls
 const FIRST_SEEN = 5
@@ -399,6 +415,12 @@ async function serveMeta(c, { userKey, ageLimit = null }) {
     return c.json({ error: 'Invalid type' }, 400)
   }
 
+  // The page of a title we store is the same for everyone, but for the links it is not for
+  if (ageLimit === null && (IMDB_ID_PATTERN.test(id) || /^tmdb:\d+$/.test(id))) {
+    const shared = await sharedAnswer('page', { type, id }, sharedVersionOf(c))
+    if (shared !== null) return c.body(shared, 200, JSON_TYPE)
+  }
+
   // Titles missing from the DB are fetched from TMDB and written to the DB.
   // That path is rate limited per client and overall, so arbitrary IDs cannot
   // be used to exhaust the TMDB quota or flood the database. One request is charged once.
@@ -469,7 +491,7 @@ async function serveMeta(c, { userKey, ageLimit = null }) {
     if (!stored.get(titleId)?.passes) return c.json({ meta: null }, 404)
   }
   // (a long episode list goes out as it was read)
-  return c.body(jsonBody('meta', meta), 200, { 'Content-Type': 'application/json' })
+  return c.body(jsonBody('meta', meta), 200, JSON_TYPE)
 }
 
 // ============ Logo, icons and background (public/) ============
@@ -566,7 +588,7 @@ userRoutes.use('*', async (c, next) => {
     // the Worker): there, the settings are read as last saved for every request
     const saved = await readSavedLink(id, { latest: edgeCaching() })
     c.set('userConfig', saved?.config ?? null)
-    c.set('savedLink', { id, collectionsId: saved?.collectionsId ?? null })
+    c.set('savedLink', { id, collectionsId: saved?.collectionsId ?? null, sharedVersion: saved?.sharedVersion })
     if (saved) markSavedLinkUsed(id)
   } else {
     c.set('userConfig', decryptConfig(link, await getConfigSecret()))

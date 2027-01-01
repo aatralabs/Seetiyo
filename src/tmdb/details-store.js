@@ -12,7 +12,7 @@
 // the six-month step (src/worker/retention.js) clears each once out of date.
 
 import { and, eq, sql } from 'drizzle-orm'
-import { db } from '../db/index.js'
+import { db, latestOnly } from '../db/index.js'
 import { titles, titleDetails } from '../db/schema.js'
 import { errorMessage } from '../db/health.js'
 import { titleId } from '../helpers.js'
@@ -94,29 +94,30 @@ async function stored(kind, mediaType, tmdbId) {
 export const storedExtras = (mediaType, tmdbId) => stored('extras', mediaType, tmdbId)
 export const storedVideos = (tmdbId) => stored('videos', 'tv', tmdbId)
 
-// An episode list a page's read left out: when it was fetched, and read(), which reads it, or
-// gives null when another has taken its place. Out of the cache every visitor shares where there
-// is one (on Cloudflare), else out of the database.
-export const leftOutVideos = (tmdbId, when) => ({
-  ...when,
-  read: async () => keptText(await sharedEpisodes(tmdbId, when.fetchedAt), when),
+// An episode list a page's read left out ({ fresh, fetchedAt, name }), with read(), which reads it.
+// Out of the cache every visitor shares where there is one (on Cloudflare), by its name (null when
+// another has taken its place since), else out of the database.
+export const leftOutVideos = (tmdbId, list) => ({
+  ...list,
+  async read() {
+    const ask = keptEpisodes()
+    if (!ask) return storedVideos(tmdbId)
+    try {
+      return keptText(await ask(tmdbId, list.name), { fresh: list.fresh, fetchedAt: list.fetchedAt })
+    } catch (error) {
+      console.warn(`[details] the shared episodes of tv/${tmdbId} could not be had: ${errorMessage(error)}`)
+      return storedVideos(tmdbId)
+    }
+  },
 })
-async function sharedEpisodes(tmdbId, fetchedAt) {
-  const ask = keptEpisodes()
-  if (!ask) return storedEpisodes(tmdbId, fetchedAt)
-  try {
-    return await ask(tmdbId, fetchedAt)
-  } catch (error) {
-    console.warn(`[details] the shared episodes of tv/${tmdbId} could not be had: ${errorMessage(error)}`)
-    return storedEpisodes(tmdbId, fetchedAt)
-  }
-}
 
-// The JSON text of a series' episode list as fetched at that time (a Date, to the millisecond),
-// or null when that one is not kept
-export async function storedEpisodes(tmdbId, fetchedAt) {
+// The name of a series' episode list: a hash of what it says, so a list fetched again has the same
+// one until something in it is new. And the JSON text of the list with that name, or null when
+// another has taken its place.
+export const videosName = sql`md5(${titleDetails.videos}::text)`
+export async function storedEpisodes(tmdbId, name) {
   const [row] = await db.select({ text: sql`${titleDetails.videos}::text` }).from(titleDetails)
-    .where(and(eq(titleDetails.title_id, titleId('tv', tmdbId)), sql`date_trunc('milliseconds', ${titleDetails.videos_fetched_at}) = ${fetchedAt.toISOString()}::timestamptz`)).limit(1)
+    .where(and(eq(titleDetails.title_id, titleId('tv', tmdbId)), sql`${videosName} = ${name}`, latestOnly)).limit(1)
   return row?.text ?? null
 }
 

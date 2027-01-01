@@ -289,15 +289,15 @@ async function writeScores(rows) {
 // by the run: set once FAILS_BEFORE_STOP checks in a row have failed, and then no more checks
 // are made (stats.stopped: how many due checks were left)
 async function checkCandidates({ mediaType, candidates, fetchDetails, extractSignals, refineSignals, syncTitle, maxChecks, recheckDays, log, outage = { stopped: false } }) {
-  const known = candidates.length
-    ? await db.select({ tmdb_id: dubDetections.tmdb_id, checked_at: dubDetections.checked_at, signals: dubDetections.signals })
-      .from(dubDetections)
-      .where(inArray(dubDetections.id, candidates.map((id) => titleId(mediaType, id))))
-    : []
+  // (the signals are read for those to check alone: a run has thousands of candidates)
+  const stored = (ids, columns) => (ids.length
+    ? db.select({ tmdb_id: dubDetections.tmdb_id, ...columns }).from(dubDetections).where(inArray(dubDetections.id, ids.map((id) => titleId(mediaType, id))))
+    : [])
+  const known = await stored(candidates, { checked_at: dubDetections.checked_at })
   const cutoff = Date.now() - recheckDays * 86400000
   const fresh = new Set(known.filter((row) => row.checked_at && row.checked_at.getTime() >= cutoff).map((row) => row.tmdb_id))
   const due = candidates.filter((id) => !fresh.has(id)).slice(0, maxChecks)
-  const previous = new Map(known.map((row) => [row.tmdb_id, row.signals || {}]))
+  const previous = new Map((await stored(due, { signals: dubDetections.signals })).map((row) => [row.tmdb_id, row.signals || {}]))
   const keptSignals = (tmdbId) => Object.fromEntries(KEPT_SIGNALS.filter((key) => key in (previous.get(tmdbId) || {})).map((key) => [key, previous.get(tmdbId)[key]]))
 
   const levels = dubLevels(mediaType)
@@ -338,23 +338,32 @@ async function checkCandidates({ mediaType, candidates, fetchDetails, extractSig
 // nothing (what was said before is taken out); listed null: the list was never read, and what is
 // stored of it stays. Returns how many changed.
 async function applyDubSources({ listed, stated }) {
-  const rows = await db.select({ id: dubDetections.id, tmdb_id: dubDetections.tmdb_id, media_type: dubDetections.media_type, signals: dubDetections.signals }).from(dubDetections)
-  const changed = []
+  // every check, but only what these sources said of it; the few that change are then read whole
+  const { rows } = await db.execute(sql`SELECT tmdb_id, media_type, NULLIF(jsonb_strip_nulls(jsonb_build_object(
+      'listed_dub', signals -> 'listed_dub', 'stated_dub', signals -> 'stated_dub', 'no_tamil_audio', signals -> 'no_tamil_audio')), '{}') AS said
+    FROM dub_detections`)
+  const changed = new Map() // id -> what they say now
   for (const row of rows) {
-    const { listed_dub, stated_dub, no_tamil_audio, ...rest } = row.signals
+    const { listed_dub, stated_dub, no_tamil_audio } = row.said ?? {}
     const kept = listed_dub === undefined ? {} : { listed_dub }
     const said = { ...(listed ? listed(row.media_type, row.tmdb_id) : kept), ...stated(row.media_type, row.tmdb_id) }
     if (said.listed_dub === listed_dub && said.stated_dub === stated_dub && said.no_tamil_audio === no_tamil_audio) continue
-    const signals = { ...rest, ...said }
-    changed.push({ id: row.id, said, score: scoreDubSignals(row.media_type === 'tv' ? { ...signals, media_type: 'tv' } : signals) })
+    changed.set(titleId(row.media_type, row.tmdb_id), said)
   }
-  for (let i = 0; i < changed.length; i += 1000) {
+  const ids = [...changed.keys()]
+  for (let i = 0; i < ids.length; i += 1000) {
+    const whole = await db.select({ id: dubDetections.id, media_type: dubDetections.media_type, signals: dubDetections.signals }).from(dubDetections).where(inArray(dubDetections.id, ids.slice(i, i + 1000)))
+    const batch = whole.map(({ id, media_type, signals }) => {
+      for (const key of ['listed_dub', 'stated_dub', 'no_tamil_audio']) delete signals[key]
+      const said = changed.get(id)
+      return { id, said, score: scoreOf(media_type, { ...signals, ...said }) }
+    })
     await db.execute(sql`UPDATE dub_detections AS d
       SET score = v.score, signals = (d.signals - 'listed_dub' - 'stated_dub' - 'no_tamil_audio') || v.said
-      FROM jsonb_to_recordset(${JSON.stringify(changed.slice(i, i + 1000))}::jsonb) AS v(id text, score real, said jsonb)
+      FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS v(id text, score real, said jsonb)
       WHERE d.id = v.id`)
   }
-  return changed.length
+  return changed.size
 }
 
 // The titles of one kind that the list or a source names, or that have Tamil audio, whose check is

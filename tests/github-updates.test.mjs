@@ -22,13 +22,13 @@ describe('the schedule', () => {
 
   it('is kept by the server: the workflow has no clock of its own, and knows every job', () => {
     expect(workflow).not.toMatch(/^\s*schedule:/m)
-    expect(workflow).toMatch(/daily\) tasks="sync archive dubs remakes"/)
-    expect(workflow).toMatch(/sync\) tasks="sync archive"/)
+    expect(workflow).toMatch(/daily\) runs="sync\+archive dubs\+remakes"/)
+    expect(workflow).toMatch(/sync\) runs="sync\+archive"/)
     // every job the Worker or the owner page may ask for is one the workflow offers and knows
     const options = JSON.parse(/options:\s*(\[[^\]]*\])/.exec(workflow)[1].replace(/(\w+)/g, '"$1"'))
     for (const job of new Set([...Object.values(CRON_JOBS), 'sync', 'dubs', 'archive', 'all'])) {
       expect(options).toContain(job)
-      expect(workflow).toMatch(new RegExp(`^\\s+${job}\\) tasks=`, 'm'))
+      expect(workflow).toMatch(new RegExp(`^\\s+${job}\\) runs=`, 'm'))
     }
   })
 

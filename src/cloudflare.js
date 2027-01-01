@@ -5,6 +5,7 @@
 // Cache, in front of the Worker, answers what it has kept without running it ("cache" in
 // the Worker's settings).
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { WorkerEntrypoint } from 'cloudflare:workers'
 import pg from 'pg'
 import app from './api/index.js'
 import { setDatabase, databaseOver } from './db/index.js'
@@ -15,6 +16,7 @@ import { setRuntime } from './runtime.js'
 import { startScheduledUpdate } from './worker/github-updates.js'
 import { clearEdgeCacheIfDue, EDGE_CHECK_CRON, isEdgeCheck, answerEdgeCheck, checkEdgeCacheThroughSelf } from './worker/edge-cache.js'
 import { answerEpisodes, askEpisodes } from './worker/episode-cache.js'
+import { answerShared, askShared } from './worker/shared-answers.js'
 import publicEtags from './generated/public-files.json' with { type: 'json' }
 
 // Each request's own database connection, late work and Cloudflare context
@@ -37,7 +39,8 @@ setRuntime({
   edgeCache: true,
   purgeCached: (pathPrefixes) => purge({ pathPrefixes }),
   purgeTags: (tags) => purge({ tags }),
-  keptEpisodes: (tmdbId, fetchedAt) => askEpisodes(requests.getStore()?.ctx.exports?.episodeLists, tmdbId, fetchedAt),
+  keptEpisodes: (...asked) => askEpisodes(requests.getStore()?.ctx.exports?.EpisodeLists, ...asked),
+  sharedAnswers: (...asked) => askShared(requests.getStore()?.ctx.exports?.SharedAnswers, ...asked),
 })
 setDatabase(() => requests.getStore().database())
 
@@ -72,10 +75,19 @@ async function withDatabase(env, ctx, work) {
   }
 }
 
-// An inner part of the Worker, which only the Worker itself can ask (ctx.exports): the episode
-// lists, kept for everyone by the cache in front of it (src/worker/episode-cache.js)
-export const episodeLists = {
-  fetch: (request, env, ctx) => withDatabase(env, ctx, () => answerEpisodes(request)),
+// Inner parts of the Worker, which only the Worker itself can ask (ctx.exports): the episode lists
+// (src/worker/episode-cache.js), and the rows, searches and details pages that many links show alike
+// (src/worker/shared-answers.js). The cache in front of each keeps its answers for everyone.
+// They are classes because Cloudflare describes that cache for these (WorkerEntrypoint).
+export class EpisodeLists extends WorkerEntrypoint {
+  fetch(request) {
+    return withDatabase(this.env, this.ctx, () => answerEpisodes(request))
+  }
+}
+export class SharedAnswers extends WorkerEntrypoint {
+  fetch(request) {
+    return withDatabase(this.env, this.ctx, () => answerShared(request))
+  }
 }
 
 export default {

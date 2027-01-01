@@ -68,18 +68,19 @@ jobs:
           STREAMING_AVAILABILITY_KEY: ${{ secrets.STREAMING_AVAILABILITY_KEY }}
           WIKIMEDIA_CONTACT: ${{ vars.WIKIMEDIA_CONTACT }}
         run: |
+          # tasks joined by + are one run: the rows are rebuilt once, after the last that fetches titles
           case "$JOB" in
-            sync) tasks="sync archive" ;;
-            dubs) tasks="dubs remakes" ;;
-            daily) tasks="sync archive dubs remakes" ;;
-            archive) tasks="archive" ;;
-            all) tasks="all" ;;
+            sync) runs="sync+archive" ;;
+            dubs) runs="dubs+remakes" ;;
+            daily) runs="sync+archive dubs+remakes" ;;
+            archive) runs="archive" ;;
+            all) runs="all" ;;
             *) echo "::error::Unknown job: $JOB"; exit 1 ;;
           esac
           status=0
-          for task in $tasks; do
-            echo "::group::$task"
-            node src/worker/sync.js "$task" || status=1
+          for run in $runs; do
+            echo "::group::$run"
+            node src/worker/sync.js ${run//+/ } || status=1
             echo "::endgroup::"
           done
           exit $status

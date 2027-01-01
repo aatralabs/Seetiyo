@@ -32,6 +32,7 @@ import { Buffer } from 'node:buffer'
 import { eq, and, sql } from 'drizzle-orm'
 import { db, latestOnly } from '../db/index.js'
 import { savedLinks } from '../db/schema.js'
+import { sharedVersion } from '../db/shared-version.js'
 import { sealConfig, openConfig, SAVED_PREFIX } from './user-config.js'
 import { getConfigSecret } from './secret.js'
 import { background, purgeCached, ON_CLOUDFLARE } from '../runtime.js'
@@ -161,17 +162,18 @@ export function clearSavedLinkCache(id = null) {
 
 // { config, collectionsId } behind a link, or null: no such link, or settings that cannot be
 // opened (the server's secret changed). latest: as last saved, never from memory, for the link's
-// setup page and for everything on Cloudflare (see the user routes in src/api/index.js); else
-// up to a minute old
+// setup page and for everything on Cloudflare (see the user routes in src/api/index.js), and with
+// the version of what links share there (sharedVersion, src/db/shared-version.js); else up to a
+// minute old
 export async function readSavedLink(id, { latest = false } = {}) {
   if (!LINK_ID_REGEX.test(String(id))) return null
   const hit = latest ? undefined : cache.get(id)
   if (hit !== undefined) return hit
-  const [row] = await db.select({ settings: savedLinks.settings, collectionsId: savedLinks.collections_id, usedToday: sql`${savedLinks.used_on} IS NOT DISTINCT FROM current_date` }).from(savedLinks)
+  const [row] = await db.select({ settings: savedLinks.settings, collectionsId: savedLinks.collections_id, usedToday: sql`${savedLinks.used_on} IS NOT DISTINCT FROM current_date`, ...(latest ? { sharedVersion } : {}) }).from(savedLinks)
     .where(latest ? and(eq(savedLinks.id, id), latestOnly) : eq(savedLinks.id, id)).limit(1)
   if (row?.usedToday) rememberUsed(id) // noted already, perhaps by another copy of the server
   const config = row ? openConfig(row.settings, await getConfigSecret()) : null
-  return cache.set(id, config ? { config, collectionsId: row.collectionsId } : null)
+  return cache.set(id, config ? { config, collectionsId: row.collectionsId, sharedVersion: row.sharedVersion } : null)
 }
 
 // The settings behind a collections link, or null

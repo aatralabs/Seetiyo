@@ -31,6 +31,7 @@ import { db } from '../db/index.js'
 import { cacheClears, catalogResults, refreshQueue } from '../db/schema.js'
 import { isoDate, todayInIndia } from '../helpers.js'
 import { errorMessage } from '../db/health.js'
+import { renewSharedVersion } from '../db/shared-version.js'
 import { EDGE_TAGS } from './edge-tags.js'
 
 export const EDGE_CHECK_CRON = '30 * * * *'
@@ -131,6 +132,8 @@ export async function clearEdgeCacheIfDue({ purge, now = new Date(), log = conso
   const due = dueClear(last ?? null, await lastChanges(), now)
   if (due.tags.length === 0) return null
   const why = due.reasons.join(', ')
+  // first what links share, so that no link gets the old answer out of it after its own is cleared
+  await renewSharedVersion(now)
   let result
   try {
     result = await purge({ tags: due.tags })

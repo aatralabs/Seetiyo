@@ -14,8 +14,9 @@ import { applyDubCorrections } from '../language/dub-detector.js'
 import { languageName } from '../language/remake-links.js'
 import { dubEstimate, dubThresholds, INDIAN_LANGUAGES } from '../language/dub-signals.js'
 import { errorMessage } from '../db/health.js'
+import { renewSharedVersion } from '../db/shared-version.js'
 import { isoDate } from '../helpers.js'
-import { purgeTags } from '../runtime.js'
+import { edgeCaching, purgeTags } from '../runtime.js'
 import { EDGE_TAGS } from '../worker/edge-tags.js'
 import TMDBService from '../tmdb/service.js'
 
@@ -184,6 +185,7 @@ export async function ownerReports({ dismiss } = {}) {
 // The correction itself is made by then, so a failure is only said.
 async function forgetAnswers() {
   try {
+    if (edgeCaching()) await renewSharedVersion() // first what links share (src/db/shared-version.js)
     await purgeTags([EDGE_TAGS.rows, EDGE_TAGS.details, EDGE_TAGS.collections])
     return ''
   } catch (error) {

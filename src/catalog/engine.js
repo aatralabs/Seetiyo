@@ -2,7 +2,7 @@
 // Produces the home rows from the database
 // Handles genre filtering, ranking, sorting, deduplication, and pagination
 
-import { db } from '../db/index.js'
+import { db, latestOnly } from '../db/index.js'
 import { hiddenKeys, isHidden } from '../db/corrections.js'
 import { titles, languageClassifications, catalogResults, titleSourceRankings, dubDetections, titlePeople } from '../db/schema.js'
 import { and, eq, sql, inArray, gte } from 'drizzle-orm'
@@ -285,6 +285,9 @@ function userFilterConditions(catalogId, prefs = {}) {
   return conditions
 }
 
+// The preferences the two functions read: with the same ones, two links show the same titles in a row
+export const FILTER_PREFS = ['hide_upcoming', 'hide_in_cinemas', 'hide_adult', 'age_limit', 'min_rating', 'min_year']
+
 // What passesUserFilters reads beyond the title's own columns: where a film is online is in
 // another table, so a query for rows it judges selects this too, when the setting is on
 const filterColumns = (prefs = {}) => (prefs.hide_in_cinemas ? { only_in_cinemas: onlyInCinemas().mapWith(Boolean) } : {})
@@ -539,6 +542,8 @@ export function releaseNotice(title, today = isoDate()) {
 const UNRELEASED_REFRESH_MS = 24 * 60 * 60 * 1000
 // Past this the page waits for the new copy; younger, it shows the stored one meanwhile
 const UNRELEASED_WAIT_MS = 14 * 24 * 60 * 60 * 1000
+const storedFor = (title) => Date.now() - (title.updated_at?.getTime() ?? 0)
+const unreleasedCopyIsOld = (title) => !isReleased(title) && storedFor(title) > UNRELEASED_REFRESH_MS
 
 // "Remake of Pokiri (2006, Telugu)." / "Remade as Dhruva (2016, Telugu) and One (2017, Bengali)."
 // added to the description, and the same films as links that search for them
@@ -860,6 +865,7 @@ const CatalogEngine = {
     const whereConditions = [
       eq(catalogResults.catalog_id, catalogId),
       ...userFilterConditions(catalogId, prefs),
+      latestOnly, // it may be kept for hours for everyone (src/worker/shared-answers.js)
     ]
     if (!isMixedCatalog(catalog)) {  // mixed rows hold both media types
       whereConditions.push(eq(titles.media_type, catalog.type === 'series' ? 'tv' : 'movie'))
@@ -987,6 +993,7 @@ const CatalogEngine = {
           // install link's preferences (a kids profile leaves out most matches)
           language.possible,
           ...userFilterConditions(catalogId, prefs),
+          latestOnly,
         ))
       return limit ? query.orderBy(sql`${languageBound} DESC`, sql`${relevance} DESC`, sql`COALESCE(${titles.popularity}, 0) DESC`, titles.tmdb_id).limit(limit) : query
     }
@@ -1017,7 +1024,7 @@ const CatalogEngine = {
   // decorate(meta, titleId), when given, may add to each preview.
   async previewsInOrder(titleIds, decorate = null) {
     if (titleIds.length === 0) return []
-    const rows = await db.select(PREVIEW_COLUMNS).from(titles).where(inArray(titles.id, titleIds))
+    const rows = await db.select(PREVIEW_COLUMNS).from(titles).where(and(inArray(titles.id, titleIds), latestOnly))
     const byId = new Map(rows.map((row) => [row.id, row]))
     return titleIds.filter((id) => byId.has(id)).map((id) => {
       const meta = previewMeta(byId.get(id))
@@ -1037,6 +1044,17 @@ const CatalogEngine = {
       error.isDB = true
       throw error
     }
+  },
+
+  // The details page of a title we store when nothing on it is out of date, so that everyone may
+  // be given it (src/worker/shared-answers.js), else null. TMDB is asked nothing: a page with
+  // something to ask for is made for the one who opens it, with their key (getTitleMeta).
+  async getStoredMeta(id, mediaType) {
+    const page = await this.storedPage(id, mediaType)
+    if (!page?.extras?.fresh || (mediaType === 'series' && !page.videos?.fresh) || unreleasedCopyIsOld(page.title)) return null
+    let whole = true
+    const meta = await this.getTitleMeta(`tmdb:${page.title.tmdb_id}`, mediaType, { page, onIncomplete: () => { whole = false } })
+    return whole ? meta : null
   },
 
   // Metadata lookup by canonical tmdb: ID + media type (films and series are numbered
@@ -1072,12 +1090,11 @@ const CatalogEngine = {
       // A stored title that is not out yet: ask TMDB again once a day when someone opens it, in
       // the background, for the next opening. Counted and limited like a new title; if it can't
       // be done, the stored copy is shown.
-      const age = Date.now() - (titleData.updated_at?.getTime() ?? 0)
-      if (!isReleased(titleData) && age > UNRELEASED_REFRESH_MS) {
+      if (unreleasedCopyIsOld(titleData)) {
         try {
           if (beforeCacheFill) beforeCacheFill()
           const refresh = TMDBService.refreshTitle(tmdbId, dbMediaType).catch((error) => console.warn(`[meta] refresh of ${requestedTitleId} failed: ${errorMessage(error)}`))
-          if (age > UNRELEASED_WAIT_MS) {
+          if (storedFor(titleData) > UNRELEASED_WAIT_MS) {
             fetched = true
             titleData = (await refresh) || titleData
           } else {

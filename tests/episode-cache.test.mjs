@@ -34,7 +34,7 @@ const inner = {
     return answer
   },
 }
-const onCloudflare = (lists = inner) => setRuntime({ edgeCache: true, keptEpisodes: (tmdbId, at) => askEpisodes(lists, tmdbId, at) })
+const onCloudflare = (lists = inner) => setRuntime({ edgeCache: true, keptEpisodes: (...asked) => askEpisodes(lists, ...asked) })
 // (the page's own read names the column too, for a server without such a cache, and leaves it out)
 const readsOfLists = () => statements.mock.calls.map(([query]) => (typeof query === 'string' ? query : query.text)).filter((text) => /"videos"::text/.test(text) && !/CASE WHEN NOT/.test(text))
 
@@ -74,14 +74,23 @@ describe('episode lists on Cloudflare', () => {
     expect(readsOfLists()).toHaveLength(1)
   })
 
-  it('the page’s own read says when the list was fetched, and does not carry it', async () => {
+  it('the page’s own read names the list, and does not carry it', async () => {
     const { videos } = await CatalogEngine.storedPage(`tmdb:${SERIES}`, 'series')
-    expect(videos).toMatchObject({ fresh: true, fetchedAt: expect.any(Date) })
+    expect(videos).toMatchObject({ fresh: true, fetchedAt: expect.any(Date), name: expect.stringMatching(/^[0-9a-f]{32}$/) })
     expect(videos.text).toBeUndefined()
     expect(readsOfLists()).toHaveLength(0)
   })
 
-  it('a list fetched again is shown at once: it goes by another name', async () => {
+  it('a list fetched again is not read again when it says the same', async () => {
+    // a running series' list is fetched every day, and is another one about once a week
+    await open()
+    await keepList(list('Episode'), { videos_fetched_at: sql`now() + interval '1 minute'` })
+    expect((await open()).videos).toEqual(list('Episode'))
+    expect(answered).toHaveLength(1)
+    expect(readsOfLists()).toHaveLength(1)
+  })
+
+  it('one with something new is shown at once: it goes by another name', async () => {
     await open()
     await keepList(list('New', 4))
     expect((await open()).videos).toEqual(list('New', 4))
@@ -135,15 +144,16 @@ describe('the inner part', () => {
   const ask = (path, init) => answerEpisodes(new Request(`https://seetiyo.internal${path}`, init))
 
   it('keeps a list for days, as what has its name never changes', async () => {
-    const [{ at }] = await db.select({ at: titleDetails.videos_fetched_at }).from(titleDetails).where(eq(titleDetails.title_id, ID))
-    const answer = await ask(`/episodes/${SERIES}/${at.getTime()}`)
+    const { videos: { name } } = await CatalogEngine.storedPage(`tmdb:${SERIES}`, 'series')
+    const answer = await ask(`/episodes/${SERIES}/${name}`)
     expect(answer.status).toBe(200)
     expect(answer.headers.get('cache-control')).toBe('public, max-age=604800')
     expect(await answer.json()).toEqual(list('Episode'))
   })
 
   it('answers nothing else, and never keeps that it has none', async () => {
-    for (const [path, init] of [[`/episodes/${SERIES}/5`], ['/episodes/1/5'], ['/episodes/x/5'], [`/episodes/${SERIES}`], ['/'], [`/episodes/${SERIES}/5`, { method: 'POST' }]]) {
+    const other = '0'.repeat(32)
+    for (const [path, init] of [[`/episodes/${SERIES}/${other}`], [`/episodes/1/${other}`], [`/episodes/x/${other}`], [`/episodes/${SERIES}/5`], [`/episodes/${SERIES}`], ['/'], [`/episodes/${SERIES}/${other}`, { method: 'POST' }]]) {
       const answer = await ask(path, init)
       expect(answer.status, path).toBe(404)
       expect(answer.headers.get('cache-control'), path).toBe('no-store')

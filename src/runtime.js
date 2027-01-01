@@ -23,9 +23,12 @@ const hooks = {
   purgeCached: async () => {},
   // Clears its answers that carry any of these tags (src/worker/edge-tags.js), after a correction
   purgeTags: async () => {},
-  // (tmdbId, fetchedAt) => a series' episode list as fetched at that time, out of a cache every
-  // visitor shares (src/worker/episode-cache.js); null where there is none: the database is read
+  // (tmdbId, name) => a series' episode list of that name, out of a cache every visitor shares
+  // (src/worker/episode-cache.js); null where there is none: the database is read
   keptEpisodes: null,
+  // (kind, asked, version) => the body of an answer that many install links share, or null when
+  // there is none, out of such a cache too (src/worker/shared-answers.js); null where there is none
+  sharedAnswers: null,
 }
 
 export function setRuntime(overrides) {
@@ -39,3 +42,4 @@ export const edgeCaching = () => hooks.edgeCache
 export const purgeCached = (pathPrefixes) => hooks.purgeCached(pathPrefixes)
 export const purgeTags = (tags) => hooks.purgeTags(tags)
 export const keptEpisodes = () => hooks.keptEpisodes
+export const sharedAnswers = () => hooks.sharedAnswers

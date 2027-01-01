@@ -1,92 +1,38 @@
 // Background worker for Seetiyo catalog synchronization
 // Updates metadata and catalog data on a schedule
 //
-// Usage: node src/worker/sync.js <task>
+// Usage: node src/worker/sync.js <task> [<task>...]   (several run one after another)
 //   trending | latest | upcoming | popular | top_rated | genres | library |
 //   english_popular | english_series   → sync titles from TMDB, then regenerate every catalog
 //     (Tamil tasks cover both movies and series; trending scans TMDB's weekly trending lists)
 //   sync                               → every sync task above (what the server's scheduler runs at 00:00 and 12:00 UTC)
-//   catalogs                           → regenerate every catalog from titles already in the DB
-//   all                                → every sync task above, dub detection, remakes and the archive
-//   dubs                               → automatic Tamil dub detection, then regenerate every catalog
 //   archive                            → every Tamil film and series with a poster, batch after batch until it has them all
+//   catalogs                           → regenerate every catalog from titles already in the DB
+//   dubs                               → automatic Tamil dub detection, then regenerate every catalog
 //   remakes                            → look up film remakes for a batch of films (details pages)
+//   all                                → every sync task above, the archive, dub detection and remakes
 
 import { pool } from '../db/index.js'
-import TMDBService from '../tmdb/service.js'
-import { SYNC_TASKS, runSync, refreshCatalogs, runDubDetection, runRemakeLinks, runArchive, worstOutcome } from './tasks.js'
+import { SYNC_TASKS } from './tasks.js'
+import { isTask, runTasks } from './run-tasks.js'
 import { withJobLock } from './job-lock.js'
 import { workOutDiscoverValues } from '../catalog/browse.js'
 import { workOutTiles } from '../catalog/collections.js'
 import { forgetDerivedValues } from '../db/derived.js'
 
-// Tasks that fetch from TMDB or rewrite rows: one at a time for the whole database
-const JOB_TASKS = new Set([...Object.keys(SYNC_TASKS), 'sync', 'all', 'catalogs', 'dubs', 'remakes', 'archive'])
-
-// The archive comes in batches: keep going while there is more to fetch, then rebuild the rows
-// once (see runEverySync). failed when a batch or the rebuild failed, else completed
-async function runWholeArchive() {
-  let result
-  do result = await runArchive({ regenerate: false })
-  while (result === 'more')
-  const failedCatalogs = await refreshCatalogs()
-  if (failedCatalogs.length) console.error(`[sync] Rows not rebuilt: ${failedCatalogs.join(', ')}`)
-  return result !== 'retry' && failedCatalogs.length === 0 ? 'completed' : 'failed'
-}
-
-// Every sync task, then the rows rebuilt once. (The server's scheduler rebuilds them after each
-// task, so that they fill as it goes; each rebuild reads the whole library, about 4 MB, which
-// counts when the database is far away and its traffic is metered, as from GitHub Actions.)
-async function runEverySync() {
-  const outcomes = []
-  for (const kind of Object.keys(SYNC_TASKS)) outcomes.push(await runSync(kind, { regenerate: false }))
-  const failedCatalogs = await refreshCatalogs()
-  if (failedCatalogs.length) {
-    console.error(`[sync] Rows not rebuilt: ${failedCatalogs.join(', ')}`)
-    outcomes.push('failed')
-  }
-  return worstOutcome(...outcomes)
-}
-
-// The task's outcome, the worst of its steps': completed, partial or failed (tasks.js OUTCOMES)
-async function runTask(task) {
-  if (task in SYNC_TASKS) {
-    await TMDBService.initialize()
-    return runSync(task)
-  }
-
-  switch (task) {
-    case 'sync':
-      await TMDBService.initialize()
-      return runEverySync()
-    case 'all': {
-      await TMDBService.initialize()
-      return worstOutcome(await runEverySync(), await runDubDetection(), await runRemakeLinks(), await runWholeArchive())
-    }
-    case 'archive':
-      await TMDBService.initialize()
-      return runWholeArchive()
-    case 'remakes':
-      return runRemakeLinks()
-    case 'catalogs':
-      return (await refreshCatalogs()).length === 0 ? 'completed' : 'failed'
-    case 'dubs':
-      await TMDBService.initialize()
-      return runDubDetection()
-    default:
-      console.log(`Available tasks: ${[...Object.keys(SYNC_TASKS), 'sync', 'all', 'catalogs', 'dubs', 'archive', 'remakes'].join(', ')}`)
-      return 'completed'
-  }
-}
-
+// The tasks fetch from TMDB or rewrite rows: one run at a time for the whole database.
 // The exit code is 1 when a step failed or another process holds the job lock, so that a
 // scheduled run (GitHub Actions, cron) shows as failed; what failed is in refresh_queue and on
 // the owner page. A step that was partly done (some titles or checks failed, tried again at the
 // next run) leaves the exit code 0 and says so: on GitHub Actions as a warning on the run.
 async function main() {
-  const task = process.argv[2]
-  if (!JOB_TASKS.has(task)) return runTask(task)
-  const job = await withJobLock(() => runTask(task))
+  const tasks = process.argv.slice(2)
+  const task = tasks.join(' and ')
+  if (!tasks.length || !tasks.every(isTask)) {
+    console.log(`Available tasks: ${[...Object.keys(SYNC_TASKS), 'sync', 'all', 'catalogs', 'dubs', 'archive', 'remakes'].join(', ')}`)
+    return
+  }
+  const job = await withJobLock(() => runTasks(tasks))
   if (!job.ran) {
     console.error('Another Seetiyo process (the server\'s scheduler or another worker) is running a job on this database. Run this again when it has finished.')
     process.exitCode = 1

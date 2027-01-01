@@ -6,7 +6,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { dubDetections, remakeLinks, titleDetails, titles, titleStreaming } from '../db/schema.js'
-import { keptColumns, keptDetails, leftOutVideos } from '../tmdb/details-store.js'
+import { keptColumns, keptDetails, leftOutVideos, videosName } from '../tmdb/details-store.js'
 import { titleId } from '../helpers.js'
 import { edgeCaching } from '../runtime.js'
 import { streamingColumns, streamingCountry, streamingLineOf } from './streaming.js'
@@ -80,6 +80,7 @@ export async function readTitlePage({ tmdbId, imdbId, mediaType }) {
     ...keptColumns('videos'),
     videos_text: sql`CASE WHEN NOT ${leftOut()} THEN ${titleDetails.videos}::text END`,
     videos_left_out: leftOut(),
+    videos_name: edgeCaching() ? videosName : sql`NULL`,
     remakes: REMAKES,
   })
     .from(titles)
@@ -92,7 +93,7 @@ export async function readTitlePage({ tmdbId, imdbId, mediaType }) {
   return {
     title: row.title,
     extras: keptDetails(row, 'extras'),
-    videos: row.videos_left_out ? leftOutVideos(row.title.tmdb_id, { fresh: row.videos_fresh, fetchedAt: row.videos_fetched_at }) : keptDetails(row, 'videos'),
+    videos: row.videos_left_out ? leftOutVideos(row.title.tmdb_id, { fresh: row.videos_fresh, fetchedAt: row.videos_fetched_at, name: row.videos_name }) : keptDetails(row, 'videos'),
     detection: row.dub_score === null ? null : { score: row.dub_score, signals: row.dub_signals },
     remakes: row.remakes ?? [],
     streamingLine: () => streamingLineOf(row, country),
